@@ -213,7 +213,7 @@ ${t.tryAgain}`;
     {
       name: 'add_term',
       description:
-        'Create a new term (appointment/deadline) in wFirma. Required: date. Optional: hour, description, termGroupId, type, contractorId, contactId.',
+        'Create a new term (appointment/deadline) in the wFirma terminarz. Use ONLY when the user explicitly asks for the wFirma terminarz/term; otherwise use add_reminder. Required: date. Optional: hour, description, termGroupId, type, contractorId, contactId.',
       schema: z.object({
         date: z.string().describe('Term date in YYYY-MM-DD format (required)'),
         hour: z.string().nullable().optional().describe('Term hour in HH:MM:SS format'),

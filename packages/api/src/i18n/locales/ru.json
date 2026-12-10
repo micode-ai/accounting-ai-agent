@@ -771,6 +771,24 @@
     "categoryPcc": "PCC",
     "categoryDividend": "Дивиденды"
   },
+  "reminders": {
+    "title": "Напоминания",
+    "noReminders": "Нет напоминаний в этом периоде.",
+    "suggestedNote": "Предложенное совпадение платежа - подтвердите его в списке напоминаний.",
+    "hiddenLabel": "Скрыто",
+    "today": "сегодня",
+    "inDays": "через {n} дн.",
+    "daysAgo": "просрочено на {n} дн.",
+    "errorFetch": "Не удалось загрузить напоминания.",
+    "errorNotFound": "Напоминание не найдено. Возьмите ключ из get_reminders.",
+    "errorGeneric": "Не удалось обновить напоминание.",
+    "statusSet": "Напоминание отмечено: {status}.",
+    "statusDone": "выполнено",
+    "statusOpen": "открыто",
+    "added": "Напоминание добавлено: {title} ({date}).",
+    "optedOut": "Напоминания для {group} теперь скрыты.",
+    "optedIn": "Напоминания для {group} снова показываются."
+  },
   "taxRegister": {
     "title": "Книга доходов и расходов (KPiR)",
     "entries": "Записи",
