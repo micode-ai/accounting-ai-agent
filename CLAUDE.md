@@ -62,6 +62,8 @@ routes/      → controllers/      → services/      → Prisma/Redis
 - **OrganizationService** - Company grouping with admin/member roles and membership approval
 - **TelegramBotService** - Telegraf chatbot orchestrator; account linking via 6-digit codes. Delegates to sub-modules: `AIChatRouter` (text → AIChatService), `OcrFlowHandler` (photo → receipt OCR → expense), `TelegramRateLimiter` (Redis-backed per-user limits)
 - **TaxDeadlineReminderService** (`services/notifications/`) - Hourly scheduler (started in `index.ts`) that proactively notifies users about upcoming Polish tax deadlines via Telegram DM and Web Push (`PushNotificationService`); each channel runs only when available; deduped per day via Redis
+- **PushNotificationService** (`services/notifications/`) - Web Push via VAPID (`web-push`); stores `PushSubscription` rows, prunes dead endpoints (404/410), disabled when VAPID_* unset; routes in `routes/push.routes.ts` (`/api/push/*`)
+- **ReceiptExpenseService** (`services/ocr/`) - Web chat receipt photo → OCR → expense; parsed receipt cached in Redis (10 min TTL), shared by `routes/ocr.routes.ts` (`/api/ocr/receipt`, `/:ocrId/expense`, `/:ocrId/cancel`)
 - **ReferralService** - Referral program with Stripe credit rewards and coupon discounts
 - **AiBudget\*** (`services/ai-budget/`) - AI Budget Assistant integration: OAuth+PKCE connection (`AiBudgetOAuthService`, `AiBudgetTokenManager` with refresh lock), account labels (`AiBudgetAccountsService`), company-only mirror sync (`AiBudgetSyncService` + 15-min job), live encrypted <=300 s reads for other accounts (`AiBudgetLiveService`), reconciliation against wFirma, chat tools (`AiBudgetChatFactory`). See `docs/AI_BUDGET_INTEGRATION.md`
 - **TaxCalendarService** - Polish statutory tax deadlines (VAT, CIT, PIT, ZUS, PCC, dividends) with weekend/holiday shifting
@@ -86,11 +88,14 @@ PostgreSQL with Prisma ORM. Key models: User, AIConversation, Organization, Tele
 ## Environment
 
 API requires `.env` with: DATABASE_URL, REDIS_URL, JWT_SECRET, WFIRMA_* credentials, TELEGRAM_CHATBOT_TOKEN (optional)
+Web Push (optional, push disabled when unset): VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (`mailto:` or https URL); see `docs/PWA_AND_PUSH.md`
 AI Budget integration (optional, feature hidden when incomplete): AI_BUDGET_CLIENT_ID, AI_BUDGET_CLIENT_SECRET, AI_BUDGET_API_URL, AI_BUDGET_AUTHORIZE_URL, plus BACKEND_URL (= https://api.eksiegowyai.pl in prod; the redirect URI is `${BACKEND_URL}/api/integrations/ai-budget/callback`), FRONTEND_URL and CREDENTIALS_ENCRYPTION_KEY; needs Redis >= 6.2 (GETDEL)
 Web requires `.env.local` with: NEXT_PUBLIC_API_URL
 
 ## Key Patterns
 
+- PWA: `public/sw.js` is non-caching (only `/offline.html` fallback for navigations + push/notificationclick handlers); registered in production only; notification permission is requested only on an explicit user click (`usePushNotifications`), never on load
+- Receipt card status machine: `pending → added | cancelled | expired`; transitions are guarded (only from `pending`, otherwise 409 `not_pending`) so terminal states are never overwritten and double taps cannot create duplicate expenses
 - Singleton services via `*.instance.ts` files
 - Zod validation on both frontend and backend
 - wFirma responses cached in PostgreSQL with configurable TTL
@@ -110,7 +115,7 @@ Web requires `.env.local` with: NEXT_PUBLIC_API_URL
 ## Documentation
 
 Detailed docs in `packages/api/docs/` (API.md, ARCHITECTURE.md, AUTH_API.md)
-Feature docs: `docs/ORGANIZATIONS_AND_SHARING.md`, `docs/WFIRMA_INTEGRATION.md`, `docs/AI_BUDGET_INTEGRATION.md`, `docs/STRIPE_SETUP.md`, `docs/REFERRAL_PROGRAM.md`
+Feature docs: `docs/ORGANIZATIONS_AND_SHARING.md`, `docs/WFIRMA_INTEGRATION.md`, `docs/AI_BUDGET_INTEGRATION.md`, `docs/STRIPE_SETUP.md`, `docs/REFERRAL_PROGRAM.md`, `docs/PWA_AND_PUSH.md`
 Service docs: `packages/api/src/services/README.wfirma.md`, `README.cache.md`, `README.tts.md`
 
 ## Claude Code Subagents
