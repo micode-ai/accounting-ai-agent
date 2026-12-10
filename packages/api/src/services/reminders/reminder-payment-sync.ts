@@ -22,6 +22,11 @@ const DEADLINES_AHEAD_DAYS = 30;
 /** The matcher looks up to 35 days before a deadline */
 const EXPENSE_BACK_DAYS = 40;
 const EVIDENCE_TEXT_MAX = 140;
+/**
+ * Deadlines this far before the write window still compete for the oldest expenses
+ * (expense reach + matcher look-ahead) but are never written.
+ */
+const ABSORB_BACK_DAYS = DEADLINES_BACK_DAYS + EXPENSE_BACK_DAYS + 30;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const localStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -30,7 +35,9 @@ const shiftLocal = (d: Date, days: number) => new Date(d.getFullYear(), d.getMon
 
 const errMsg = (e: unknown) => (e as Error)?.message ?? 'unknown';
 
-type StatusRow = { itemKey: string; status: string; dismissedExpenseIds?: string[] };
+type StatusRow = { itemKey: string; status: string; dismissedExpenseIds?: string[]; evidence?: unknown };
+
+const isClosed = (status: string) => status === 'done' || status === 'paid';
 
 /** Marks tax deadlines paid/suggested from the AI Budget company-account mirror. */
 export class ReminderPaymentSync {
@@ -87,14 +94,22 @@ export class ReminderPaymentSync {
     const optedOut = new Set<string>((optOuts as { ruleGroup: string }[]).map((o) => o.ruleGroup));
 
     const blocked = new Map<string, Set<string>>();
+    // An expense already serving as evidence (from any earlier run) never satisfies a second deadline.
+    const usedExpenses = new Set<string>();
     for (const r of rows as StatusRow[]) {
       if (r.dismissedExpenseIds?.length) blocked.set(r.itemKey, new Set(r.dismissedExpenseIds));
+      const ev = r.evidence as Partial<PaymentEvidence> | null | undefined;
+      if ((r.status === 'paid' || r.status === 'suggested') && ev?.accountId && ev.externalId) {
+        usedExpenses.add(`${ev.accountId}:${ev.externalId}`);
+      }
     }
 
-    const deadlines = this.collectDeadlines(now, optedOut, rowByKey);
-    if (deadlines.length === 0) return result;
+    const { open, closed } = this.collectDeadlines(now, optedOut, rowByKey);
+    if (open.length === 0) return result;
 
-    const matches = matchTaxPayments(deadlines, expenses, blocked);
+    // Closed deadlines compete for payments but are never written: a payment nearest
+    // an already-closed deadline is not handed to the next month's one.
+    const matches = matchTaxPayments(open, expenses, blocked, { closed, usedExpenses });
     for (const match of matches) {
       const applied = await this.apply(scope, match, rowByKey.get(match.key));
       if (applied) result[match.status] += 1;
@@ -105,13 +120,19 @@ export class ReminderPaymentSync {
     return result;
   }
 
-  private collectDeadlines(now: Date, optedOut: Set<string>, rowByKey: Map<string, StatusRow>): MatchableDeadline[] {
+  private collectDeadlines(
+    now: Date,
+    optedOut: Set<string>,
+    rowByKey: Map<string, StatusRow>,
+  ): { open: MatchableDeadline[]; closed: MatchableDeadline[] } {
+    const absorbFrom = localStr(shiftLocal(now, -ABSORB_BACK_DAYS));
     const from = localStr(shiftLocal(now, -DEADLINES_BACK_DAYS));
     const to = localStr(shiftLocal(now, DEADLINES_AHEAD_DAYS));
-    const start = shiftLocal(now, -DEADLINES_BACK_DAYS);
+    const start = shiftLocal(now, -ABSORB_BACK_DAYS);
     const end = shiftLocal(now, DEADLINES_AHEAD_DAYS);
     const seen = new Set<string>();
-    const out: MatchableDeadline[] = [];
+    const open: MatchableDeadline[] = [];
+    const closed: MatchableDeadline[] = [];
     // Start one month early: shifted deadlines can land in the month after their rule month.
     let y = start.getFullYear();
     let m = start.getMonth(); // 0-based == previous month in 1-based terms
@@ -124,11 +145,11 @@ export class ReminderPaymentSync {
         if (seen.has(d.id)) continue;
         seen.add(d.id);
         const date = localStr(d.date);
-        if (date < from || date > to) continue;
+        if (date < absorbFrom || date > to) continue;
         if (optedOut.has(ruleGroupOf(d.ruleKey))) continue;
         const row = rowByKey.get(d.id);
-        if (row && (row.status === 'done' || row.status === 'paid')) continue;
-        out.push({ key: d.id, ruleKey: d.ruleKey, date: localDayAsUtc(d.date), period: taxPeriodOf(d) });
+        const item = { key: d.id, ruleKey: d.ruleKey, date: localDayAsUtc(d.date), period: taxPeriodOf(d) };
+        (date < from || (row && isClosed(row.status)) ? closed : open).push(item);
       }
       m += 1;
       if (m > 12) {
@@ -136,7 +157,7 @@ export class ReminderPaymentSync {
         y += 1;
       }
     }
-    return out;
+    return { open, closed };
   }
 
   private async collectExpenses(userIds: string[], now: Date): Promise<MatchableExpense[]> {

@@ -151,7 +151,12 @@ Match rules, strongest first:
 3. **Tax-office transfer without a symbol** (`Urząd Skarbowy`, `mikrorachunek`, `US `) →
    `suggested` for the nearest open US-type deadline, shown as "Looks like payment of VAT-7 —
    mark as paid?". Never auto-`paid`.
-One expense satisfies at most one deadline. Evidence previously dismissed is skipped. Matching
+One expense satisfies at most one deadline, across runs too: an expense already stored as
+evidence of a `paid`/`suggested` row is never matched again, and deadlines that are already
+closed (`done`/`paid`) or have aged out of the write window still compete for payments
+(nearest wins) without being written, so a payment nearest an already-closed deadline is never
+handed to the next month's one. Monthly `CIT` never matches `CIT-8`/`CIT8` text (that is the
+annual return). Evidence previously dismissed is skipped. Matching
 is pure functions over (deadlines, expenses) so it is unit-testable with fixtures.
 
 Results are stored, not recomputed per read: the matcher writes `paid` rows, and suggestions

@@ -21,6 +21,17 @@ export interface MatchableExpense {
   text: string;
 }
 
+export interface MatchOptions {
+  /**
+   * Deadlines already closed (done/paid). They compete for expenses like open ones,
+   * so a payment nearest a closed deadline is never handed to another one, but they
+   * produce no matches. They are never "used up": each absorbs every expense it wins.
+   */
+  closed?: MatchableDeadline[];
+  /** `accountId:externalId` of expenses already serving as evidence elsewhere */
+  usedExpenses?: Iterable<string>;
+}
+
 export interface PaymentMatch {
   key: string;
   status: 'paid' | 'suggested';
@@ -39,6 +50,14 @@ const GROUP_SYMBOLS: Record<string, RegExp> = {
   'pit-8ar': /\bPIT-?8AR\b/i,
   'cit': /\bCIT(-?8)?\b/i,
 };
+
+/** Monthly CIT advance: "CIT-8"/"CIT8" text is the annual return and never counts here */
+const MONTHLY_CIT_RE = /\bCIT\b(?!-?8)/i;
+
+function symbolFor(deadline: MatchableDeadline, group: string): RegExp | undefined {
+  if (group === 'cit' && deadline.ruleKey !== 'cit-8') return MONTHLY_CIT_RE;
+  return GROUP_SYMBOLS[group];
+}
 
 const ZUS_RE = /\bZUS\b|Zak[łl]ad Ubezpiecze[ńn] Spo[łl]ecznych|\bDRA\b/i;
 const TAX_OFFICE_RE = /Urz[ąa]d Skarbowy|mikrorachunek/i;
@@ -92,7 +111,10 @@ export function matchTaxPayments(
   deadlines: MatchableDeadline[],
   expenses: MatchableExpense[],
   blocked: Map<string, Set<string>>,
+  opts: MatchOptions = {},
 ): PaymentMatch[] {
+  const closedKeys = new Set((opts.closed ?? []).map((c) => c.key));
+  const allDeadlines = [...deadlines.filter((dd) => !closedKeys.has(dd.key)), ...(opts.closed ?? [])];
   const candidates: Candidate[] = [];
   const dist = (e: MatchableExpense, dd: MatchableDeadline) => Math.abs(e.date.getTime() - dd.date.getTime());
   const isBlocked = (dd: MatchableDeadline, e: MatchableExpense) => blocked.get(dd.key)?.has(e.externalId) ?? false;
@@ -105,12 +127,12 @@ export function matchTaxPayments(
       TAX_OFFICE_RE.test(expense.text) || (US_RE.test(expense.text) && MICRO_MARKER_RE.test(expense.text));
     let nearest: Candidate | null = null;
 
-    for (const deadline of deadlines) {
+    for (const deadline of allDeadlines) {
       if (isDeclarationOnly(deadline) || !inWindow(expense, deadline) || isBlocked(deadline, expense)) continue;
       const group = ruleGroupOf(deadline.ruleKey);
       const distance = dist(expense, deadline);
 
-      const symbol = GROUP_SYMBOLS[group];
+      const symbol = symbolFor(deadline, group);
       if (symbol && symbol.test(expense.text)) {
         if (okrUnparsed) {
           candidates.push({ strength: 3, distance, deadline, expense });
@@ -148,11 +170,16 @@ export function matchTaxPayments(
   );
 
   const usedDeadlines = new Set<string>();
-  const usedExpenses = new Set<string>();
+  const usedExpenses = new Set<string>(opts.usedExpenses ?? []);
   const result: PaymentMatch[] = [];
   for (const c of candidates) {
     const expKey = `${c.expense.accountId}:${c.expense.externalId}`;
-    if (usedDeadlines.has(c.deadline.key) || usedExpenses.has(expKey)) continue;
+    if (usedExpenses.has(expKey)) continue;
+    if (closedKeys.has(c.deadline.key)) {
+      usedExpenses.add(expKey);
+      continue;
+    }
+    if (usedDeadlines.has(c.deadline.key)) continue;
     usedDeadlines.add(c.deadline.key);
     usedExpenses.add(expKey);
     result.push({ key: c.deadline.key, status: c.strength === 3 ? 'suggested' : 'paid', expense: c.expense });
