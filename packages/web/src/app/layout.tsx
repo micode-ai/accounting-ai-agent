@@ -20,6 +20,7 @@ import { GoogleOAuthProvider } from '@/components/providers/GoogleOAuthProvider'
 import { QueryProvider } from '@/components/providers/QueryProvider';
 import { CookieConsentBanner, CookiePreferencesModal } from '@/components/cookies';
 import { GoogleAnalytics, MarketingAITracking } from '@/components/analytics';
+import { ServiceWorkerRegistrar } from '@/components/pwa/ServiceWorkerRegistrar';
 
 /** Localized homepage metadata (title + descriptions) keyed by locale. */
 const HOME_META: Record<Locale, { title: string; description: string; ogDescription: string }> = {
@@ -146,6 +147,7 @@ export default async function RootLayout({
         <JsonLd data={WEBSITE_JSONLD} />
       </head>
       <body>
+        <ServiceWorkerRegistrar />
         <QueryProvider>
           <ThemeProvider>
             <CookieConsentProvider>
