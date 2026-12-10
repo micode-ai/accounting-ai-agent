@@ -46,7 +46,7 @@ export function ReminderRow({ item, t, actions, onAsk, promptTemplate }: Reminde
     return (
       <AddReminderForm
         t={t}
-        initial={{ title: item.title, note: item.description, date: item.date, repeat: item.repeat }}
+        initial={{ title: item.title, note: item.description, date: item.customDate ?? item.date, repeat: item.repeat }}
         onSubmit={async (input) => {
           await actions.updateCustom(id, input);
           setMode('none');
@@ -63,6 +63,10 @@ export function ReminderRow({ item, t, actions, onAsk, promptTemplate }: Reminde
         ? fill(t.daysOverdue, { days: Math.abs(item.daysUntil) })
         : fill(t.daysLeft, { days: item.daysUntil });
   const group = (item.ruleGroup ?? '').toUpperCase();
+  const titleCls = cn(
+    'flex-1 min-w-0 truncate text-left text-xs font-semibold text-gray-800 dark:text-gray-200',
+    checked && 'line-through opacity-60',
+  );
 
   return (
     <div className="rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700/60">
@@ -75,19 +79,20 @@ export function ReminderRow({ item, t, actions, onAsk, promptTemplate }: Reminde
           aria-label={fill(checked ? t.markNotDone : t.markDone, { title: item.title })}
           onChange={() => run(() => actions.setStatus(item.key, checked ? 'open' : 'done'))}
         />
-        <button
-          type="button"
-          onClick={() =>
-            onAsk?.(fill(promptTemplate, { name: item.title, days: Math.abs(item.daysUntil) }))
-          }
-          className={cn(
-            'flex-1 min-w-0 truncate text-left text-xs font-semibold text-gray-800 dark:text-gray-200',
-            checked && 'line-through opacity-60',
-          )}
-          title={item.description || item.title}
-        >
-          {item.title}
-        </button>
+        {onAsk ? (
+          <button
+            type="button"
+            onClick={() => onAsk(fill(promptTemplate, { name: item.title, days: Math.abs(item.daysUntil) }))}
+            className={titleCls}
+            title={item.description || item.title}
+          >
+            {item.title}
+          </button>
+        ) : (
+          <span className={titleCls} title={item.description || item.title}>
+            {item.title}
+          </span>
+        )}
         {item.status === 'paid' ? (
           <button
             type="button"

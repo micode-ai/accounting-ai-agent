@@ -24,6 +24,8 @@ export interface ReminderItem {
   evidence?: PaymentEvidence;
   canOptOut: boolean;
   customId?: string;
+  /** Custom reminders only: the stored anchor date (YYYY-MM-DD); `date` is the occurrence */
+  customDate?: string;
   repeat?: 'none' | 'monthly';
 }
 

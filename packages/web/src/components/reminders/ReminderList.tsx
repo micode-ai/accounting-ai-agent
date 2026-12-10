@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Bell, ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useReminders } from '@/hooks/useReminders';
+import type { CustomReminderInput } from '@/types/reminders.types';
 import enTranslations from '@/i18n/locales/en.json';
 import plTranslations from '@/i18n/locales/pl.json';
 import ruTranslations from '@/i18n/locales/ru.json';
@@ -68,7 +69,9 @@ export function ReminderList({ locale, compact = false, onAsk }: ReminderListPro
   const hideVat = async () => {
     setHintError(false);
     try {
+      // A non-VAT payer files neither VAT-7 nor VAT-UE
       await actions.setOptOut('vat-7', true);
+      await actions.setOptOut('vat-ue', true);
       await actions.dismissHint('not-vat-payer');
     } catch {
       setHintError(true);
@@ -149,7 +152,8 @@ export function ReminderList({ locale, compact = false, onAsk }: ReminderListPro
           <AddReminderForm
             t={t}
             onSubmit={async (input) => {
-              await actions.addCustom(input);
+              // Add mode validates and always sends title + date
+              await actions.addCustom(input as CustomReminderInput);
               setAdding(false);
             }}
             onCancel={() => setAdding(false)}

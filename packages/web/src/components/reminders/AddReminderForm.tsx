@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import type { CustomReminderInput } from '@/types/reminders.types';
+import { useId, useState } from 'react';
+import type { CustomReminderPatch } from '@/types/reminders.types';
 
 export interface ReminderFormInitial {
   title: string;
@@ -13,7 +13,8 @@ export interface ReminderFormInitial {
 interface AddReminderFormProps {
   t: Record<string, string>;
   initial?: ReminderFormInitial;
-  onSubmit: (input: CustomReminderInput) => Promise<unknown>;
+  /** Add mode always sends title + date; edit mode sends `date` only when it was changed */
+  onSubmit: (input: CustomReminderPatch) => Promise<unknown>;
   onCancel: () => void;
 }
 
@@ -22,6 +23,8 @@ const inputCls =
 
 export function AddReminderForm({ t, initial, onSubmit, onCancel }: AddReminderFormProps) {
   const isEdit = !!initial;
+  const uid = useId();
+  const ids = { title: `${uid}-title`, date: `${uid}-date`, note: `${uid}-note` };
   const [title, setTitle] = useState(initial?.title ?? '');
   const [date, setDate] = useState(initial?.date ?? '');
   const [note, setNote] = useState(initial?.note ?? '');
@@ -40,7 +43,9 @@ export function AddReminderForm({ t, initial, onSubmit, onCancel }: AddReminderF
     if (next.title || next.date) return;
 
     const trimmedNote = note.trim();
-    const input: CustomReminderInput = { title: trimmed, date };
+    const input: CustomReminderPatch = { title: trimmed };
+    // Editing an occurrence of a monthly reminder must not move its anchor: send the date only if changed
+    if (!isEdit || date !== initial.date) input.date = date;
     if (isEdit) {
       input.note = trimmedNote;
       input.repeat = repeat ? 'monthly' : 'none';
@@ -60,11 +65,11 @@ export function AddReminderForm({ t, initial, onSubmit, onCancel }: AddReminderF
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-1.5 p-2 rounded-lg bg-gray-50 dark:bg-gray-700/50">
       <div>
-        <label className="block text-xs text-gray-600 dark:text-gray-300" htmlFor="reminder-title">
+        <label className="block text-xs text-gray-600 dark:text-gray-300" htmlFor={ids.title}>
           {t.fieldTitle}
         </label>
         <input
-          id="reminder-title"
+          id={ids.title}
           className={inputCls}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -73,11 +78,11 @@ export function AddReminderForm({ t, initial, onSubmit, onCancel }: AddReminderF
         {errors.title && <p className="text-xs text-red-600 dark:text-red-400">{errors.title}</p>}
       </div>
       <div>
-        <label className="block text-xs text-gray-600 dark:text-gray-300" htmlFor="reminder-date">
+        <label className="block text-xs text-gray-600 dark:text-gray-300" htmlFor={ids.date}>
           {t.fieldDate}
         </label>
         <input
-          id="reminder-date"
+          id={ids.date}
           type="date"
           className={inputCls}
           value={date}
@@ -86,10 +91,10 @@ export function AddReminderForm({ t, initial, onSubmit, onCancel }: AddReminderF
         {errors.date && <p className="text-xs text-red-600 dark:text-red-400">{errors.date}</p>}
       </div>
       <div>
-        <label className="block text-xs text-gray-600 dark:text-gray-300" htmlFor="reminder-note">
+        <label className="block text-xs text-gray-600 dark:text-gray-300" htmlFor={ids.note}>
           {t.fieldNote}
         </label>
-        <input id="reminder-note" className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} />
+        <input id={ids.note} className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
       <label className="flex items-center gap-1.5 text-xs text-gray-700 dark:text-gray-300">
         <input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} />

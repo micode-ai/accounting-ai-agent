@@ -140,22 +140,59 @@ describe('ReminderList', () => {
     await waitFor(() => expect(actions.deleteCustom).toHaveBeenCalledWith('c1'));
   });
 
-  it('editing a custom reminder calls updateCustom', async () => {
-    mockData = {
-      hidden: [],
-      hints: [],
-      items: [item({ key: 'c', title: 'Custom one', kind: 'custom', customId: 'c1', canOptOut: false })],
-    };
-    render(<ReminderList locale="en" />);
+  // A monthly reminder anchored on 2026-05-20, shown as its 2026-12-20 occurrence
+  const monthly = () =>
+    item({
+      key: 'custom:c1:2026-12-20',
+      title: 'Custom one',
+      kind: 'custom',
+      customId: 'c1',
+      customDate: '2026-05-20',
+      repeat: 'monthly',
+      canOptOut: false,
+    });
+  const openEdit = () => {
     fireEvent.click(screen.getByRole('button', { name: 'More actions for Custom one' }));
     fireEvent.click(screen.getByText('Edit'));
+  };
+
+  it('editing a custom reminder seeds the stored anchor and does not send an unchanged date', async () => {
+    mockData = { hidden: [], hints: [], items: [monthly()] };
+    render(<ReminderList locale="en" />);
+    openEdit();
     const title = screen.getByLabelText('Title') as HTMLInputElement;
     expect(title.value).toBe('Custom one');
+    expect((screen.getByLabelText('Date') as HTMLInputElement).value).toBe('2026-05-20');
     fireEvent.change(title, { target: { value: ' Renamed ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(actions.updateCustom).toHaveBeenCalled());
+    const [id, patch] = actions.updateCustom.mock.calls[0];
+    expect(id).toBe('c1');
+    expect(patch).toMatchObject({ title: 'Renamed', repeat: 'monthly' });
+    expect(patch).not.toHaveProperty('date');
+  });
+
+  it('editing a custom reminder sends the date when the user changed it', async () => {
+    mockData = { hidden: [], hints: [], items: [monthly()] };
+    render(<ReminderList locale="en" />);
+    openEdit();
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-06-03' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
-      expect(actions.updateCustom).toHaveBeenCalledWith('c1', expect.objectContaining({ title: 'Renamed', date: '2026-12-20' })),
+      expect(actions.updateCustom).toHaveBeenCalledWith('c1', expect.objectContaining({ date: '2026-06-03' })),
     );
+  });
+
+  it('forms rendered at the same time get distinct input ids', () => {
+    mockData = { hidden: [], hints: [], items: [monthly()] };
+    render(<ReminderList locale="en" />);
+    openEdit();
+    fireEvent.click(screen.getByRole('button', { name: /Reminder/ }));
+    const titles = screen.getAllByLabelText('Title');
+    expect(titles).toHaveLength(2);
+    expect(titles[0].id).toBeTruthy();
+    expect(titles[0].id).not.toBe(titles[1].id);
+    expect(screen.getAllByLabelText('Date')).toHaveLength(2);
   });
 
   it('suggestion Confirm / Not this call the right functions', () => {
@@ -210,6 +247,13 @@ describe('ReminderList', () => {
     expect(screen.getAllByRole('checkbox')).toHaveLength(7);
   });
 
+  it('title is plain text, not a button, without onAsk', () => {
+    mockData = { hidden: [], hints: [], items: [item({ key: 'a', title: 'CIT-8' })] };
+    render(<ReminderList locale="en" />);
+    expect(screen.getByText('CIT-8').tagName).toBe('SPAN');
+    expect(screen.queryByRole('button', { name: 'CIT-8' })).not.toBeInTheDocument();
+  });
+
   it('title click calls onAsk with the prompt', () => {
     mockData = { hidden: [], hints: [], items: [item({ key: 'a', title: 'CIT-8', daysUntil: -3, urgency: 'overdue' })] };
     const onAsk = jest.fn();
@@ -234,6 +278,10 @@ describe('ReminderList', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hide VAT' }));
     await waitFor(() => expect(actions.dismissHint).toHaveBeenCalledWith('not-vat-payer'));
     expect(actions.setOptOut).toHaveBeenCalledWith('vat-7', true);
+    expect(actions.setOptOut).toHaveBeenCalledWith('vat-ue', true);
+    // the hint is dismissed only after both opt-outs
+    const dismissOrder = actions.dismissHint.mock.invocationCallOrder[0];
+    for (const order of actions.setOptOut.mock.invocationCallOrder) expect(order).toBeLessThan(dismissOrder);
     actions.dismissHint.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
     await waitFor(() => expect(actions.dismissHint).toHaveBeenCalledWith('not-vat-payer'));
