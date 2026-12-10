@@ -1,3 +1,7 @@
+---
+status: deprecated
+---
+
 # Contract: Clickable Chat Starter Chips
 
 ## Purpose

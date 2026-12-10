@@ -85,7 +85,7 @@ personal "pay rent" note should not appear for colleagues.
   (done|paid|suggested|open), `source` (manual|ai_budget), `evidence` (json: expense id,
   amount, date, matched text — no other payment data), `setByUserId`, timestamps. Unique on
   (scopeType, scopeId, itemKey). "Not done" = no row (manual un-mark deletes the row, except
-  when it un-marks an auto `paid`, which becomes a `dismissed` marker so the matcher never
+  when it un-marks an auto `paid`, which becomes an `open` row remembering the rejected expense so the matcher never
   re-applies that evidence).
 - `ReminderRuleOptOut` — scope + `ruleKey`, `setByUserId`. Unique on (scope, ruleKey).
   Opt-out works on **kind groups**, not raw slugs (my call — a sole trader hides "CIT" once,
