@@ -140,6 +140,7 @@ export function ChatInput({
               focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent
               disabled:opacity-50 disabled:cursor-not-allowed
               text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500
+              placeholder:truncate
             `}
             style={{ minHeight: '48px', maxHeight: '200px' }}
           />
@@ -220,7 +221,7 @@ export function ChatInput({
           </div>
         </div>
 
-        <p className="text-xs text-gray-400 dark:text-gray-500 mt-2 text-center">
+        <p className={`text-xs text-gray-400 dark:text-gray-500 mt-2 text-center ${isListening ? '' : 'hidden sm:block'}`}>
           {isListening && translations.voiceListening
             ? translations.voiceListening
             : translations.hint}

@@ -314,8 +314,8 @@ export function ApiCredentialsModal({
 
                 {credentials?.wfirma.enabled ? (
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
                         <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
                           <Check className="h-3 w-3" />
                           {t.wfirmaEnabled}
@@ -331,7 +331,7 @@ export function ApiCredentialsModal({
                         size="sm"
                         onClick={handleWfirmaDelete}
                         disabled={isWfirmaDeleting}
-                        className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
+                        className="shrink-0 whitespace-nowrap text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
                       >
                         <Trash2 className="h-4 w-4 mr-1" />
                         {isWfirmaDeleting ? t.removing : t.remove}
@@ -416,8 +416,8 @@ export function ApiCredentialsModal({
 
                 {credentials?.llm.hasCustomKey ? (
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
                         <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">
                           {credentials.llm.provider === 'openai'
                             ? 'OpenAI'
@@ -435,7 +435,7 @@ export function ApiCredentialsModal({
                         size="sm"
                         onClick={handleLlmDelete}
                         disabled={isLlmDeleting}
-                        className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
+                        className="shrink-0 whitespace-nowrap text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
                       >
                         <Trash2 className="h-4 w-4 mr-1" />
                         {isLlmDeleting ? t.removing : t.remove}
