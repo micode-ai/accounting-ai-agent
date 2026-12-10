@@ -47,4 +47,35 @@ describe('PushNotificationsSection', () => {
     await waitFor(() => expect(state.updatePrefs).toHaveBeenCalledWith({ leadDays: 7 }));
     await waitFor(() => expect(select).not.toBeDisabled());
   });
+
+  it('toggles reminders via updatePrefs({ enabled: false })', async () => {
+    const state = hookState({ status: 'on' });
+    mockHook.mockReturnValue(state);
+    render(<PushNotificationsSection translations={en.push} />);
+    const box = screen.getByLabelText(en.push.remindersLabel) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
+    await waitFor(() => expect(state.updatePrefs).toHaveBeenCalledWith({ enabled: false }));
+    await waitFor(() => expect(box).not.toBeDisabled());
+  });
+
+  it('shows the no-device text when the test reaches nobody', async () => {
+    mockHook.mockReturnValue(hookState({ status: 'on', sendTest: jest.fn().mockResolvedValue('none') }));
+    render(<PushNotificationsSection translations={en.push} />);
+    fireEvent.click(screen.getByText(en.push.sendTest));
+    expect(await screen.findByText(en.push.testNone)).toBeInTheDocument();
+  });
+
+  it('shows the rate-limit text on 429', async () => {
+    mockHook.mockReturnValue(hookState({ status: 'on', sendTest: jest.fn().mockResolvedValue('rate-limited') }));
+    render(<PushNotificationsSection translations={en.push} />);
+    fireEvent.click(screen.getByText(en.push.sendTest));
+    expect(await screen.findByText(en.push.testRateLimited)).toBeInTheDocument();
+  });
+
+  it('renders no hint while loading', () => {
+    mockHook.mockReturnValue(hookState({ status: 'loading' }));
+    render(<PushNotificationsSection translations={en.push} />);
+    expect(screen.queryByText(en.push.unsupported)).not.toBeInTheDocument();
+  });
 });

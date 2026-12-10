@@ -13,6 +13,9 @@ export interface PushNotificationsTranslations {
   disable: string;
   sendTest: string;
   testSent: string;
+  testNone: string;
+  testRateLimited: string;
+  remindersLabel: string;
   leadDaysLabel: string;
   leadDaysOptions: { '1': string; '3': string; '7': string };
   on: string;
@@ -36,13 +39,13 @@ export function PushNotificationsSection({ translations: t }: PushNotificationsS
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
-  const run = async (action: () => Promise<void>, successMessage?: string) => {
+  const run = async (action: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
     setInfo(null);
     try {
-      await action();
-      if (successMessage) setInfo(successMessage);
+      const result = await action();
+      if (typeof result === 'string') setInfo(result);
     } catch {
       setError(t.error);
     } finally {
@@ -59,7 +62,9 @@ export function PushNotificationsSection({ translations: t }: PushNotificationsS
           ? t.denied
           : status === 'disabled-server'
             ? t.disabledServer
-            : null;
+            : status === 'error'
+              ? t.error
+              : null;
 
   return (
     <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
@@ -82,6 +87,8 @@ export function PushNotificationsSection({ translations: t }: PushNotificationsS
         </div>
       )}
 
+      {status === 'loading' && <Loader2 className="h-5 w-5 animate-spin text-gray-400" />}
+
       {hint && <p className="text-xs text-gray-500 dark:text-gray-400">{hint}</p>}
 
       {status === 'off' && (
@@ -97,6 +104,15 @@ export function PushNotificationsSection({ translations: t }: PushNotificationsS
             <Check className="h-3 w-3" />
             {t.on}
           </span>
+          <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+            <input
+              type="checkbox"
+              checked={prefs?.enabled ?? true}
+              disabled={busy || !prefs}
+              onChange={(e) => run(() => updatePrefs({ enabled: e.target.checked }))}
+            />
+            {t.remindersLabel}
+          </label>
           <div className="flex items-center gap-2">
             <label htmlFor="push-lead-days" className="text-sm text-gray-700 dark:text-gray-300">
               {t.leadDaysLabel}
@@ -116,7 +132,10 @@ export function PushNotificationsSection({ translations: t }: PushNotificationsS
             </select>
           </div>
           <div className="flex gap-2">
-            <Button size="sm" variant="outline" onClick={() => run(sendTest, t.testSent)} disabled={busy}>
+            <Button size="sm" variant="outline" onClick={() => run(async () => {
+                const outcome = await sendTest();
+                return outcome === 'sent' ? t.testSent : outcome === 'none' ? t.testNone : t.testRateLimited;
+              })} disabled={busy}>
               {t.sendTest}
             </Button>
             <Button

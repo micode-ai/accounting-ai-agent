@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import axios from 'axios';
 import {
   getPushPreferences,
   getVapidPublicKey,
@@ -12,7 +13,11 @@ import {
 } from '@/lib/api/push';
 import { useInstallPrompt } from './useInstallPrompt';
 
-export type PushStatus = 'unsupported' | 'needs-install' | 'denied' | 'off' | 'on' | 'disabled-server';
+export type PushStatus =
+  | 'loading'
+  | 'error'
+  | 'unsupported'
+  | 'needs-install' | 'denied' | 'off' | 'on' | 'disabled-server';
 
 /** VAPID public keys are base64url; PushManager.subscribe needs raw bytes. */
 function urlBase64ToUint8Array(base64Url: string): Uint8Array {
@@ -37,7 +42,7 @@ function hasPushApis(): boolean {
 
 export function usePushNotifications() {
   const { isIosSafari, isStandalone } = useInstallPrompt();
-  const [status, setStatus] = useState<PushStatus>('unsupported');
+  const [status, setStatus] = useState<PushStatus>('loading');
   const [prefs, setPrefs] = useState<PushPreferences | undefined>(undefined);
 
   const loadPrefs = useCallback(async () => {
@@ -48,43 +53,37 @@ export function usePushNotifications() {
     }
   }, []);
 
-  const refresh = useCallback(async () => {
-    // iOS Safari only exposes Web Push to installed PWAs.
-    if (isIosSafari && !isStandalone) {
-      setStatus('needs-install');
-      return;
-    }
-    if (!hasPushApis()) {
-      setStatus('unsupported');
-      return;
-    }
-    if (Notification.permission === 'denied') {
-      setStatus('denied');
-      return;
-    }
-    // The SW is only registered in production builds; without one push can't work.
-    const registration = await navigator.serviceWorker.getRegistration();
-    if (!registration) {
-      setStatus('unsupported');
-      return;
-    }
-    try {
-      await getVapidPublicKey();
-    } catch (err) {
-      if (err instanceof PushDisabledError) {
-        setStatus('disabled-server');
-        return;
+  const refresh = useCallback(
+    async (isCancelled: () => boolean) => {
+      const set = (s: PushStatus) => {
+        if (!isCancelled()) setStatus(s);
+      };
+      // iOS Safari only exposes Web Push to installed PWAs.
+      if (isIosSafari && !isStandalone) return set('needs-install');
+      if (!hasPushApis()) return set('unsupported');
+      if (Notification.permission === 'denied') return set('denied');
+      try {
+        // The SW is only registered in production builds; without one push can't work.
+        const registration = await navigator.serviceWorker.getRegistration();
+        if (!registration) return set('unsupported');
+        await getVapidPublicKey();
+        const subscription = await registration.pushManager.getSubscription();
+        if (isCancelled()) return;
+        set(subscription && Notification.permission === 'granted' ? 'on' : 'off');
+        await loadPrefs();
+      } catch (err) {
+        set(err instanceof PushDisabledError ? 'disabled-server' : 'error');
       }
-      setStatus('unsupported');
-      return;
-    }
-    const subscription = await registration.pushManager.getSubscription();
-    setStatus(subscription && Notification.permission === 'granted' ? 'on' : 'off');
-    await loadPrefs();
-  }, [isIosSafari, isStandalone, loadPrefs]);
+    },
+    [isIosSafari, isStandalone, loadPrefs]
+  );
 
   useEffect(() => {
-    void refresh();
+    let cancelled = false;
+    void refresh(() => cancelled);
+    return () => {
+      cancelled = true;
+    };
   }, [refresh]);
 
   const enable = useCallback(async () => {
@@ -96,7 +95,7 @@ export function usePushNotifications() {
     try {
       publicKey = await getVapidPublicKey();
     } catch (err) {
-      setStatus(err instanceof PushDisabledError ? 'disabled-server' : 'unsupported');
+      setStatus(err instanceof PushDisabledError ? 'disabled-server' : 'error');
       return;
     }
     const permission = await Notification.requestPermission();
@@ -133,14 +132,25 @@ export function usePushNotifications() {
     if (subscription) {
       const { endpoint } = subscription;
       await subscription.unsubscribe();
-      await unsubscribePush(endpoint);
+      try {
+        await unsubscribePush(endpoint);
+      } catch (err) {
+        // Local unsubscribe succeeded; the server prunes dead endpoints itself.
+        console.error('Failed to remove push subscription on server', err);
+      }
     }
     setStatus('off');
     await loadPrefs();
   }, [loadPrefs]);
 
-  const sendTest = useCallback(async () => {
-    await sendTestPush();
+  const sendTest = useCallback(async (): Promise<'sent' | 'none' | 'rate-limited'> => {
+    try {
+      const sent = await sendTestPush();
+      return sent > 0 ? 'sent' : 'none';
+    } catch (err) {
+      if (axios.isAxiosError(err) && err.response?.status === 429) return 'rate-limited';
+      throw err;
+    }
   }, []);
 
   const updatePrefs = useCallback(

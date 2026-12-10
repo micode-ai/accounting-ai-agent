@@ -83,11 +83,32 @@ describe('usePushNotifications', () => {
     expect(result.current.status).toBe('denied');
   });
 
-  it('status is unsupported when there is no service worker registration', async () => {
+  it('status is loading initially, then unsupported when there is no service worker registration', async () => {
     setup({ registration: false });
     const { result } = renderHook(() => usePushNotifications());
-    await waitFor(() => expect(api.getVapidPublicKey).not.toHaveBeenCalled());
-    expect(result.current.status).toBe('unsupported');
+    expect(result.current.status).toBe('loading');
+    await waitFor(() => expect(result.current.status).toBe('unsupported'));
+    expect(navigator.serviceWorker.getRegistration).toHaveBeenCalled();
+    expect(api.getVapidPublicKey).not.toHaveBeenCalled();
+  });
+
+  it('status is error on a non-503 VAPID failure', async () => {
+    api.getVapidPublicKey.mockRejectedValue(new Error('network'));
+    const { result } = renderHook(() => usePushNotifications());
+    await waitFor(() => expect(result.current.status).toBe('error'));
+  });
+
+  it('ignores a stale refresh result after unmount', async () => {
+    let resolveKey: (k: string) => void = () => {};
+    api.getVapidPublicKey.mockReturnValue(new Promise((r) => (resolveKey = r)));
+    const { result, unmount } = renderHook(() => usePushNotifications());
+    await waitFor(() => expect(api.getVapidPublicKey).toHaveBeenCalled());
+    unmount();
+    await act(async () => {
+      resolveKey(VAPID_KEY);
+    });
+    expect(result.current.status).toBe('loading');
+    expect(api.getPushPreferences).not.toHaveBeenCalled();
   });
 
   it('does not request permission on mount', async () => {
@@ -136,6 +157,22 @@ describe('usePushNotifications', () => {
     expect(result.current.status).toBe('off');
   });
 
+  it('disable() still ends in off when the server DELETE fails', async () => {
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const { result } = renderHook(() => usePushNotifications());
+    await waitFor(() => expect(result.current.status).toBe('off'));
+    await act(async () => {
+      await result.current.enable();
+    });
+    api.unsubscribePush.mockRejectedValue(new Error('500'));
+    await act(async () => {
+      await result.current.disable();
+    });
+    expect(result.current.status).toBe('off');
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
   it('status is on when already subscribed with granted permission', async () => {
     setup({ permission: 'granted' });
     await pushManager.subscribe();
@@ -163,9 +200,24 @@ describe('usePushNotifications', () => {
   it('sendTest calls the test endpoint', async () => {
     api.sendTestPush.mockResolvedValue(1);
     const { result } = renderHook(() => usePushNotifications());
+    let outcome;
     await act(async () => {
-      await result.current.sendTest();
+      outcome = await result.current.sendTest();
     });
     expect(api.sendTestPush).toHaveBeenCalled();
+    expect(outcome).toBe('sent');
+  });
+
+  it('sendTest maps sent: 0 to none and 429 to rate-limited', async () => {
+    const { result } = renderHook(() => usePushNotifications());
+    api.sendTestPush.mockResolvedValueOnce(0);
+    await act(async () => {
+      expect(await result.current.sendTest()).toBe('none');
+    });
+    const err = Object.assign(new Error('429'), { isAxiosError: true, response: { status: 429 } });
+    api.sendTestPush.mockRejectedValueOnce(err);
+    await act(async () => {
+      expect(await result.current.sendTest()).toBe('rate-limited');
+    });
   });
 });
