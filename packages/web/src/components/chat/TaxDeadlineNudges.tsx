@@ -20,14 +20,14 @@ interface TaxDeadlineNudgesProps {
   onNudgeClick: (prompt: string) => void;
 }
 
-const urgencyBar: Record<TaxUrgency, string> = {
+export const urgencyBar: Record<TaxUrgency, string> = {
   overdue: 'bg-red-500',
   urgent: 'bg-orange-400',
   soon: 'bg-yellow-400',
   normal: 'bg-blue-400',
 };
 
-const urgencyText: Record<TaxUrgency, string> = {
+export const urgencyText: Record<TaxUrgency, string> = {
   overdue: 'text-red-700 dark:text-red-400',
   urgent: 'text-orange-700 dark:text-orange-400',
   soon: 'text-yellow-700 dark:text-yellow-400',
