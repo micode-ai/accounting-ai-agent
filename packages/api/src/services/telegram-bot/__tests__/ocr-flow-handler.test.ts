@@ -8,6 +8,7 @@ import { OcrFlowHandler } from '../ocr-flow-handler';
 jest.mock('../../../lib/redis', () => ({
   redis: {
     get: jest.fn(),
+    getDel: jest.fn(),
     setEx: jest.fn().mockResolvedValue('OK'),
     del: jest.fn().mockResolvedValue(1),
   },
@@ -196,7 +197,7 @@ describe('OcrFlowHandler.handleAdd', () => {
 
   it('replies with expenseExpired when cache key is missing', async () => {
     (mockPrisma.telegramLink.findUnique as jest.Mock).mockResolvedValue(FAKE_LINK);
-    (mockRedis.get as jest.Mock).mockResolvedValue(null);
+    (mockRedis.getDel as jest.Mock).mockResolvedValue(null);
     const ctx = makeCtx();
 
     await handler.handleAdd(ctx, 'some-ocr-id');
@@ -206,7 +207,7 @@ describe('OcrFlowHandler.handleAdd', () => {
 
   it('replies with error when wfirmaFactory is not configured', async () => {
     (mockPrisma.telegramLink.findUnique as jest.Mock).mockResolvedValue(FAKE_LINK);
-    (mockRedis.get as jest.Mock).mockResolvedValue(JSON.stringify(PARSED_RECEIPT));
+    (mockRedis.getDel as jest.Mock).mockResolvedValue(JSON.stringify(PARSED_RECEIPT));
     const ctx = makeCtx();
 
     await handler.handleAdd(ctx, 'some-ocr-id');
