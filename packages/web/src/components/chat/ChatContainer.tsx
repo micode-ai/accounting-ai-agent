@@ -44,6 +44,7 @@ function ChatContainerInner() {
     currentConversationId,
     messages,
     isLoading,
+    isRecovering,
     isLoadingConversations,
     isLoadingConversation,
     isCreatingConversation,
@@ -492,6 +493,16 @@ function ChatContainerInner() {
             recognizingText={t.receipt.recognizing}
           />
         </div>
+
+        {/* Connection dropped mid-send: the reply is being fetched, don't resend */}
+        {isRecovering && !shownError && (
+          <div
+            role="status"
+            className="mx-4 mb-2 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg text-sm text-amber-800 dark:text-amber-300"
+          >
+            {t.messages.reconnecting || 'Connection lost. The reply will appear here, no need to send again.'}
+          </div>
+        )}
 
         {/* Error message */}
         {shownError && (
