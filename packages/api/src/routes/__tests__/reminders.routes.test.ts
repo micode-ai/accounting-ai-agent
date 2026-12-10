@@ -77,7 +77,9 @@ describe('GET /', () => {
     const res = await request(app).get('/api/reminders').set(auth);
     expect(res.status).toBe(500);
     expect(JSON.stringify(res.body)).not.toContain('db secret');
-  });  test('500 logs the error name and message, never the request body', async () => {
+  });
+
+  test('500 logs the error name and message, never the request body', async () => {
     const spy = jest.spyOn(logger, 'error').mockImplementation(() => logger);
     class DbError extends Error { name = 'PrismaClientKnownRequestError'; }
     mockSvc.createCustom.mockRejectedValue(new DbError('connection lost'));
