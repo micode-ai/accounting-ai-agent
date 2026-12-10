@@ -214,7 +214,15 @@
       "voiceListening": "Listening... Click to stop",
       "voiceNotSupported": "Voice input is not supported in your browser",
       "voicePermissionDenied": "Microphone access denied",
-      "voiceError": "Voice input error"
+      "voiceError": "Voice input error",
+      "receiptPhoto": "Photo of a receipt"
+    },
+    "receipt": {
+      "addExpense": "Add as expense",
+      "cancel": "Cancel",
+      "expired": "This receipt has expired. Send the photo again.",
+      "recognizing": "Recognizing receipt…",
+      "error": "Could not process the receipt. Please try again."
     },
     "tools": {
       "companyInfo": "Company Info",
@@ -336,6 +344,26 @@
     "errorRemoveWfirma": "Failed to remove wFirma credentials",
     "errorSaveLlm": "Failed to save LLM credentials",
     "errorRemoveLlm": "Failed to remove LLM credentials"
+  },
+  "push": {
+    "title": "Push notifications",
+    "description": "Get tax deadline reminders as notifications on this device",
+    "enable": "Enable notifications",
+    "disable": "Turn off",
+    "sendTest": "Send test notification",
+    "testSent": "Test notification sent",
+    "testNone": "No device received the notification. Try enabling notifications again.",
+    "testRateLimited": "Too many attempts. Try again in a minute.",
+    "remindersLabel": "Tax deadline reminders",
+    "leadDaysLabel": "Remind me",
+    "leadDaysOptions": { "1": "1 day before", "3": "3 days before", "7": "7 days before" },
+    "on": "Notifications on",
+    "off": "Notifications off",
+    "needsInstall": "On iPhone and iPad, add this app to your Home Screen first (Share, then Add to Home Screen), then open it from there to enable notifications.",
+    "unsupported": "This browser does not support push notifications.",
+    "denied": "Notifications are blocked. Allow them in your browser or device settings.",
+    "disabledServer": "Push notifications are not available on the server right now.",
+    "error": "Something went wrong. Please try again."
   },
   "telegram": {
     "title": "Telegram Bot",
@@ -1872,5 +1900,9 @@
       "confirm": "Share anyway",
       "cancel": "Cancel"
     }
+  },
+  "pwa": {
+    "install": "Install app",
+    "iosHint": "Tap Share → Add to Home Screen"
   }
 }

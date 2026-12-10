@@ -182,6 +182,10 @@ model User {
   // wFirma integration config
   wfirmaConfig Json?    @db.JsonB
 
+  // Web Push reminder preferences
+  pushRemindersEnabled Boolean @default(true)
+  pushReminderLeadDays Int     @default(3)
+
   // Timestamps
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -207,6 +211,7 @@ model User {
   promptShortcuts      UserPromptShortcut[]
   createdOrgShortcuts  OrgPromptShortcut[] @relation("OrgShortcutCreator")
   aiBudgetConnection   AiBudgetConnection?
+  pushSubscriptions    PushSubscription[]
 
   @@index([email])
   @@index([googleId])
@@ -338,6 +343,22 @@ model TelegramLink {
 
   @@index([telegramUserId])
   @@map("telegram_links")
+}
+
+model PushSubscription {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
 }
 
 // ============================================

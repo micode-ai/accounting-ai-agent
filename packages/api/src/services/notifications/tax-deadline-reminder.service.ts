@@ -4,6 +4,9 @@
  * Runs hourly. Once per day (at TAX_REMINDER_HOUR, default 09:00) sends a
  * plain-text Telegram reminder to every linked user whose `reminderEnabled`
  * flag is true, for each tax deadline due in exactly `reminderLeadDays` days.
+ * The same daily run also sends Web Push reminders to users with
+ * `pushRemindersEnabled` and at least one push subscription, using
+ * `pushReminderLeadDays`. Each channel runs only when it is available.
  */
 
 import { prisma } from '../../lib/prisma';
@@ -12,7 +15,8 @@ import { logger } from '../../utils/logger';
 import { TaxCalendarService, formatDateKey } from '../tax-calendar.service';
 import { TaxDeadline } from '../../types/tax-calendar.types';
 import { Locale } from '../../i18n';
-import { TelegramBotService } from './telegram-bot.service';
+import { TelegramBotService } from '../telegram-bot/telegram-bot.service';
+import { PushNotificationService } from './push-notification.service';
 
 const REMIND_HOUR = parseInt(process.env.TAX_REMINDER_HOUR ?? '9', 10);
 const CHECK_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
@@ -32,7 +36,10 @@ export class TaxDeadlineReminderService {
   private timer: ReturnType<typeof setInterval> | null = null;
   private readonly taxCalendarService = new TaxCalendarService();
 
-  constructor(private readonly telegramBotService: TelegramBotService) {}
+  constructor(
+    private readonly telegramBotService: TelegramBotService,
+    private readonly pushNotificationService: PushNotificationService
+  ) {}
 
   start(): void {
     this.tick().catch((err) =>
@@ -54,7 +61,7 @@ export class TaxDeadlineReminderService {
   }
 
   private async tick(): Promise<void> {
-    if (!this.telegramBotService.isInitialized()) return;
+    if (!this.telegramBotService.isInitialized() && !this.pushNotificationService.isEnabled()) return;
 
     const now = new Date();
     if (now.getHours() !== REMIND_HOUR) return;
@@ -68,11 +75,29 @@ export class TaxDeadlineReminderService {
     // Mark before sending to prevent duplicate runs within the same hour
     await redis.setEx(redisKey, 25 * 60 * 60, '1');
 
-    logger.info('[TaxReminder] Sending daily tax deadline reminders');
-    await this.sendDailyReminders();
+    await this.runDaily(now);
   }
 
-  private async sendDailyReminders(): Promise<void> {
+  /** Sends the day's reminders on every available channel. Runs after the hour + dedup checks. */
+  async runDaily(now: Date): Promise<void> {
+    logger.info('[TaxReminder] Sending daily tax deadline reminders');
+    if (this.telegramBotService.isInitialized()) {
+      try {
+        await this.sendTelegramReminders(now);
+      } catch (err) {
+        logger.error('[TaxReminder] Telegram reminders failed', { error: (err as Error).message });
+      }
+    }
+    if (this.pushNotificationService.isEnabled()) {
+      try {
+        await this.sendPushReminders(now);
+      } catch (err) {
+        logger.error('[TaxReminder] Push reminders failed', { error: (err as Error).message });
+      }
+    }
+  }
+
+  private async sendTelegramReminders(now: Date): Promise<void> {
     const links = (await prisma.telegramLink.findMany({
       where: { reminderEnabled: true } as object,
       include: { user: { select: { locale: true } } },
@@ -82,7 +107,7 @@ export class TaxDeadlineReminderService {
 
     for (const link of links) {
       try {
-        await this.processUserReminder({
+        await this.processUserReminder(now, {
           telegramUserId: link.telegramUserId,
           reminderLeadDays: link.reminderLeadDays,
           userId: link.userId,
@@ -97,23 +122,55 @@ export class TaxDeadlineReminderService {
     }
   }
 
-  private async processUserReminder(opts: {
-    telegramUserId: string;
-    reminderLeadDays: number;
-    userId: string;
-    locale: string;
-  }): Promise<void> {
+  private async sendPushReminders(now: Date): Promise<void> {
+    const users = await prisma.user.findMany({
+      where: { pushRemindersEnabled: true, deletedAt: null, pushSubscriptions: { some: {} } },
+      select: { id: true, locale: true, pushReminderLeadDays: true },
+    });
+
+    logger.info(`[TaxReminder] Processing ${users.length} users with push reminders enabled`);
+
+    for (const user of users) {
+      try {
+        const locale = (user.locale as Locale) || 'pl';
+        const leadDays = user.pushReminderLeadDays;
+        const matching = this.matchingDeadlines(now, leadDays, locale);
+        if (matching.length === 0) continue;
+
+        await this.pushNotificationService.sendToUser(user.id, {
+          title: this.formatPushTitle(leadDays, locale),
+          body: matching.map((d) => `${d.name} — ${this.formatDate(d.date, locale)}`).join('\n'),
+          url: '/chat',
+          tag: `tax-${formatDateKey(this.targetDate(now, leadDays))}`,
+        });
+
+        logger.info('[TaxReminder] Push reminder sent', {
+          userId: user.id,
+          deadlines: matching.map((d) => d.name),
+          leadDays,
+        });
+      } catch (err) {
+        logger.error('[TaxReminder] Failed to send push reminder for user', {
+          userId: user.id,
+          error: (err as Error).message,
+        });
+      }
+    }
+  }
+
+  private async processUserReminder(
+    now: Date,
+    opts: {
+      telegramUserId: string;
+      reminderLeadDays: number;
+      userId: string;
+      locale: string;
+    }
+  ): Promise<void> {
     const { telegramUserId, reminderLeadDays, userId } = opts;
     const locale = (opts.locale as Locale) || 'pl';
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const targetDate = new Date(today);
-    targetDate.setDate(targetDate.getDate() + reminderLeadDays);
-    const targetKey = formatDateKey(targetDate);
-
-    const allUpcoming = this.taxCalendarService.getUpcomingDeadlines(reminderLeadDays + 1, locale, 0);
-    const matching = allUpcoming.filter((d) => formatDateKey(d.date) === targetKey);
+    const matching = this.matchingDeadlines(now, reminderLeadDays, locale);
 
     if (matching.length === 0) return;
 
@@ -125,6 +182,38 @@ export class TaxDeadlineReminderService {
       deadlines: matching.map((d) => d.name),
       leadDays: reminderLeadDays,
     });
+  }
+
+  private targetDate(now: Date, leadDays: number): Date {
+    const target = new Date(now);
+    target.setHours(0, 0, 0, 0);
+    target.setDate(target.getDate() + leadDays);
+    return target;
+  }
+
+  /** Deadlines due in exactly `leadDays` days from `now`. */
+  private matchingDeadlines(now: Date, leadDays: number, locale: Locale): TaxDeadline[] {
+    const targetKey = formatDateKey(this.targetDate(now, leadDays));
+    return this.taxCalendarService
+      .getUpcomingDeadlines(leadDays + 1, locale, 0)
+      .filter((d) => formatDateKey(d.date) === targetKey);
+  }
+
+  private formatPushTitle(leadDays: number, locale: Locale): string {
+    if (locale === 'pl') return leadDays === 1 ? 'Terminy podatkowe jutro' : `Terminy podatkowe za ${leadDays} dni`;
+    if (locale === 'ru') {
+      return leadDays === 1 ? 'Налоговые сроки завтра' : `Налоговые сроки через ${leadDays} ${this.ruDaysWord(leadDays)}`;
+    }
+    return leadDays === 1 ? 'Tax deadlines tomorrow' : `Tax deadlines in ${leadDays} days`;
+  }
+
+  private ruDaysWord(n: number): string {
+    const mod100 = n % 100;
+    const mod10 = n % 10;
+    if (mod100 >= 11 && mod100 <= 14) return 'дней';
+    if (mod10 === 1) return 'день';
+    if (mod10 >= 2 && mod10 <= 4) return 'дня';
+    return 'дней';
   }
 
   private formatReminderMessage(deadlines: TaxDeadline[], leadDays: number, locale: Locale): string {

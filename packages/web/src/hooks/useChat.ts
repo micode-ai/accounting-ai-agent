@@ -48,6 +48,11 @@ export interface ChatMessage {
       prompt: number;
       completion: number;
     };
+    receipt?: {
+      ocrId: string;
+      ownerId: string;
+      status: 'pending' | 'added' | 'cancelled' | 'expired';
+    };
   };
 }
 
@@ -320,8 +325,9 @@ export function useChat() {
   );
 
   // Create new conversation handler
-  const handleCreateConversation = useCallback(async () => {
-    await createConversationMutation.mutateAsync(undefined);
+  const handleCreateConversation = useCallback(async (): Promise<string> => {
+    const created = await createConversationMutation.mutateAsync(undefined);
+    return created.id;
   }, [createConversationMutation]);
 
   // Select conversation handler

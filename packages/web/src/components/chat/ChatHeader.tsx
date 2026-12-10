@@ -3,7 +3,7 @@
 import { Menu, MessageSquarePlus, Share2 } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { type ProfileTranslations, type ApiCredentialsTranslations, type TelegramLinkTranslations } from '@/components/profile';
+import { type ProfileTranslations, type ApiCredentialsTranslations, type TelegramLinkTranslations, type PushNotificationsTranslations } from '@/components/profile';
 import { type HelpPanelTranslations } from '@/components/help';
 import { ConversationDetail } from '@/hooks/useChat';
 import { CurrentPlanBadge } from '@/components/subscription';
@@ -51,6 +51,7 @@ interface ChatHeaderProps {
   ttsTranslations: TTSTranslations;
   sharedTranslations?: SharedTranslations;
   telegramTranslations?: TelegramLinkTranslations;
+  pushTranslations?: PushNotificationsTranslations;
   locale: Locale;
   onLocaleChange: (locale: Locale) => void;
   onShareToggle?: () => void;
@@ -70,6 +71,7 @@ export function ChatHeader({
   ttsTranslations,
   sharedTranslations,
   telegramTranslations,
+  pushTranslations,
   locale,
   onLocaleChange,
   onShareToggle,
@@ -156,6 +158,7 @@ export function ChatHeader({
           apiCredentialsTranslations={apiCredentialsTranslations}
           helpTranslations={helpTranslations}
           telegramTranslations={telegramTranslations}
+          pushTranslations={pushTranslations}
           desktopExtras={
             <>
               <CurrentPlanBadge className="hidden sm:flex" />

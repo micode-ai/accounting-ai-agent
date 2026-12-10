@@ -24,6 +24,8 @@ import adminRoutes from './routes/admin.routes';
 import subscriptionRoutes from './routes/subscription.routes';
 import webhookRoutes from './routes/webhook.routes';
 import ttsRoutes from './routes/tts.routes';
+import pushRoutes from './routes/push.routes';
+import ocrRoutes from './routes/ocr.routes';
 import hrRoutes from './routes/hr.routes';
 import ksefRoutes from './routes/ksef.routes';
 import dashboardRoutes from './routes/dashboard.routes';
@@ -38,7 +40,8 @@ import aiBudgetRoutes from './routes/ai-budget.routes';
 import { aiBudget } from './services/ai-budget/ai-budget.instance';
 import { AiBudgetSyncJob } from './services/ai-budget/ai-budget-sync.job';
 import { redis } from './lib/redis';
-import { telegramBotService, taxDeadlineReminderService } from './services/telegram-bot';
+import { telegramBotService } from './services/telegram-bot';
+import { taxDeadlineReminderService } from './services/notifications';
 import { globalRateLimiter } from './middleware/rate-limiter.middleware';
 import { auditLogMiddleware } from './middleware/audit-log.middleware';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.middleware';
@@ -129,6 +132,12 @@ app.use('/api/subscription', subscriptionRoutes);
 // TTS routes (text-to-speech)
 app.use('/api/tts', ttsRoutes);
 
+// Web Push routes (subscriptions, preferences)
+app.use('/api/push', pushRoutes);
+
+// Receipt photo -> expense (web chat)
+app.use('/api/ocr', ocrRoutes);
+
 // HR routes (employees, contracts, payroll, absences)
 app.use('/api/hr', hrRoutes);
 
@@ -186,7 +195,7 @@ const server = app.listen(PORT, async () => {
   // Start health monitor (periodic dependency snapshot + alerting)
   healthMonitorService.start();
 
-  // Start tax deadline reminder service (proactive Telegram notifications)
+  // Start tax deadline reminder service (proactive Telegram + Web Push notifications)
   taxDeadlineReminderService.start();
 
   // AI Budget: 15-minute mirror sync + 30-day reconnect cleanup (only when the integration is configured)

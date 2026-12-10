@@ -59,6 +59,7 @@ export function AppHeader({ title, leading, actions }: AppHeaderProps) {
             apiCredentialsTranslations={t.apiCredentials}
             helpTranslations={t.help}
             telegramTranslations={t.telegram}
+            pushTranslations={t.push}
           />
         </div>
       </div>

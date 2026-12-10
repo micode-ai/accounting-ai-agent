@@ -5,6 +5,9 @@
     "subscriptionRequired": "Ta funkcja wymaga aktywnej subskrypcji."
   },
   "ocr": {
+    "invalidFile": "Prześlij zdjęcie w formacie JPG, PNG lub WebP.",
+    "fileTooLarge": "Zdjęcie jest zbyt duże (maks. 8 MB).",
+    "receiptPhoto": "Zdjęcie paragonu",
     "recognizing": "Rozpoznaję paragon…",
     "recognizeFailed": "Nie udało się odczytać tego zdjęcia. Spróbuj wyraźniejszego ujęcia (dobre oświetlenie, bez rozmycia, cały paragon w kadrze).",
     "noApiKey": "Aby rozpoznawać paragony, dodaj swój klucz OpenAI w Ustawieniach → Poświadczenia API.",

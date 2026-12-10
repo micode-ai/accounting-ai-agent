@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Loader2, Mic, MicOff, BookmarkCheck } from 'lucide-react';
+import { Send, Loader2, Mic, MicOff, BookmarkCheck, Camera } from 'lucide-react';
 import { useVoiceDictation, type Locale } from '@/hooks/useVoiceDictation';
 
 interface InputTranslations {
@@ -14,6 +14,7 @@ interface InputTranslations {
   voicePermissionDenied?: string;
   voiceError?: string;
   shortcuts?: string;
+  receiptPhoto?: string;
 }
 
 interface ChatInputProps {
@@ -25,6 +26,7 @@ interface ChatInputProps {
   prefillValue?: string;
   onPrefillConsumed?: () => void;
   onShortcutsClick?: () => void;
+  onReceiptPhoto?: (file: File) => void;
 }
 
 export function ChatInput({
@@ -36,9 +38,11 @@ export function ChatInput({
   prefillValue,
   onPrefillConsumed,
   onShortcutsClick,
+  onReceiptPhoto,
 }: ChatInputProps) {
   const [message, setMessage] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const {
     isSupported: isVoiceSupported,
@@ -90,6 +94,13 @@ export function ChatInput({
     }
   };
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // Reset so choosing the same photo again still fires onChange
+    e.target.value = '';
+    if (file) onReceiptPhoto?.(file);
+  };
+
   return (
     <div className="border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 sm:px-4 py-3 safe-area-bottom">
       <form onSubmit={handleSubmit} className="max-w-3xl mx-auto">
@@ -123,7 +134,7 @@ export function ChatInput({
             rows={1}
             className={`
               w-full py-3
-              ${onShortcutsClick ? 'pl-12' : 'pl-4'} pr-24
+              ${onShortcutsClick ? 'pl-12' : 'pl-4'} ${onReceiptPhoto ? 'pr-32' : 'pr-24'}
               bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-2xl
               resize-none overflow-hidden
               focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent
@@ -134,6 +145,35 @@ export function ChatInput({
           />
 
           <div className="absolute right-2 bottom-1.5 flex items-center gap-1">
+            {onReceiptPhoto && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  data-testid="receipt-file-input"
+                  className="hidden"
+                  onChange={handleFileChange}
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={disabled}
+                  title={translations.receiptPhoto ?? 'Receipt photo'}
+                  aria-label={translations.receiptPhoto ?? 'Receipt photo'}
+                  className="
+                    h-9 w-9 rounded-full
+                    flex items-center justify-center
+                    hover:bg-gray-200 dark:hover:bg-gray-600
+                    transition-all duration-200
+                    disabled:opacity-50 disabled:cursor-not-allowed
+                  "
+                >
+                  <Camera className="w-5 h-5 text-gray-500 dark:text-gray-400" />
+                </button>
+              </>
+            )}
             {isVoiceSupported && (
               <button
                 type="button"

@@ -27,6 +27,7 @@ import {
   type LLMModelInfo,
 } from '@/lib/api/credentials';
 import { TelegramLinkSection, type TelegramLinkTranslations } from './TelegramLinkSection';
+import { PushNotificationsSection, type PushNotificationsTranslations } from './PushNotificationsSection';
 
 // ============================================
 // VALIDATION SCHEMAS
@@ -98,6 +99,7 @@ interface ApiCredentialsModalProps {
   onOpenChange: (open: boolean) => void;
   translations: ApiCredentialsTranslations;
   telegramTranslations?: TelegramLinkTranslations;
+  pushTranslations?: PushNotificationsTranslations;
 }
 
 export function ApiCredentialsModal({
@@ -105,6 +107,7 @@ export function ApiCredentialsModal({
   onOpenChange,
   translations: t,
   telegramTranslations,
+  pushTranslations,
 }: ApiCredentialsModalProps) {
   const [credentials, setCredentials] = useState<CredentialsSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -525,6 +528,9 @@ export function ApiCredentialsModal({
               {telegramTranslations && (
                 <TelegramLinkSection translations={telegramTranslations} />
               )}
+
+              {/* Push Notifications Section */}
+              {pushTranslations && <PushNotificationsSection translations={pushTranslations} />}
             </>
           )}
         </DialogBody>

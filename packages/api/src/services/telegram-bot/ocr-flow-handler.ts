@@ -1,28 +1,18 @@
 import { Markup } from 'telegraf';
-import crypto from 'crypto';
 import { prisma } from '../../lib/prisma';
-import { redis } from '../../lib/redis';
 import { logger } from '../../utils/logger';
-import { receiptOCRService } from '../ocr/receipt-ocr.instance';
-import { formatParsedReceipt } from '../ocr/formatter';
-import { ParsedReceipt } from '../ocr/types';
-import { getOcrTranslations, getExpenseTranslations, Locale } from '../../i18n';
-import { credentialsService } from '../credentials.instance';
+import { getOcrTranslations, Locale } from '../../i18n';
 import { WFirmaServiceFactory } from '../wfirma-integration.factory';
 import { CompanyEnrichmentService } from '../company-enrichment.service';
 import { WFirmaCacheService } from '../wfirma-cache.service';
-import { createExpenseFromParsedReceipt } from '../ai-chat/tools/expense.tools';
-import { formatExpenseCreated } from '../ai-chat/formatters';
+import { ReceiptExpenseService } from '../ocr/receipt-expense.service';
 import { convertToTelegramMarkdown, splitMessage } from './markdown-converter';
-
-// How long parsed-receipt data lives in Redis. Long enough to read the card
-// and decide; short enough that stale entries expire on their own.
-const OCR_PARSED_TTL_SECONDS = 600;
 
 interface OcrFlowHandlerDeps {
   wfirmaFactory?: WFirmaServiceFactory;
   enrichmentService?: CompanyEnrichmentService;
   cacheService?: WFirmaCacheService;
+  receiptExpenseService?: ReceiptExpenseService;
 }
 
 type LinkedAccount = { id: string; userId: string; activeConversationId: string | null };
@@ -36,13 +26,13 @@ function resolveLocale(languageCode: string | undefined): Locale {
 
 export class OcrFlowHandler {
   private readonly wfirmaFactory?: WFirmaServiceFactory;
-  private readonly enrichmentService?: CompanyEnrichmentService;
-  private readonly cacheService?: WFirmaCacheService;
 
-  constructor({ wfirmaFactory, enrichmentService, cacheService }: OcrFlowHandlerDeps) {
+  private readonly receiptExpenseService: ReceiptExpenseService;
+
+  constructor({ wfirmaFactory, enrichmentService, cacheService, receiptExpenseService }: OcrFlowHandlerDeps) {
     this.wfirmaFactory = wfirmaFactory;
-    this.enrichmentService = enrichmentService;
-    this.cacheService = cacheService;
+    this.receiptExpenseService =
+      receiptExpenseService ?? new ReceiptExpenseService({ wfirmaFactory, enrichmentService, cacheService });
   }
 
   /**
@@ -72,50 +62,23 @@ export class OcrFlowHandler {
     }
     const buffer = Buffer.from(await response.arrayBuffer());
 
-    // Vision is OpenAI-only. For users on other providers surface the same
-    // "add OpenAI key" message as the AI chat does.
-    const userCreds = await credentialsService.getLLMCredentials(link.userId);
-    if (!userCreds || userCreds.provider !== 'openai' || !userCreds.apiKey) {
-      logger.warn('[OcrFlowHandler] OCR skipped — no OpenAI credentials', {
-        telegramUserId,
-        userId: link.userId,
-        provider: userCreds?.provider ?? null,
-      });
-      try {
-        await ctx.telegram.deleteMessage(ackMsg.chat.id, ackMsg.message_id);
-      } catch { /* best effort */ }
-      await ctx.reply(`⚠️ ${t.noApiKey}`);
-      return;
-    }
+    const result = await this.receiptExpenseService.recognize({
+      userId: link.userId,
+      cacheKeyPrefix: `telegram:ocr:${telegramUserId}`,
+      image: buffer,
+      mimeType: 'image/jpeg',
+      locale,
+    });
 
-    let markdown: string;
-    let parsed: ParsedReceipt;
     try {
-      parsed = await receiptOCRService.extractFromImage(buffer, 'image/jpeg', locale, {
-        apiKey: userCreds.apiKey,
-      });
-      markdown = formatParsedReceipt(parsed, locale);
-    } catch (error) {
-      logger.warn('[OcrFlowHandler] OCR failed', {
-        telegramUserId,
-        error: (error as Error).message,
-      });
-      await ctx.reply(`⚠️ ${t.recognizeFailed}`);
-      return;
-    } finally {
-      try {
-        await ctx.telegram.deleteMessage(ackMsg.chat.id, ackMsg.message_id);
-      } catch { /* best effort */ }
-    }
+      await ctx.telegram.deleteMessage(ackMsg.chat.id, ackMsg.message_id);
+    } catch { /* best effort */ }
 
-    // Cache parsed receipt so the inline-button callback can create the
-    // expense without re-running OCR.
-    const ocrId = crypto.randomBytes(6).toString('hex');
-    await redis.setEx(
-      `telegram:ocr:${telegramUserId}:${ocrId}`,
-      OCR_PARSED_TTL_SECONDS,
-      JSON.stringify(parsed),
-    );
+    if (!result.ok) {
+      await ctx.reply(`⚠️ ${result.reason === 'no_openai_key' ? t.noApiKey : t.recognizeFailed}`);
+      return;
+    }
+    const { ocrId, markdown } = result;
 
     const keyboard = Markup.inlineKeyboard([
       [Markup.button.callback(t.addAsExpense, `ocr:add:${ocrId}`)],
@@ -156,8 +119,9 @@ export class OcrFlowHandler {
     }
 
     const cacheKey = `telegram:ocr:${telegramUserId}:${ocrId}`;
-    const raw = await redis.get(cacheKey);
-    if (!raw) {
+    // Atomic claim: a double-click gets null on the second callback.
+    const parsed = await this.receiptExpenseService.claim(cacheKey);
+    if (!parsed) {
       await ctx.answerCbQuery();
       await ctx.reply(`⚠️ ${t.expenseExpired}`);
       return;
@@ -165,18 +129,9 @@ export class OcrFlowHandler {
 
     if (!this.wfirmaFactory) {
       logger.error('[OcrFlowHandler] wfirmaFactory not configured — cannot create expense from OCR');
+      await this.receiptExpenseService.release(cacheKey, parsed);
       await ctx.answerCbQuery();
       await ctx.reply(`⚠️ ${t.expenseCreateFailed.replace('{error}', 'wFirma not configured')}`);
-      return;
-    }
-
-    let parsed: ParsedReceipt;
-    try {
-      parsed = JSON.parse(raw) as ParsedReceipt;
-    } catch (err) {
-      logger.error('[OcrFlowHandler] Failed to parse cached receipt', { err });
-      await ctx.answerCbQuery();
-      await ctx.reply(`⚠️ ${t.expenseExpired}`);
       return;
     }
 
@@ -185,39 +140,41 @@ export class OcrFlowHandler {
       await ctx.editMessageReplyMarkup({ inline_keyboard: [] });
     } catch { /* best effort — disable buttons to prevent double-click */ }
 
+    let successText: string;
     try {
-      const wfirmaService = await this.wfirmaFactory.getServiceForUser(link.userId);
-      const expense = await createExpenseFromParsedReceipt(parsed, wfirmaService, {
+      ({ markdown: successText } = await this.receiptExpenseService.createExpense({
         userId: link.userId,
+        parsed,
         locale,
-        enrichmentService: this.enrichmentService,
-        cacheService: this.cacheService,
-      });
-
-      await redis.del(cacheKey);
-
-      const successText = `${t.expenseCreated}\n\n${formatExpenseCreated(expense, locale)}`;
-      const tgText = convertToTelegramMarkdown(successText);
-      const chunks = splitMessage(tgText);
-      for (const chunk of chunks) {
-        try {
-          await ctx.reply(chunk, { parse_mode: 'MarkdownV2' });
-        } catch {
-          // eslint-disable-next-line no-useless-escape
-          const plainText = chunk.replace(/\\([_*\[\]()~`>#\+\-=|{}.!\\])/g, '$1');
-          await ctx.reply(plainText);
-        }
-      }
+      }));
     } catch (error) {
+      // Re-store so the user can retry. Only a failed create may release;
+      // once the expense exists the receipt must stay consumed.
+      try {
+        await this.receiptExpenseService.release(cacheKey, parsed);
+      } catch (releaseErr) {
+        logger.error('[OcrFlowHandler] Failed to release receipt after create failure', { releaseErr });
+      }
       const msg = error instanceof Error ? error.message : 'unknown';
-      const exT = getExpenseTranslations(locale);
-      const human = msg === 'cannotResolveSeller' ? exT.cannotResolveSeller : msg;
       logger.error('[OcrFlowHandler] Failed to create expense from OCR', {
         userId: link.userId,
         telegramUserId,
         error: msg,
       });
-      await ctx.reply(`${t.expenseCreateFailed.replace('{error}', human)}`);
+      await ctx.reply(`${t.expenseCreateFailed.replace('{error}', msg)}`);
+      return;
+    }
+
+    const tgText = convertToTelegramMarkdown(successText);
+    const chunks = splitMessage(tgText);
+    for (const chunk of chunks) {
+      try {
+        await ctx.reply(chunk, { parse_mode: 'MarkdownV2' });
+      } catch {
+        // eslint-disable-next-line no-useless-escape
+        const plainText = chunk.replace(/\\([_*\[\]()~`>#\+\-=|{}.!\\])/g, '$1');
+        await ctx.reply(plainText);
+      }
     }
   }
 
@@ -230,7 +187,7 @@ export class OcrFlowHandler {
     const locale = resolveLocale(ctx.from?.language_code);
     const t = getOcrTranslations(locale);
 
-    await redis.del(`telegram:ocr:${telegramUserId}:${ocrId}`);
+    await this.receiptExpenseService.cancel(`telegram:ocr:${telegramUserId}:${ocrId}`);
     await ctx.answerCbQuery();
     try {
       await ctx.editMessageReplyMarkup({ inline_keyboard: [] });

@@ -5,7 +5,10 @@ import { MessageSquarePlus, X, DollarSign, Crown, AlertTriangle, FileCheck, Layo
 import { Button } from '@/components/ui/button';
 import { AppVersion } from '@/components/ui/app-version';
 import Link from 'next/link';
+import { useQueryClient } from '@tanstack/react-query';
 import { useChat } from '@/hooks/useChat';
+import { uploadReceipt, getApiErrorMessage } from '@/lib/api/ocr';
+import { downscaleImage } from '@/lib/image/downscale';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAiBudgetStatus } from '@/hooks/useAiBudget';
 import { useLocale } from '@/contexts/LocaleContext';
@@ -58,6 +61,9 @@ function ChatContainerInner() {
   } = useChat();
 
   const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const [isUploadingReceipt, setIsUploadingReceipt] = useState(false);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
   const aiBudgetAvailable = useAiBudgetStatus().data?.available === true;
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -178,6 +184,32 @@ function ChatContainerInner() {
 
   const handleSendMessage = async (content: string) => {
     await sendMessage(content, undefined, ttsEnabled);
+  };
+
+  const handleReceiptPhoto = async (file: File) => {
+    if (isUploadingReceipt || isLoading) return;
+    setIsUploadingReceipt(true);
+    setReceiptError(null);
+    try {
+      const conversationId = currentConversationId ?? (await createConversation());
+      const blob = await downscaleImage(file);
+      await uploadReceipt(conversationId, blob, locale);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['conversation', conversationId] }),
+        // New/updated conversation must show up (and move to the top) in the sidebar list.
+        queryClient.invalidateQueries({ queryKey: ['conversations'] }),
+      ]);
+    } catch (err) {
+      setReceiptError(getApiErrorMessage(err, t.receipt.error));
+    } finally {
+      setIsUploadingReceipt(false);
+    }
+  };
+
+  const shownError = receiptError ?? errorMessage;
+  const clearShownError = () => {
+    setReceiptError(null);
+    clearError();
   };
 
   const handleNudgeClick = (prompt: string) => {
@@ -377,6 +409,7 @@ function ChatContainerInner() {
           ttsTranslations={t.tts}
           sharedTranslations={t.shared}
           telegramTranslations={translations[locale].telegram}
+          pushTranslations={translations[locale].push}
           locale={locale}
           onLocaleChange={setLocale}
           onShareToggle={
@@ -449,11 +482,19 @@ function ChatContainerInner() {
             suggestionsTranslations={t.suggestions}
             ttsTranslations={t.tts}
             onSuggestionClick={handleSendMessage}
+            receiptContext={{
+              currentUserId: user?.id,
+              conversationId: currentConversationId,
+              locale,
+              translations: t.receipt,
+            }}
+            isRecognizingReceipt={isUploadingReceipt}
+            recognizingText={t.receipt.recognizing}
           />
         </div>
 
         {/* Error message */}
-        {errorMessage && (
+        {shownError && (
           <div className="mx-4 mb-2 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
             <div className="flex-1 min-w-0">
@@ -461,15 +502,15 @@ function ChatContainerInner() {
                 {t.messages.errorTitle || 'Error'}
               </p>
               <p className="text-sm text-red-700 dark:text-red-400 mt-0.5">
-                {errorMessage === 'NETWORK_ERROR'
+                {shownError === 'NETWORK_ERROR'
                   ? (t.messages.errorNetwork || 'Chat service is unavailable. Please check your connection.')
-                  : errorMessage === 'UNKNOWN_ERROR'
+                  : shownError === 'UNKNOWN_ERROR'
                     ? (t.messages.errorDefault || 'Failed to send message. Please try again.')
-                    : errorMessage}
+                    : shownError}
               </p>
             </div>
             <button
-              onClick={clearError}
+              onClick={clearShownError}
               className="flex-shrink-0 p-1 text-red-400 hover:text-red-600 dark:hover:text-red-300 rounded transition-colors"
               aria-label={t.messages.errorDismiss || 'Dismiss'}
             >
@@ -481,7 +522,7 @@ function ChatContainerInner() {
         {/* Input */}
         <ChatInput
           onSend={handleSendMessage}
-          disabled={isLoading}
+          disabled={isLoading || isUploadingReceipt}
           placeholder={
             !currentConversationId
               ? t.input.placeholderNew
@@ -492,6 +533,7 @@ function ChatContainerInner() {
           prefillValue={shortcutPrefill}
           onPrefillConsumed={() => setShortcutPrefill(undefined)}
           onShortcutsClick={() => setShowShortcutsPanel(true)}
+          onReceiptPhoto={handleReceiptPhoto}
         />
       </div>
 

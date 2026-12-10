@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import React from 'react';
 import { MessageBubble } from './MessageBubble';
+import { TTSProvider } from '@/contexts/TTSContext';
 
 const meta = {
   title: 'Chat/MessageBubble',
@@ -14,6 +15,12 @@ const meta = {
       <div className="bg-gray-100 dark:bg-gray-900 p-6 rounded-lg min-w-[400px] max-w-[600px]">
         <Story />
       </div>
+    ),
+    // Assistant messages render TTSButton, which needs the TTS context.
+    (Story) => (
+      <TTSProvider>
+        <Story />
+      </TTSProvider>
     ),
   ],
   argTypes: {
