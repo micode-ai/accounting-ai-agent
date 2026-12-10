@@ -126,6 +126,7 @@ export function HeaderUserMenu({
           onClick={() => void promptInstall()}
           className="hidden sm:flex items-center gap-1 text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100 px-3"
           title={pwaT.install}
+          aria-label={pwaT.install}
         >
           <Download className="w-4 h-4" />
         </Button>

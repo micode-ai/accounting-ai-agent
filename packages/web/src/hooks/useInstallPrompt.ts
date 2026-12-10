@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -22,44 +22,66 @@ function detectIosSafari(): boolean {
   return isIos && !isOtherBrowser && /Safari/.test(ua);
 }
 
+// Chrome fires beforeinstallprompt once per page load, possibly before any header
+// mounts and regardless of route changes, so it is stashed at module level and
+// every hook instance reads/subscribes to it.
+let deferredPrompt: BeforeInstallPromptEvent | null = null;
+let installed = false;
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (e: Event) => {
+    e.preventDefault();
+    deferredPrompt = e as BeforeInstallPromptEvent;
+    notify();
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredPrompt = null;
+    installed = true;
+    notify();
+  });
+}
+
+/** Test-only: clears the module-level stash. */
+export function __resetInstallPromptForTests() {
+  deferredPrompt = null;
+  installed = false;
+  listeners.clear();
+}
+
 export function useInstallPrompt() {
-  const deferred = useRef<BeforeInstallPromptEvent | null>(null);
   const [canPrompt, setCanPrompt] = useState(false);
   // SSR-safe defaults; real values are detected after mount.
   const [isStandalone, setIsStandalone] = useState(false);
   const [isIosSafari, setIsIosSafari] = useState(false);
 
   useEffect(() => {
-    setIsStandalone(detectStandalone());
     setIsIosSafari(detectIosSafari());
-
-    const onBeforeInstall = (e: Event) => {
-      e.preventDefault();
-      deferred.current = e as BeforeInstallPromptEvent;
-      setCanPrompt(true);
+    const sync = () => {
+      setCanPrompt(deferredPrompt !== null);
+      setIsStandalone(installed || detectStandalone());
     };
-    const onInstalled = () => {
-      deferred.current = null;
-      setCanPrompt(false);
-      setIsStandalone(true);
-    };
-    window.addEventListener('beforeinstallprompt', onBeforeInstall);
-    window.addEventListener('appinstalled', onInstalled);
+    sync();
+    listeners.add(sync);
     return () => {
-      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
-      window.removeEventListener('appinstalled', onInstalled);
+      listeners.delete(sync);
     };
   }, []);
 
   const promptInstall = useCallback(async (): Promise<InstallOutcome> => {
-    const event = deferred.current;
+    const event = deferredPrompt;
     if (!event) return 'unavailable';
-    await event.prompt();
-    const { outcome } = await event.userChoice;
     // A deferred prompt can only be used once.
-    deferred.current = null;
-    setCanPrompt(false);
-    return outcome;
+    deferredPrompt = null;
+    notify();
+    try {
+      await event.prompt();
+      const { outcome } = await event.userChoice;
+      return outcome;
+    } catch {
+      return 'unavailable';
+    }
   }, []);
 
   return { canPrompt, isIosSafari, isStandalone, promptInstall };
