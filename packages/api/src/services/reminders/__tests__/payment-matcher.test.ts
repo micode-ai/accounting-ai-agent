@@ -117,4 +117,54 @@ describe('matchTaxPayments', () => {
     const r = matchTaxPayments([citM, cit8], [ex('e1', '2029-04-01', 'CIT-8')], none);
     expect(r.map(m => m.key)).toEqual([cit8.key]);
   });
+
+  describe('fix round 1', () => {
+    const m11 = { kind: 'month', year: 2026, month: 11 } as const;
+
+    it('rule 3 respects a disagreeing OKR code', () => {
+      expect(matchTaxPayments([vat7], [ex('e1', '2026-12-20', 'Urząd Skarbowy /OKR/26M10/')], none)).toEqual([]);
+      expect(matchTaxPayments([vat7], [ex('e1', '2026-12-20', 'Urząd Skarbowy /OKR/26M11/')], none)).toHaveLength(1);
+    });
+
+    it('unparseable OKR code only yields suggested', () => {
+      const citM = dl('cit-2026-12-20', 'cit', '2026-12-20', m11);
+      const r = matchTaxPayments([citM], [ex('e1', '2026-12-19', 'CIT8 /OKR/26K03/')], none);
+      expect(r).toHaveLength(1);
+      expect(r[0].status).toBe('suggested');
+      const r2 = matchTaxPayments([citM], [ex('e2', '2026-12-19', 'CIT /OKR/26M1/')], none);
+      expect(r2[0].status).toBe('suggested');
+    });
+
+    it('bare US is case-sensitive and needs a micro-account marker', () => {
+      expect(matchTaxPayments([vat7], [ex('e1', '2026-12-20', 'AMZN Mktp US')], none)).toEqual([]);
+      expect(matchTaxPayments([vat7], [ex('e1', '2026-12-20', 'contact us')], none)).toEqual([]);
+      expect(matchTaxPayments([vat7], [ex('e1', '2026-12-20', '/TI/1/ US')], none)).toHaveLength(1);
+      expect(matchTaxPayments([vat7], [ex('e1', '2026-12-20', '/SFP/ US')], none)[0].status).toBe('suggested');
+      expect(matchTaxPayments([vat7], [ex('e1', '2026-12-20', 'urząd skarbowy')], none)).toHaveLength(1);
+    });
+
+    it('rule 3 ties on date are deterministic by key', () => {
+      const a = dl('a-2026-12-20', 'pit-4', '2026-12-20', m11);
+      const b = dl('b-2026-12-20', 'vat-7', '2026-12-20', m11);
+      const e = ex('e1', '2026-12-20', 'mikrorachunek');
+      expect(matchTaxPayments([b, a], [e], none)[0].key).toBe(a.key);
+      expect(matchTaxPayments([a, b], [e], none)[0].key).toBe(a.key);
+    });
+
+    it('declaration-only deadlines are never matched', () => {
+      const pit4r = dl('pit-4r-2027-01-20', 'pit-4r', '2027-01-20', { kind: 'year', year: 2026 });
+      const pit8 = dl('pit-8ar-2027-01-20', 'pit-8ar', '2027-01-20', { kind: 'year', year: 2026 });
+      expect(matchTaxPayments([pit4r], [ex('e1', '2027-01-15', 'PIT-4R')], none)).toEqual([]);
+      expect(matchTaxPayments([pit8], [ex('e1', '2027-01-15', 'PIT-8AR')], none)).toEqual([]);
+      expect(matchTaxPayments([pit4r, pit8], [ex('e1', '2027-01-15', 'Urząd Skarbowy')], none)).toEqual([]);
+      expect(matchTaxPayments([vatUe], [ex('e1', '2026-12-20', 'VAT-UE')], none)).toEqual([]);
+      expect(matchTaxPayments([vatUe], [ex('e1', '2026-12-20', 'Urząd Skarbowy')], none)).toEqual([]);
+    });
+
+    it('accepts quarterly VAT symbols', () => {
+      for (const t of ['VAT-7K', 'V7K', 'JPK V7K']) {
+        expect(matchTaxPayments([vat7], [ex('e1', '2026-12-20', t)], none)[0]?.status).toBe('paid');
+      }
+    });
+  });
 });

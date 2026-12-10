@@ -33,7 +33,7 @@ const WINDOW_AFTER_DAYS = 30;
 
 /** Form symbols per group; pit-11 and zus are intentionally absent */
 const GROUP_SYMBOLS: Record<string, RegExp> = {
-  'vat-7': /\b(VAT-?7|JPK[_ ]?V7[MK]?|V7M)\b/i,
+  'vat-7': /\b(VAT-?7K?|JPK[_ ]?V7[MK]?|V7[MK])\b/i,
   'vat-ue': /\bVAT-?UE\b/i,
   'pit-4': /\bPIT-?4R?\b/i,
   'pit-8ar': /\bPIT-?8AR\b/i,
@@ -41,7 +41,11 @@ const GROUP_SYMBOLS: Record<string, RegExp> = {
 };
 
 const ZUS_RE = /\bZUS\b|Zak[łl]ad Ubezpiecze[ńn] Spo[łl]ecznych|\bDRA\b/i;
-const TAX_OFFICE_RE = /Urz[ąa]d Skarbowy|mikrorachunek|\bUS\b/i;
+const TAX_OFFICE_RE = /Urz[ąa]d Skarbowy|mikrorachunek/i;
+/** Bare "US" is case-sensitive and only counts with a micro-account title marker */
+const US_RE = /\bUS\b/;
+const MICRO_MARKER_RE = /\/(TI|SFP)\//;
+const OKR_ANY_RE = /\/OKR\//i;
 const OKR_RE = /\/OKR\/(\d{2})(?:M(\d{2})|R)/i;
 
 export function parseOkrPeriod(text: string): TaxPeriod | null {
@@ -70,6 +74,13 @@ function hasAnySymbol(text: string): boolean {
   return Object.values(GROUP_SYMBOLS).some((re) => re.test(text));
 }
 
+/** Declarations that carry no payment: never matched */
+function isDeclarationOnly(d: MatchableDeadline): boolean {
+  const group = ruleGroupOf(d.ruleKey);
+  if (group === 'vat-ue' || group === 'pit-11') return true;
+  return d.period.kind === 'year' && (group === 'pit-4' || group === 'pit-8ar');
+}
+
 interface Candidate {
   strength: 1 | 2 | 3;
   distance: number;
@@ -88,17 +99,22 @@ export function matchTaxPayments(
 
   for (const expense of expenses) {
     const okr = parseOkrPeriod(expense.text);
+    const okrUnparsed = !okr && OKR_ANY_RE.test(expense.text);
     const symbolPresent = hasAnySymbol(expense.text);
+    const taxOfficeText =
+      TAX_OFFICE_RE.test(expense.text) || (US_RE.test(expense.text) && MICRO_MARKER_RE.test(expense.text));
     let nearest: Candidate | null = null;
 
     for (const deadline of deadlines) {
-      if (!inWindow(expense, deadline) || isBlocked(deadline, expense)) continue;
+      if (isDeclarationOnly(deadline) || !inWindow(expense, deadline) || isBlocked(deadline, expense)) continue;
       const group = ruleGroupOf(deadline.ruleKey);
       const distance = dist(expense, deadline);
 
       const symbol = GROUP_SYMBOLS[group];
       if (symbol && symbol.test(expense.text)) {
-        if (!okr || samePeriod(okr, deadline.period)) {
+        if (okrUnparsed) {
+          candidates.push({ strength: 3, distance, deadline, expense });
+        } else if (!okr || samePeriod(okr, deadline.period)) {
           candidates.push({ strength: 1, distance, deadline, expense });
         }
         continue;
@@ -107,12 +123,14 @@ export function matchTaxPayments(
         candidates.push({ strength: 2, distance, deadline, expense });
         continue;
       }
-      if (group !== 'zus' && group !== 'pit-11' && !symbolPresent && TAX_OFFICE_RE.test(expense.text)) {
+      if (group !== 'zus' && group !== 'pit-11' && !symbolPresent && taxOfficeText && (!okr || samePeriod(okr, deadline.period))) {
         const cand: Candidate = { strength: 3, distance, deadline, expense };
         if (
           !nearest ||
           distance < nearest.distance ||
-          (distance === nearest.distance && deadline.date.getTime() < nearest.deadline.date.getTime())
+          (distance === nearest.distance &&
+            (deadline.date.getTime() < nearest.deadline.date.getTime() ||
+              (deadline.date.getTime() === nearest.deadline.date.getTime() && deadline.key < nearest.deadline.key)))
         ) {
           nearest = cand;
         }
