@@ -131,8 +131,8 @@ export function PushNotificationsSection({ translations: t }: PushNotificationsS
               ))}
             </select>
           </div>
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" onClick={() => run(async () => {
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={() => run(async () => {
                 const outcome = await sendTest();
                 return outcome === 'sent' ? t.testSent : outcome === 'none' ? t.testNone : t.testRateLimited;
               })} disabled={busy}>
@@ -143,7 +143,7 @@ export function PushNotificationsSection({ translations: t }: PushNotificationsS
               variant="ghost"
               onClick={() => run(disable)}
               disabled={busy}
-              className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
+              className="shrink-0 whitespace-nowrap text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
             >
               <BellOff className="h-4 w-4 mr-1" />
               {t.disable}
