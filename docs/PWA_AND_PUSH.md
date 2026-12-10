@@ -23,10 +23,10 @@ Set on the API container (prod env):
 ```
 VAPID_PUBLIC_KEY=...
 VAPID_PRIVATE_KEY=...
-VAPID_SUBJECT=mailto:support@eksiegowyai.pl
+VAPID_SUBJECT=mailto:you@example.com   # example placeholder: use a real contact address
 ```
 
-If any is unset, push is disabled (the settings section is hidden / the API reports it unavailable). Keys must stay stable: rotating them invalidates every existing subscription and users must re-enable push.
+If any is unset, push is disabled (the "Push notifications" section stays visible in the UI with the hint "Push notifications are not available on the server right now." and no Enable button; `GET /api/push/vapid-public-key` returns 503 `push_disabled`). Keys must stay stable: rotating them invalidates every existing subscription and users must re-enable push.
 
 ### Migration
 
@@ -34,7 +34,7 @@ On deploy, apply `20261210000000_add_push_subscriptions` (`prisma migrate deploy
 
 ### Behaviour
 
-- Users enable push in Settings (permission is requested only on that click) and can send a test notification (`POST /api/push/test`, rate-limited).
+- Users enable push in the "Push notifications" section of the "Manage API Credentials" modal (user menu, below the Telegram section) (permission is requested only on that click) and can send a test notification (`POST /api/push/test`, rate-limited).
 - `TaxDeadlineReminderService` sends deadline reminders over Telegram and Web Push; each channel runs when available. Expired subscriptions (404/410) are removed automatically.
 
 ### iOS limitations
@@ -49,7 +49,7 @@ The camera button in the chat input uploads a photo (`POST /api/ocr/receipt`); t
 ## Manual device checklist (HTTPS preview/prod)
 
 - [ ] Android Chrome: install prompt appears, installed app starts on `/chat`.
-- [ ] Android: enable push in Settings, press Send test, notification arrives.
+- [ ] Android: enable push in the "Push notifications" section (user menu, "Manage API Credentials", below Telegram), press Send test, notification arrives.
 - [ ] iOS >= 16.4: Add to Home Screen, open from the icon.
 - [ ] iOS standalone: sign in with email; sign out; sign in with Google. Record whether Google works in standalone.
 - [ ] iOS: enable push, Send test arrives.
