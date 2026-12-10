@@ -39,7 +39,8 @@ import aiBudgetRoutes from './routes/ai-budget.routes';
 import { aiBudget } from './services/ai-budget/ai-budget.instance';
 import { AiBudgetSyncJob } from './services/ai-budget/ai-budget-sync.job';
 import { redis } from './lib/redis';
-import { telegramBotService, taxDeadlineReminderService } from './services/telegram-bot';
+import { telegramBotService } from './services/telegram-bot';
+import { taxDeadlineReminderService } from './services/notifications';
 import { globalRateLimiter } from './middleware/rate-limiter.middleware';
 import { auditLogMiddleware } from './middleware/audit-log.middleware';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.middleware';
@@ -190,7 +191,7 @@ const server = app.listen(PORT, async () => {
   // Start health monitor (periodic dependency snapshot + alerting)
   healthMonitorService.start();
 
-  // Start tax deadline reminder service (proactive Telegram notifications)
+  // Start tax deadline reminder service (proactive Telegram + Web Push notifications)
   taxDeadlineReminderService.start();
 
   // AI Budget: 15-minute mirror sync + 30-day reconnect cleanup (only when the integration is configured)

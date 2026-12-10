@@ -61,7 +61,7 @@ routes/      → controllers/      → services/      → Prisma/Redis
 - **TTSService** - Text-to-speech via OpenAI TTS API
 - **OrganizationService** - Company grouping with admin/member roles and membership approval
 - **TelegramBotService** - Telegraf chatbot orchestrator; account linking via 6-digit codes. Delegates to sub-modules: `AIChatRouter` (text → AIChatService), `OcrFlowHandler` (photo → receipt OCR → expense), `TelegramRateLimiter` (Redis-backed per-user limits)
-- **TaxDeadlineReminderService** - Hourly scheduler (started in `index.ts`) that proactively DMs linked Telegram users about upcoming Polish tax deadlines; deduped per day via Redis
+- **TaxDeadlineReminderService** (`services/notifications/`) - Hourly scheduler (started in `index.ts`) that proactively notifies users about upcoming Polish tax deadlines via Telegram DM and Web Push (`PushNotificationService`); each channel runs only when available; deduped per day via Redis
 - **ReferralService** - Referral program with Stripe credit rewards and coupon discounts
 - **AiBudget\*** (`services/ai-budget/`) - AI Budget Assistant integration: OAuth+PKCE connection (`AiBudgetOAuthService`, `AiBudgetTokenManager` with refresh lock), account labels (`AiBudgetAccountsService`), company-only mirror sync (`AiBudgetSyncService` + 15-min job), live encrypted <=300 s reads for other accounts (`AiBudgetLiveService`), reconciliation against wFirma, chat tools (`AiBudgetChatFactory`). See `docs/AI_BUDGET_INTEGRATION.md`
 - **TaxCalendarService** - Polish statutory tax deadlines (VAT, CIT, PIT, ZUS, PCC, dividends) with weekend/holiday shifting
