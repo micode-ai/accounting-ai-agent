@@ -34,6 +34,7 @@ import organizationRoutes from './routes/organization.routes';
 import referralRoutes from './routes/referral.routes';
 import telegramBotRoutes from './routes/telegram-bot.routes';
 import taxCalendarRoutes from './routes/tax-calendar.routes';
+import remindersRoutes from './routes/reminders.routes';
 import promptShortcutRoutes from './routes/prompt-shortcut.routes';
 import orgPromptShortcutRoutes from './routes/org-prompt-shortcut.routes';
 import aiBudgetRoutes from './routes/ai-budget.routes';
@@ -162,6 +163,7 @@ app.use('/api/telegram', telegramBotRoutes);
 
 // Tax calendar routes (upcoming deadlines widget)
 app.use('/api/tax-calendar', taxCalendarRoutes);
+app.use('/api/reminders', remindersRoutes);
 
 // Prompt shortcut routes (saved AI prompt shortcuts)
 app.use('/api/ai/shortcuts', promptShortcutRoutes);
