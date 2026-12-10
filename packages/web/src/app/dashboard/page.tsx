@@ -7,9 +7,9 @@ import {
   SummaryCards,
   RevenueExpenseChart,
   UnpaidInvoicesCard,
-  TaxDeadlines,
   KSeFStatusCard,
 } from '@/components/dashboard';
+import { ReminderList } from '@/components/reminders/ReminderList';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { RefreshCw, ArrowLeft, Lock } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -64,7 +64,6 @@ function DashboardContent() {
   const {
     financial,
     invoices,
-    deadlines,
     ksef,
     isLoading,
     refetch,
@@ -152,11 +151,7 @@ function DashboardContent() {
 
           {/* Row 3: Deadlines + KSeF */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
-            <TaxDeadlines
-              deadlines={deadlines}
-              isLoading={isLoading}
-              translations={t.deadlines}
-            />
+            <ReminderList locale={locale} />
             <KSeFStatusCard
               data={ksef}
               isLoading={isLoading}

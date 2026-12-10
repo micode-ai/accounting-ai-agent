@@ -61,7 +61,9 @@ routes/      → controllers/      → services/      → Prisma/Redis
 - **TTSService** - Text-to-speech via OpenAI TTS API
 - **OrganizationService** - Company grouping with admin/member roles and membership approval
 - **TelegramBotService** - Telegraf chatbot orchestrator; account linking via 6-digit codes. Delegates to sub-modules: `AIChatRouter` (text → AIChatService), `OcrFlowHandler` (photo → receipt OCR → expense), `TelegramRateLimiter` (Redis-backed per-user limits)
-- **TaxDeadlineReminderService** (`services/notifications/`) - Hourly scheduler (started in `index.ts`) that proactively notifies users about upcoming Polish tax deadlines via Telegram DM and Web Push (`PushNotificationService`); each channel runs only when available; deduped per day via Redis
+- **TaxDeadlineReminderService** (`services/notifications/`) - Hourly scheduler (started in `index.ts`) that proactively notifies users about upcoming Polish tax deadlines and custom reminders (reads the due, still-open items from `RemindersService`; skips done/paid/opted-out) via Telegram DM and Web Push (`PushNotificationService`); each channel runs only when available; deduped per day via Redis
+- **RemindersService** (`services/reminders/`) - Status layer over `TaxCalendarService`: merges statutory deadlines, custom reminders and wFirma terms into one list with status (open/done/paid/suggested), per-scope (organization when membership active, else user) opt-outs by rule group, and a one-time not-VAT-payer hint; REST in `routes/reminders.routes.ts` (`/api/reminders/*`), AI tools in `ai-chat/tools/reminder.tools.ts`. See `docs/wiki/tax-reminders.md`
+- **ReminderPaymentSync** (`services/reminders/`) - Marks tax deadlines `paid` (or `suggested`) by matching AI Budget company-account mirror expenses via the pure `payment-matcher.ts`; runs after each 15-min AI Budget company sync and daily from the reminder scheduler
 - **PushNotificationService** (`services/notifications/`) - Web Push via VAPID (`web-push`); stores `PushSubscription` rows, prunes dead endpoints (404/410), disabled when VAPID_* unset; routes in `routes/push.routes.ts` (`/api/push/*`)
 - **ReceiptExpenseService** (`services/ocr/`) - Web chat receipt photo → OCR → expense; parsed receipt cached in Redis (10 min TTL), shared by `routes/ocr.routes.ts` (`/api/ocr/receipt`, `/:ocrId/expense`, `/:ocrId/cancel`)
 - **ReferralService** - Referral program with Stripe credit rewards and coupon discounts
@@ -111,6 +113,7 @@ Web requires `.env.local` with: NEXT_PUBLIC_API_URL
 - Telegram bot: AI chat via Telegraf, account linking via 6-digit Redis codes
 - AI Budget: company/private never mix. Only the company account is stored (mirror); private/other-business data is live, encrypted in Redis for <=300 s, never logged or put in AI memory; resolve the company only via `getCompanyAccount`; never call `/oauth/revoke` except on user disconnect
 - Referral program: unique 8-char codes, Stripe credit for referrer (max 10/year), 20% coupon for referred, 7-day revocation window
+- Reminders = status layer over the statutory tax calendar (stable item keys, never regenerated rows); a deadline is auto-marked paid only on unambiguous evidence, otherwise it is only "suggested" for the user to confirm - never auto-paid on ambiguous evidence
 
 ## Documentation
 

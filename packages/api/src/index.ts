@@ -34,11 +34,13 @@ import organizationRoutes from './routes/organization.routes';
 import referralRoutes from './routes/referral.routes';
 import telegramBotRoutes from './routes/telegram-bot.routes';
 import taxCalendarRoutes from './routes/tax-calendar.routes';
+import remindersRoutes from './routes/reminders.routes';
 import promptShortcutRoutes from './routes/prompt-shortcut.routes';
 import orgPromptShortcutRoutes from './routes/org-prompt-shortcut.routes';
 import aiBudgetRoutes from './routes/ai-budget.routes';
 import { aiBudget } from './services/ai-budget/ai-budget.instance';
 import { AiBudgetSyncJob } from './services/ai-budget/ai-budget-sync.job';
+import { reminderPaymentSync } from './services/reminders/reminder-payment-sync.instance';
 import { redis } from './lib/redis';
 import { telegramBotService } from './services/telegram-bot';
 import { taxDeadlineReminderService } from './services/notifications';
@@ -50,7 +52,7 @@ import { seedHelpTopicsIfEmpty } from './services/help-seed.service';
 import { ksefStatusPoller } from './services/ksef';
 import { healthMonitorService } from './services/health';
 
-const aiBudgetSyncJob = aiBudget ? new AiBudgetSyncJob({ repo: aiBudget.repo, accounts: aiBudget.accounts, sync: aiBudget.sync, redis }) : null;
+const aiBudgetSyncJob = aiBudget ? new AiBudgetSyncJob({ repo: aiBudget.repo, accounts: aiBudget.accounts, sync: aiBudget.sync, redis, afterCompanySync: async (userId) => { await reminderPaymentSync?.runForUser(userId); } }) : null;
 
 const app: Application = express();
 const PORT = process.env.PORT || 3011;
@@ -161,6 +163,7 @@ app.use('/api/telegram', telegramBotRoutes);
 
 // Tax calendar routes (upcoming deadlines widget)
 app.use('/api/tax-calendar', taxCalendarRoutes);
+app.use('/api/reminders', remindersRoutes);
 
 // Prompt shortcut routes (saved AI prompt shortcuts)
 app.use('/api/ai/shortcuts', promptShortcutRoutes);

@@ -22,6 +22,7 @@ export type HRTranslations = typeof plTranslations['hr'];
 export type KSeFTranslations = typeof plTranslations['ksef'];
 export type BialaListaTranslations = typeof plTranslations['bialaLista'];
 export type TaxCalendarTranslations = typeof plTranslations['taxCalendar'];
+export type RemindersTranslations = typeof plTranslations['reminders'];
 export type TaxRegisterTranslations = typeof plTranslations['taxRegister'];
 export type AiBudgetTranslations = typeof plTranslations['aiBudget'];
 
@@ -101,6 +102,10 @@ export function getOcrTranslations(locale: Locale = 'pl'): OcrTranslations {
 
 export function getTaxCalendarTranslations(locale: Locale = 'pl'): TaxCalendarTranslations {
   return getTranslations(locale).taxCalendar;
+}
+
+export function getRemindersTranslations(locale: Locale = 'pl'): RemindersTranslations {
+  return getTranslations(locale).reminders;
 }
 
 export function getTaxRegisterTranslations(locale: Locale = 'pl'): TaxRegisterTranslations {

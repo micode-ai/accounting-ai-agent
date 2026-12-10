@@ -3,6 +3,10 @@ import {
   calculateEasterSunday,
   getPolishHolidays,
   shiftToBusinessDay,
+  ruleGroupOf,
+  formatDateKey,
+  taxPeriodOf,
+  RULE_GROUPS,
 } from '../tax-calendar.service';
 
 // Mock i18n to avoid needing full translations in test
@@ -189,5 +193,40 @@ describe('TaxCalendarService', () => {
       const april20 = deadlines.filter(d => d.date.getDate() === 20 && d.date.getMonth() === 3);
       expect(april20.length).toBe(0);
     });
+  });
+});
+
+describe('rule key, group and tax period helpers', () => {
+  const service = new TaxCalendarService();
+  const find = (year: number, month: number, id: string) =>
+    service.getDeadlines({ year, month }).find((d) => d.id === id)!;
+
+  it('exposes ruleKey and ruleMonth', () => {
+    const d = find(2026, 12, 'vat-7-2026-12-25');
+    expect(d.ruleKey).toBe('vat-7');
+    expect(d.ruleMonth).toBe(12);
+  });
+
+  it('computes the tax period for monthly rules', () => {
+    expect(taxPeriodOf(find(2026, 12, 'vat-7-2026-12-25'))).toEqual({ kind: 'month', year: 2026, month: 11 });
+    expect(taxPeriodOf(find(2026, 1, 'zus-2026-01-15'))).toEqual({ kind: 'month', year: 2025, month: 12 });
+  });
+
+  it('computes the tax period for annual rules and keeps the id stable when the date shifts', () => {
+    const d = find(2029, 3, 'cit-8-2029-03-31');
+    expect(d.id).toBe('cit-8-2029-03-31');
+    expect(taxPeriodOf(d)).toEqual({ kind: 'year', year: 2028 });
+    expect(formatDateKey(d.date)).toBe('2029-04-03');
+  });
+
+  it('maps rule keys to opt-out groups', () => {
+    expect(ruleGroupOf('cit-8')).toBe('cit');
+    expect(ruleGroupOf('pit-4r')).toBe('pit-4');
+    expect(ruleGroupOf('vat-ue')).toBe('vat-ue');
+    expect(ruleGroupOf('something-else')).toBe('something-else');
+  });
+
+  it('lists the groups in display order', () => {
+    expect([...RULE_GROUPS]).toEqual(['vat-7', 'vat-ue', 'zus', 'pit-4', 'pit-8ar', 'pit-11', 'cit']);
   });
 });

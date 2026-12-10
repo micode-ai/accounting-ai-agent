@@ -771,6 +771,24 @@
     "categoryPcc": "PCC",
     "categoryDividend": "Dividends"
   },
+  "reminders": {
+    "title": "Reminders",
+    "noReminders": "No reminders in this period.",
+    "suggestedNote": "Suggested payment match - confirm it in the reminders list.",
+    "hiddenLabel": "Hidden",
+    "today": "today",
+    "inDays": "in {n} d",
+    "daysAgo": "{n} d overdue",
+    "errorFetch": "Could not load reminders.",
+    "errorNotFound": "Reminder not found. Get the key from get_reminders.",
+    "errorGeneric": "Could not update the reminder.",
+    "statusSet": "Reminder marked as {status}.",
+    "statusDone": "done",
+    "statusOpen": "open",
+    "added": "Reminder added: {title} ({date}).",
+    "optedOut": "Reminders for {group} are now hidden.",
+    "optedIn": "Reminders for {group} are shown again."
+  },
   "taxRegister": {
     "title": "Tax Register (KPiR)",
     "entries": "Entries",

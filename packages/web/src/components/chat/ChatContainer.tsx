@@ -24,9 +24,8 @@ import { useSubscription } from '@/hooks/useSubscription';
 import { TTSProvider, useAutoSpeak, useTTS } from '@/contexts/TTSContext';
 import { AIMemoryPanel } from './AIMemoryPanel';
 import { PromptShortcutsPanel } from './PromptShortcutsPanel';
-import { TaxDeadlineNudges } from './TaxDeadlineNudges';
+import { ReminderList } from '@/components/reminders/ReminderList';
 import { OrganizationPanel } from '@/components/organization/OrganizationPanel';
-import { useTaxDeadlines } from '@/hooks/useTaxDeadlines';
 import enTranslations from '@/i18n/locales/en.json';
 import plTranslations from '@/i18n/locales/pl.json';
 import ruTranslations from '@/i18n/locales/ru.json';
@@ -79,7 +78,6 @@ function ChatContainerInner() {
   const t = translations[locale].chat;
   const onboardingTranslations = translations[locale].onboarding;
   const { isPro, isLoading: isLoadingSubscription } = useSubscription();
-  const { deadlines: taxDeadlines, isLoading: isLoadingTaxDeadlines } = useTaxDeadlines(locale);
 
   // Auto-speak functionality for new AI messages
   const { triggerAutoSpeak, shouldAutoSpeak } = useAutoSpeak();
@@ -288,12 +286,7 @@ function ChatContainerInner() {
 
           {/* Tax deadline nudges */}
           <div className="border-t border-gray-200 dark:border-gray-700">
-            <TaxDeadlineNudges
-              deadlines={taxDeadlines}
-              isLoading={isLoadingTaxDeadlines}
-              translations={t.taxDeadlineNudges}
-              onNudgeClick={handleNudgeClick}
-            />
+            <ReminderList locale={locale} compact onAsk={handleNudgeClick} />
           </div>
 
           {/* Sidebar footer with Plan, Usage, AI Costs link, and Version */}

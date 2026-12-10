@@ -107,6 +107,7 @@ export {
 export {
   formatTaxDeadlinesList,
 } from './tax-calendar.formatter';
+export { formatRemindersList } from './reminder.formatter';
 export {
   formatBankAccountVerification,
 } from './biala-lista.formatter';

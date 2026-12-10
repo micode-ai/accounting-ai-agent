@@ -771,6 +771,24 @@
     "categoryPcc": "PCC",
     "categoryDividend": "Dywidendy"
   },
+  "reminders": {
+    "title": "Przypomnienia",
+    "noReminders": "Brak przypomnień w tym okresie.",
+    "suggestedNote": "Sugerowane dopasowanie płatności - potwierdź je na liście przypomnień.",
+    "hiddenLabel": "Ukryte",
+    "today": "dziś",
+    "inDays": "za {n} d",
+    "daysAgo": "{n} d po terminie",
+    "errorFetch": "Nie udało się pobrać przypomnień.",
+    "errorNotFound": "Nie znaleziono przypomnienia. Pobierz klucz z get_reminders.",
+    "errorGeneric": "Nie udało się zaktualizować przypomnienia.",
+    "statusSet": "Przypomnienie oznaczone jako: {status}.",
+    "statusDone": "wykonane",
+    "statusOpen": "otwarte",
+    "added": "Dodano przypomnienie: {title} ({date}).",
+    "optedOut": "Przypomnienia dla {group} są teraz ukryte.",
+    "optedIn": "Przypomnienia dla {group} są ponownie widoczne."
+  },
   "taxRegister": {
     "title": "Księga Przychodów i Rozchodów (KPiR)",
     "entries": "Wpisy",
