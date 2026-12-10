@@ -12,6 +12,7 @@ const mockRepo = {
   findAuthorized: jest.fn(),
   appendMessages: jest.fn(),
   updateMessageMetadata: jest.fn(),
+  transitionReceiptStatus: jest.fn(),
   getUserDisplayName: jest.fn(),
 };
 const mockUserFind = jest.fn();
@@ -62,6 +63,7 @@ beforeEach(() => {
   mockRepo.getUserDisplayName.mockResolvedValue('Jan Kowalski');
   mockRepo.appendMessages.mockResolvedValue(undefined);
   mockRepo.updateMessageMetadata.mockResolvedValue(undefined);
+  mockRepo.transitionReceiptStatus.mockResolvedValue(true);
   mockSvc.release.mockResolvedValue(undefined);
   mockSvc.cancel.mockResolvedValue(undefined);
 });
@@ -152,9 +154,7 @@ describe('POST /receipt/:ocrId/expense', () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ success: true, data: { markdown: 'DONE' } });
     expect(mockSvc.claim).toHaveBeenCalledWith('web:ocr:u1:abc');
-    expect(mockRepo.updateMessageMetadata).toHaveBeenCalledWith(CONV, 'm1', {
-      receipt: { ocrId: 'abc', ownerId: 'u1', status: 'added' },
-    });
+    expect(mockRepo.transitionReceiptStatus).toHaveBeenCalledWith(CONV, 'm1', 'pending', 'added');
     expect(mockRepo.appendMessages.mock.calls[0][1][0]).toMatchObject({ role: 'assistant', content: 'DONE' });
     expect(mockSvc.release).not.toHaveBeenCalled();
   });
@@ -167,9 +167,7 @@ describe('POST /receipt/:ocrId/expense', () => {
     expect(mockSvc.createExpense).toHaveBeenCalledTimes(1);
     const loser = a.status === 404 ? a : b;
     expect(loser.body.error).toBe('expired');
-    expect(mockRepo.updateMessageMetadata).toHaveBeenCalledWith(CONV, 'm1', {
-      receipt: { ocrId: 'abc', ownerId: 'u1', status: 'expired' },
-    });
+    expect(mockRepo.transitionReceiptStatus).toHaveBeenCalledWith(CONV, 'm1', 'pending', 'expired');
   });
 
   test("another user's ocrId returns 404 (key is namespaced by caller's userId)", async () => {
@@ -201,7 +199,35 @@ describe('POST /receipt/:ocrId/expense', () => {
     expect(res.body.message).toContain('wFirma down');
     expect(mockSvc.release).toHaveBeenCalledWith('web:ocr:u1:abc', parsed);
     expect(mockRepo.appendMessages).not.toHaveBeenCalled();
-    expect(mockRepo.updateMessageMetadata).not.toHaveBeenCalled();
+    expect(mockRepo.transitionReceiptStatus).not.toHaveBeenCalledWith(CONV, 'm1', 'pending', 'added');
+  });
+
+  test('wFirma failure does not release when the card was cancelled meanwhile', async () => {
+    mockSvc.claim.mockResolvedValue(parsed);
+    mockSvc.createExpense.mockRejectedValue(new Error('boom'));
+    mockRepo.transitionReceiptStatus.mockResolvedValue(false);
+    const res = await expense();
+    expect(res.status).toBe(502);
+    expect(mockSvc.release).not.toHaveBeenCalled();
+  });
+
+  test('expense created while card was cancelled meanwhile: still appends the expense message', async () => {
+    mockSvc.claim.mockResolvedValue(parsed);
+    mockSvc.createExpense.mockResolvedValue({ markdown: 'DONE' });
+    mockRepo.transitionReceiptStatus.mockResolvedValue(false);
+    const res = await expense();
+    expect(res.status).toBe(200);
+    expect(mockRepo.appendMessages.mock.calls[0][1][0]).toMatchObject({ content: 'DONE' });
+    expect(mockSvc.release).not.toHaveBeenCalled();
+  });
+
+  test.each(['added', 'expired', 'cancelled'])('expense on a %s card is rejected with 409 and changes nothing', async (status) => {
+    mockRepo.findAuthorized.mockResolvedValue({ messages: [card({ status })] });
+    const res = await expense();
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ success: false, error: 'not_pending', status });
+    expect(mockSvc.claim).not.toHaveBeenCalled();
+    expect(mockRepo.transitionReceiptStatus).not.toHaveBeenCalled();
   });
 
   test('still returns 502 when release itself throws', async () => {
@@ -229,9 +255,16 @@ describe('POST /receipt/:ocrId/cancel', () => {
     const res = await request(app).post('/api/ocr/receipt/abc/cancel').send(body);
     expect(res.status).toBe(204);
     expect(mockSvc.cancel).toHaveBeenCalledWith('web:ocr:u1:abc');
-    expect(mockRepo.updateMessageMetadata).toHaveBeenCalledWith(CONV, 'm1', {
-      receipt: { ocrId: 'abc', ownerId: 'u1', status: 'cancelled' },
-    });
+    expect(mockRepo.transitionReceiptStatus).toHaveBeenCalledWith(CONV, 'm1', 'pending', 'cancelled');
+  });
+
+  test('cancel on an added card is rejected (409)', async () => {
+    mockRepo.findAuthorized.mockResolvedValue({ messages: [card({ status: 'added' })] });
+    const res = await request(app).post('/api/ocr/receipt/abc/cancel').send(body);
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ success: false, error: 'not_pending', status: 'added' });
+    expect(mockSvc.cancel).not.toHaveBeenCalled();
+    expect(mockRepo.transitionReceiptStatus).not.toHaveBeenCalled();
   });
 
   test('404 for a card the caller does not own', async () => {

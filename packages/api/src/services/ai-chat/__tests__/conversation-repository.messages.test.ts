@@ -21,6 +21,14 @@ describe('ConversationRepository.appendMessages', () => {
     expect(sql).toContain("|| ?::jsonb");
     expect(values).toContain(JSON.stringify([msg]));
     expect(values).toContain('conv');
+    expect(sql).toContain('"deletedAt" IS NULL');
+    expect(values.some((v: unknown) => v instanceof Date)).toBe(true);
+  });
+
+  test('throws when no row was updated (deleted or missing conversation)', async () => {
+    const { repo, prisma } = build();
+    prisma.$executeRaw.mockResolvedValue(0);
+    await expect(repo.appendMessages('conv', [])).rejects.toThrow('Conversation not found');
   });
 });
 
@@ -40,6 +48,30 @@ describe('ConversationRepository.updateMessageMetadata', () => {
   test('throws when the message is missing and writes nothing', async () => {
     const { repo, tx } = build([{ messages: [{ id: 'm2' }] }]);
     await expect(repo.updateMessageMetadata('conv', 'm1', {})).rejects.toThrow('Message not found');
+    expect(tx.aIConversation.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('ConversationRepository.transitionReceiptStatus', () => {
+  const msgs = (status: string) => [{ id: 'm1', metadata: { receipt: { ocrId: 'o', ownerId: 'u', status } } }];
+
+  test('moves pending -> added under FOR UPDATE', async () => {
+    const { repo, tx } = build([{ messages: msgs('pending') }]);
+    expect(await repo.transitionReceiptStatus('conv', 'm1', 'pending', 'added')).toBe(true);
+    expect(tx.$queryRaw.mock.calls[0][0].join('?')).toContain('FOR UPDATE');
+    expect(tx.$queryRaw.mock.calls[0][0].join('?')).toContain('"deletedAt" IS NULL');
+    expect(tx.aIConversation.update.mock.calls[0][0].data.messages[0].metadata.receipt.status).toBe('added');
+  });
+
+  test('returns false and writes nothing when the card is not in the expected state', async () => {
+    const { repo, tx } = build([{ messages: msgs('added') }]);
+    expect(await repo.transitionReceiptStatus('conv', 'm1', 'pending', 'expired')).toBe(false);
+    expect(tx.aIConversation.update).not.toHaveBeenCalled();
+  });
+
+  test('from === to is a locked check without a write', async () => {
+    const { repo, tx } = build([{ messages: msgs('pending') }]);
+    expect(await repo.transitionReceiptStatus('conv', 'm1', 'pending', 'pending')).toBe(true);
     expect(tx.aIConversation.update).not.toHaveBeenCalled();
   });
 });

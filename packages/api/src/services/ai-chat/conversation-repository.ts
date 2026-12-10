@@ -9,6 +9,8 @@ import {
 } from '../../types/ai-chat.types';
 import { generateConversationTitle } from './utils';
 
+type ReceiptStatus = NonNullable<MessageMetadata['receipt']>['status'];
+
 export class ConversationRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -205,11 +207,12 @@ export class ConversationRepository {
    */
   async appendMessages(conversationId: string, messages: ChatMessage[]): Promise<void> {
     const json = JSON.stringify(messages);
-    await this.prisma.$executeRaw`
+    const updated = await this.prisma.$executeRaw`
       UPDATE "ai_conversations"
       SET "messages" = COALESCE("messages", '[]'::jsonb) || ${json}::jsonb,
-          "updatedAt" = NOW()
-      WHERE "id" = ${conversationId}::uuid`;
+          "updatedAt" = ${new Date()}
+      WHERE "id" = ${conversationId}::uuid AND "deletedAt" IS NULL`;
+    if (updated === 0) throw new Error('Conversation not found');
   }
 
   /** Shallow-merge `patch` into one message's metadata, under a row lock. */
@@ -221,7 +224,7 @@ export class ConversationRepository {
     await this.prisma.$transaction(async tx => {
       const rows = await tx.$queryRaw<{ messages: unknown }[]>`
         SELECT "messages" FROM "ai_conversations"
-        WHERE "id" = ${conversationId}::uuid
+        WHERE "id" = ${conversationId}::uuid AND "deletedAt" IS NULL
         FOR UPDATE`;
       if (rows.length === 0) throw new Error('Conversation not found');
 
@@ -234,6 +237,37 @@ export class ConversationRepository {
         where: { id: conversationId },
         data: { messages: messages as any, updatedAt: new Date() },
       });
+    });
+  }
+
+  /**
+   * Move a receipt card from `from` to `to` under a row lock. Returns false (and writes
+   * nothing) when the card is not currently in `from`, so terminal states are never overwritten.
+   */
+  async transitionReceiptStatus(
+    conversationId: string,
+    messageId: string,
+    from: ReceiptStatus,
+    to: ReceiptStatus
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async tx => {
+      const rows = await tx.$queryRaw<{ messages: unknown }[]>`
+        SELECT "messages" FROM "ai_conversations"
+        WHERE "id" = ${conversationId}::uuid AND "deletedAt" IS NULL
+        FOR UPDATE`;
+      if (rows.length === 0) throw new Error('Conversation not found');
+
+      const messages = ((rows[0].messages as any[]) ?? []) as ChatMessage[];
+      const receipt = messages.find(m => m.id === messageId)?.metadata?.receipt;
+      if (!receipt || receipt.status !== from) return false;
+      if (from === to) return true;
+      receipt.status = to;
+
+      await tx.aIConversation.update({
+        where: { id: conversationId },
+        data: { messages: messages as any, updatedAt: new Date() },
+      });
+      return true;
     });
   }
 

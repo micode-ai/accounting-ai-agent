@@ -178,6 +178,10 @@ async function authorizeCard(
     res.status(404).json({ success: false, error: 'not_found' });
     return null;
   }
+  if (receipt.status !== 'pending') {
+    res.status(409).json({ success: false, error: 'not_pending', status: receipt.status });
+    return null;
+  }
   return data;
 }
 
@@ -198,7 +202,7 @@ router.post('/receipt/:ocrId/expense', async (req: Request, res: Response) => {
     const parsed = await receiptExpenseService.claim(cacheKey);
     if (!parsed) {
       await conversationRepo
-        .updateMessageMetadata(conversationId, messageId, { receipt: { ocrId, ownerId: userId, status: 'expired' } })
+        .transitionReceiptStatus(conversationId, messageId, 'pending', 'expired')
         .catch((error) => logger.error('Failed to mark receipt card expired', { error, conversationId, messageId }));
       return res.status(404).json({ success: false, error: 'expired', message: t.expenseExpired });
     }
@@ -209,7 +213,11 @@ router.post('/receipt/:ocrId/expense', async (req: Request, res: Response) => {
     } catch (error) {
       logger.error('Receipt expense creation failed', { error, userId, ocrId });
       try {
-        await receiptExpenseService.release(cacheKey, parsed);
+        // Restore the key only while the card is still pending (locked check); a card the
+        // user cancelled mid-flight must not become claimable again.
+        if (await conversationRepo.transitionReceiptStatus(conversationId, messageId, 'pending', 'pending')) {
+          await receiptExpenseService.release(cacheKey, parsed);
+        }
       } catch (releaseError) {
         logger.error('Failed to release receipt after failed expense creation', { error: releaseError, userId, ocrId });
       }
@@ -223,9 +231,8 @@ router.post('/receipt/:ocrId/expense', async (req: Request, res: Response) => {
 
     // The expense exists now; never release. Card bookkeeping failures must not fail the request.
     try {
-      await conversationRepo.updateMessageMetadata(conversationId, messageId, {
-        receipt: { ocrId, ownerId: userId, status: 'added' },
-      });
+      // No-op if the card was cancelled meanwhile; the expense exists either way.
+      await conversationRepo.transitionReceiptStatus(conversationId, messageId, 'pending', 'added');
       await conversationRepo.appendMessages(conversationId, [
         { id: crypto.randomUUID(), role: 'assistant', content: created.markdown, timestamp: new Date() },
       ]);
@@ -251,9 +258,7 @@ router.post('/receipt/:ocrId/cancel', async (req: Request, res: Response) => {
     if (!(await authorizeCard(req, res, parsedBody.data))) return;
 
     await receiptExpenseService.cancel(ocrKey(userId, ocrId));
-    await conversationRepo.updateMessageMetadata(conversationId, messageId, {
-      receipt: { ocrId, ownerId: userId, status: 'cancelled' },
-    });
+    await conversationRepo.transitionReceiptStatus(conversationId, messageId, 'pending', 'cancelled');
     return res.status(204).send();
   } catch (error) {
     logger.error('Receipt cancel failed', { error, userId, ocrId });
