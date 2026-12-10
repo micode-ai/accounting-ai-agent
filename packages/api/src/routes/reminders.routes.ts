@@ -69,7 +69,11 @@ function handleError(res: Response, req: Request, error: unknown, label: string)
   if (error instanceof ReminderValidationError) {
     return res.status(400).json({ success: false, error: 'validation_error', message: error.message });
   }
-  logger.error(label, { userId: req.user?.userId });
+  // Name + message only: never the request body or expense fields
+  const err = error instanceof Error ? error : new Error(String(error));
+  // Prisma validation messages embed the query arguments (user data): log the name only.
+  const message = err.name === 'PrismaClientValidationError' ? '[redacted]' : err.message.slice(0, 300);
+  logger.error(label, { userId: req.user?.userId, errorName: err.name, error: message });
   return res.status(500).json({ success: false, error: 'internal_error', message: 'Internal server error' });
 }
 

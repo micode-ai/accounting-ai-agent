@@ -24,6 +24,7 @@ jest.mock('../../middleware/auth.middleware', () => ({
 
 import remindersRoutes from '../reminders.routes';
 import { ReminderNotFoundError, ReminderValidationError } from '../../services/reminders/reminders.types';
+import { logger } from '../../utils/logger';
 
 const app = express();
 app.use(express.json());
@@ -76,6 +77,30 @@ describe('GET /', () => {
     const res = await request(app).get('/api/reminders').set(auth);
     expect(res.status).toBe(500);
     expect(JSON.stringify(res.body)).not.toContain('db secret');
+  });  test('500 logs the error name and message, never the request body', async () => {
+    const spy = jest.spyOn(logger, 'error').mockImplementation(() => logger);
+    class DbError extends Error { name = 'PrismaClientKnownRequestError'; }
+    mockSvc.createCustom.mockRejectedValue(new DbError('connection lost'));
+    const res = await request(app).post('/api/reminders/custom').set(auth)
+      .send({ title: 'Secret title', note: 'private note', date: '2026-07-01' });
+    expect(res.status).toBe(500);
+    const meta = JSON.stringify(spy.mock.calls.at(-1));
+    expect(meta).toContain('PrismaClientKnownRequestError');
+    expect(meta).toContain('connection lost');
+    expect(meta).toContain('u1');
+    expect(meta).not.toContain('Secret title');
+    expect(meta).not.toContain('private note');
+    spy.mockRestore();
+  });
+  test('500 does not log a Prisma validation message (it embeds the query arguments)', async () => {
+    const spy = jest.spyOn(logger, 'error').mockImplementation(() => logger);
+    class ValErr extends Error { name = 'PrismaClientValidationError'; }
+    mockSvc.createCustom.mockRejectedValue(new ValErr('Invalid invocation: { data: { title: "Secret title" } }'));
+    await request(app).post('/api/reminders/custom').set(auth).send({ title: 'Secret title', date: '2026-07-01' });
+    const meta = JSON.stringify(spy.mock.calls.at(-1));
+    expect(meta).toContain('PrismaClientValidationError');
+    expect(meta).not.toContain('Secret title');
+    spy.mockRestore();
   });
 });
 
