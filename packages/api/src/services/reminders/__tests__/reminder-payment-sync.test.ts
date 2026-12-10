@@ -1,5 +1,11 @@
 import { ReminderPaymentSync } from '../reminder-payment-sync';
 import { TaxCalendarService } from '../../tax-calendar.service';
+import * as matcher from '../payment-matcher';
+
+jest.mock('../payment-matcher', () => {
+  const actual = jest.requireActual('../payment-matcher');
+  return { ...actual, matchTaxPayments: jest.fn(actual.matchTaxPayments) };
+});
 
 const NOW = new Date(2026, 10, 10, 12, 0, 0); // 2026-11-10 local
 const taxCalendar = new TaxCalendarService();
@@ -37,6 +43,7 @@ function build(opts: { rows?: any[]; expenses?: Record<string, any[]>; orgMember
       findMany: jest.fn(async () => rows),
       create: jest.fn(async ({ data }: any) => { rows.push(data); return data; }),
       update: jest.fn(async ({ data }: any) => data),
+      updateMany: jest.fn(async () => ({ count: 1 })),
     },
     reminderRuleOptOut: { findMany: jest.fn(async () => []) },
   };
@@ -67,7 +74,7 @@ test('does not touch a manually done item', async () => {
   const res = await sync.runForUser('u1', NOW);
   expect(res).toEqual({ paid: 0, suggested: 0 });
   expect(prisma.reminderStatus.create).not.toHaveBeenCalled();
-  expect(prisma.reminderStatus.update).not.toHaveBeenCalled();
+  expect(prisma.reminderStatus.updateMany).not.toHaveBeenCalled();
 });
 
 test('respects dismissed expense ids', async () => {
@@ -78,7 +85,7 @@ test('respects dismissed expense ids', async () => {
   const res = await sync.runForUser('u1', NOW);
   expect(res).toEqual({ paid: 0, suggested: 0 });
   expect(prisma.reminderStatus.create).not.toHaveBeenCalled();
-  expect(prisma.reminderStatus.update).not.toHaveBeenCalled();
+  expect(prisma.reminderStatus.updateMany).not.toHaveBeenCalled();
 });
 
 test('upgrades a suggested row to paid', async () => {
@@ -88,11 +95,14 @@ test('upgrades a suggested row to paid', async () => {
   });
   const res = await sync.runForUser('u1', NOW);
   expect(res.paid).toBe(1);
-  expect(prisma.reminderStatus.update.mock.calls[0][0].data).toMatchObject({ status: 'paid', source: 'ai_budget' });
+  const arg = prisma.reminderStatus.updateMany.mock.calls[0][0];
+  expect(arg.where).toMatchObject({ scopeType: 'user', scopeId: 'u1', itemKey: dl.id, status: 'suggested' });
+  expect(arg.data).toMatchObject({ status: 'paid', source: 'ai_budget' });
 });
 
 test('org scope unions member mirrors and de-duplicates by account and external id', async () => {
-  const dup = expense('e1', 'shared');
+  // No OKR period: a copy that survives de-dup could claim a second VAT-7 deadline in the window.
+  const dup = expense('e1', 'shared', { description: 'VAT-7' });
   const { sync, prisma, repo, accounts } = build({
     scope: { type: 'organization', id: 'org1' },
     orgMembers: ['u1', 'u2'],
@@ -101,6 +111,9 @@ test('org scope unions member mirrors and de-duplicates by account and external 
   accounts.getCompanyAccount.mockImplementation(async () => ({ id: 'shared' }) as any);
   const res = await sync.runForUser('u1', NOW);
   expect(repo.listMirrorExpenses).toHaveBeenCalledTimes(2);
+  // The matcher is one-to-one per expense, so assert on its input: the duplicate must be gone before matching.
+  const passed = (matcher.matchTaxPayments as jest.Mock).mock.calls.at(-1)![1];
+  expect(passed).toHaveLength(1);
   expect(res.paid).toBe(1);
   expect(prisma.reminderStatus.create).toHaveBeenCalledTimes(1);
   expect(prisma.reminderStatus.create.mock.calls[0][0].data).toMatchObject({ scopeType: 'organization', scopeId: 'org1' });
@@ -112,4 +125,29 @@ test('runForAllConnected processes each scope once', async () => {
   expect(reminders.resolveScope).toHaveBeenCalledTimes(2);
   // one scope run = one company-account lookup per org member
   expect(accounts.getCompanyAccount).toHaveBeenCalledTimes(2);
+});
+
+test('a guarded update that matches no row (user changed it meanwhile) is not counted as applied', async () => {
+  const { sync, prisma } = build({
+    rows: [{ itemKey: dl.id, status: 'open', source: 'manual', dismissedExpenseIds: ['x'] }],
+    expenses: { 'acc-u1': [expense('e1', 'acc-u1')] },
+  });
+  prisma.reminderStatus.updateMany.mockResolvedValue({ count: 0 });
+  const res = await sync.runForUser('u1', NOW);
+  expect(res).toEqual({ paid: 0, suggested: 0 });
+  expect(prisma.reminderStatus.updateMany.mock.calls[0][0].where).toMatchObject({ itemKey: dl.id, status: 'open' });
+});
+
+test('a create that loses a unique-key race does not abort the remaining matches', async () => {
+  const { sync, prisma } = build({
+    expenses: { 'acc-u1': [expense('e1', 'acc-u1'), expense('e2', 'acc-u1', { description: 'VAT-7' })] },
+  });
+  const orig = prisma.reminderStatus.create.getMockImplementation();
+  prisma.reminderStatus.create.mockImplementationOnce(async () => {
+    throw Object.assign(new Error('unique'), { code: 'P2002' });
+  });
+  prisma.reminderStatus.create.mockImplementation(orig);
+  const res = await sync.runForUser('u1', NOW);
+  expect(prisma.reminderStatus.create.mock.calls.length).toBeGreaterThanOrEqual(2);
+  expect(res.paid + res.suggested).toBe(prisma.reminderStatus.create.mock.calls.length - 1);
 });

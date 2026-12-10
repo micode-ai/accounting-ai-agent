@@ -179,35 +179,27 @@ export class ReminderPaymentSync {
   /** Returns true when a row was written. */
   private async apply(scope: ReminderScope, match: PaymentMatch, existing: StatusRow | undefined): Promise<boolean> {
     const evidence = this.evidenceOf(match.expense);
-    const where = { scopeType_scopeId_itemKey: { scopeType: scope.type, scopeId: scope.id, itemKey: match.key } };
+    const base = { scopeType: scope.type, scopeId: scope.id, itemKey: match.key };
+    const data = { status: match.status, source: 'ai_budget', evidence, setByUserId: null };
     if (!existing) {
-      await this.prisma.reminderStatus.create({
-        data: {
-          scopeType: scope.type,
-          scopeId: scope.id,
-          itemKey: match.key,
-          status: match.status,
-          source: 'ai_budget',
-          evidence,
-          setByUserId: null,
-        },
-      });
-      return true;
+      try {
+        await this.prisma.reminderStatus.create({ data: { ...base, ...data } });
+        return true;
+      } catch (err) {
+        // Another run (sync hook vs daily) created the row first
+        if ((err as { code?: string })?.code === 'P2002') return false;
+        throw err;
+      }
     }
+    // Guarded writes: a user changing the row since it was read must win.
     if (existing.status === 'open') {
       // A row kept only to remember dismissed ids behaves like "no row".
-      await this.prisma.reminderStatus.update({
-        where,
-        data: { status: match.status, source: 'ai_budget', evidence, setByUserId: null },
-      });
-      return true;
+      const res = await this.prisma.reminderStatus.updateMany({ where: { ...base, status: 'open' }, data });
+      return res.count > 0;
     }
     if (existing.status === 'suggested' && match.status === 'paid') {
-      await this.prisma.reminderStatus.update({
-        where,
-        data: { status: 'paid', source: 'ai_budget', evidence, setByUserId: null },
-      });
-      return true;
+      const res = await this.prisma.reminderStatus.updateMany({ where: { ...base, status: 'suggested' }, data });
+      return res.count > 0;
     }
     return false;
   }
