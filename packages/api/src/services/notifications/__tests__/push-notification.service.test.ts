@@ -9,7 +9,7 @@ const VAPID_ENV = {
   VAPID_PUBLIC_KEY: 'pub-key',
   VAPID_PRIVATE_KEY: 'priv-key',
   VAPID_SUBJECT: 'mailto:test@example.com',
-} as unknown as NodeJS.ProcessEnv;
+} as unknown as Record<string, string | undefined>;
 
 const makeDb = (subs: any[] = []) => ({
   pushSubscription: {
@@ -33,7 +33,7 @@ const sub = (id: string) => ({
   auth: `a-${id}`,
 });
 
-const build = (env: NodeJS.ProcessEnv, db: any, sender: any) =>
+const build = (env: Record<string, string | undefined>, db: any, sender: any) =>
   new PushNotificationService({ env, sender: sender as any, prisma: db as any });
 
 describe('PushNotificationService', () => {
@@ -42,7 +42,7 @@ describe('PushNotificationService', () => {
   it('is disabled and does not send when VAPID env is missing', async () => {
     const db = makeDb([sub('1')]);
     const sender = makeSender();
-    const svc = build({} as NodeJS.ProcessEnv, db, sender);
+    const svc = build({} as Record<string, string | undefined>, db, sender);
     expect(svc.isEnabled()).toBe(false);
     expect(svc.getPublicKey()).toBeNull();
     await expect(svc.sendToUser('u1', payload)).resolves.toEqual({ sent: 0, removed: 0 });

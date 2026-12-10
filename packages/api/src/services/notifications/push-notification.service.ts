@@ -19,7 +19,7 @@ export interface SubscriptionInput {
 
 interface PushNotificationServiceOptions {
   sender?: typeof webpush;
-  env?: NodeJS.ProcessEnv;
+  env?: Record<string, string | undefined>;
   prisma?: typeof defaultPrisma;
 }
 
