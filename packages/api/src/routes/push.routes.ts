@@ -14,6 +14,8 @@ import { logger } from '../utils/logger';
 
 const router = Router();
 
+const MAX_USER_AGENT_LENGTH = 512;
+
 router.use(authenticate);
 
 const subscriptionSchema = z.object({
@@ -22,7 +24,8 @@ const subscriptionSchema = z.object({
     p256dh: z.string().min(1),
     auth: z.string().min(1),
   }),
-  userAgent: z.string().max(512).optional(),
+  // Informational only: an over-long value is cut, never a reason to refuse the subscription.
+  userAgent: z.string().optional(),
 });
 
 const unsubscribeSchema = z.object({ endpoint: z.string().min(1).max(2048) });
@@ -65,7 +68,7 @@ router.post('/subscriptions', async (req: Request, res: Response) => {
   const parsed = subscriptionSchema.safeParse(req.body);
   if (!parsed.success) return validationError(res, parsed.error);
   try {
-    const userAgent = parsed.data.userAgent ?? req.get('user-agent') ?? undefined;
+    const userAgent = (parsed.data.userAgent ?? req.get('user-agent'))?.slice(0, MAX_USER_AGENT_LENGTH);
     await pushNotificationService.subscribe(req.user!.userId, { ...parsed.data, userAgent });
     return res.status(201).json({ success: true, data: { subscribed: true } });
   } catch (error) {

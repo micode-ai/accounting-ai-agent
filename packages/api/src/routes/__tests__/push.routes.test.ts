@@ -67,6 +67,16 @@ describe('POST /subscriptions', () => {
     await request(app).post('/api/push/subscriptions').set('User-Agent', 'UA/1').send({ ...validSub, userAgent: 'Body' });
     expect(mockSvc.subscribe).toHaveBeenCalledWith('u1', { ...validSub, userAgent: 'Body' });
   });
+  test('a body userAgent over 512 chars is truncated, not rejected', async () => {
+    const res = await request(app).post('/api/push/subscriptions').send({ ...validSub, userAgent: 'B'.repeat(2000) });
+    expect(res.status).toBe(201);
+    expect(mockSvc.subscribe).toHaveBeenCalledWith('u1', { ...validSub, userAgent: 'B'.repeat(512) });
+  });
+  test('an over-long User-Agent header fallback is truncated too', async () => {
+    const res = await request(app).post('/api/push/subscriptions').set('User-Agent', 'H'.repeat(1000)).send(validSub);
+    expect(res.status).toBe(201);
+    expect(mockSvc.subscribe).toHaveBeenCalledWith('u1', { ...validSub, userAgent: 'H'.repeat(512) });
+  });
   test('400 on non-https endpoint', async () => {
     const res = await request(app).post('/api/push/subscriptions').send({ ...validSub, endpoint: 'http://x.com/a' });
     expect(res.status).toBe(400);

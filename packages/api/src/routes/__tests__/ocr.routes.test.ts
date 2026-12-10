@@ -120,7 +120,9 @@ describe('POST /receipt', () => {
     const [convId, msgs] = mockRepo.appendMessages.mock.calls[0];
     expect(convId).toBe(CONV);
     expect(msgs).toHaveLength(2);
-    expect(msgs[0]).toMatchObject({ role: 'user', content: expect.stringContaining('Receipt photo'), authorId: 'u1', authorName: 'Jan Kowalski' });
+    expect(msgs[0]).toMatchObject({ role: 'user', content: expect.stringContaining('Receipt photo'), authorId: 'u1', authorName: 'Jan Kowalski',
+      metadata: { receiptUpload: true },
+    });
     expect(msgs[1]).toMatchObject({
       role: 'assistant',
       content: 'MD',
@@ -256,6 +258,28 @@ describe('POST /receipt/:ocrId/cancel', () => {
     expect(res.status).toBe(204);
     expect(mockSvc.cancel).toHaveBeenCalledWith('web:ocr:u1:abc');
     expect(mockRepo.transitionReceiptStatus).toHaveBeenCalledWith(CONV, 'm1', 'pending', 'cancelled');
+  });
+
+  test('appends a localized "cancelled" assistant message to the history', async () => {
+    const res = await request(app).post('/api/ocr/receipt/abc/cancel').send({ ...body, locale: 'ru' });
+    expect(res.status).toBe(204);
+    expect(mockRepo.appendMessages).toHaveBeenCalledTimes(1);
+    const [convId, msgs] = mockRepo.appendMessages.mock.calls[0];
+    expect(convId).toBe(CONV);
+    expect(msgs).toEqual([expect.objectContaining({ role: 'assistant', content: expect.stringContaining('Отменено') })]);
+  });
+
+  test('no history message when the card was no longer pending (lost the race)', async () => {
+    mockRepo.transitionReceiptStatus.mockResolvedValue(false);
+    const res = await request(app).post('/api/ocr/receipt/abc/cancel').send(body);
+    expect(res.status).toBe(204);
+    expect(mockRepo.appendMessages).not.toHaveBeenCalled();
+  });
+
+  test('a failing history append does not fail the cancel', async () => {
+    mockRepo.appendMessages.mockRejectedValue(new Error('db'));
+    const res = await request(app).post('/api/ocr/receipt/abc/cancel').send(body);
+    expect(res.status).toBe(204);
   });
 
   test('cancel on an added card is rejected (409)', async () => {

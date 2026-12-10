@@ -135,6 +135,7 @@ router.post('/receipt', handleUpload, async (req: Request, res: Response) => {
       timestamp: new Date(now),
       authorId: userId,
       authorName,
+      metadata: { receiptUpload: true },
     };
     const assistantMessage: ChatMessage = {
       id: crypto.randomUUID(),
@@ -258,7 +259,18 @@ router.post('/receipt/:ocrId/cancel', async (req: Request, res: Response) => {
     if (!(await authorizeCard(req, res, parsedBody.data))) return;
 
     await receiptExpenseService.cancel(ocrKey(userId, ocrId));
-    await conversationRepo.transitionReceiptStatus(conversationId, messageId, 'pending', 'cancelled');
+    const cancelled = await conversationRepo.transitionReceiptStatus(conversationId, messageId, 'pending', 'cancelled');
+    if (cancelled) {
+      // Leave the outcome in the history so the AI and other members see it. Best effort.
+      try {
+        const t = getOcrTranslations(parsedBody.data.locale ?? (await userLocale(userId)));
+        await conversationRepo.appendMessages(conversationId, [
+          { id: crypto.randomUUID(), role: 'assistant', content: t.expenseCancelled, timestamp: new Date() },
+        ]);
+      } catch (error) {
+        logger.error('Failed to record receipt cancel in conversation', { error, conversationId, messageId });
+      }
+    }
     return res.status(204).send();
   } catch (error) {
     logger.error('Receipt cancel failed', { error, userId, ocrId });

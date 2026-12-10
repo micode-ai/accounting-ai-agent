@@ -77,7 +77,7 @@ describe('TaxDeadlineReminderService', () => {
     await build(makeTelegram(false), push).runDaily(NOW);
     expect(prisma.user.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { pushRemindersEnabled: true, pushSubscriptions: { some: {} } },
+        where: { pushRemindersEnabled: true, deletedAt: null, pushSubscriptions: { some: {} } },
       })
     );
   });

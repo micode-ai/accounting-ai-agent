@@ -194,7 +194,11 @@ function ChatContainerInner() {
       const conversationId = currentConversationId ?? (await createConversation());
       const blob = await downscaleImage(file);
       await uploadReceipt(conversationId, blob, locale);
-      await queryClient.invalidateQueries({ queryKey: ['conversation', conversationId] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['conversation', conversationId] }),
+        // New/updated conversation must show up (and move to the top) in the sidebar list.
+        queryClient.invalidateQueries({ queryKey: ['conversations'] }),
+      ]);
     } catch (err) {
       setReceiptError(getApiErrorMessage(err, t.receipt.error));
     } finally {

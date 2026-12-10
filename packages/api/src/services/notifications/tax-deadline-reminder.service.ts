@@ -124,7 +124,7 @@ export class TaxDeadlineReminderService {
 
   private async sendPushReminders(now: Date): Promise<void> {
     const users = await prisma.user.findMany({
-      where: { pushRemindersEnabled: true, pushSubscriptions: { some: {} } },
+      where: { pushRemindersEnabled: true, deletedAt: null, pushSubscriptions: { some: {} } },
       select: { id: true, locale: true, pushReminderLeadDays: true },
     });
 
