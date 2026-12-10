@@ -69,6 +69,8 @@ export interface MessageMetadata {
     ownerId: string;
     status: 'pending' | 'added' | 'cancelled' | 'expired';
   };
+  /** Set on the user message that carries an uploaded receipt photo (not a typed prompt). */
+  receiptUpload?: boolean;
 }
 
 // ============================================

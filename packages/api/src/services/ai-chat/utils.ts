@@ -3,7 +3,8 @@
  * Language detection and helper functions
  */
 
-import { Locale } from '../../i18n';
+import { Locale, getOcrTranslations } from '../../i18n';
+import type { ChatMessage } from '../../types/ai-chat.types';
 
 /**
  * Detect locale from user message text
@@ -40,6 +41,22 @@ export function generateConversationTitle(): string {
 export function generateTitleFromMessage(message: string): string {
   const truncated = message.substring(0, 50);
   return truncated.length < message.length ? `${truncated}...` : truncated;
+}
+
+const RECEIPT_PHOTO_LABELS = new Set(
+  (['pl', 'en', 'ru'] as const).map(locale => `📷 ${getOcrTranslations(locale).receiptPhoto}`)
+);
+
+/**
+ * True for the user message created by a receipt-photo upload (not a typed prompt),
+ * so it never counts as the conversation's "first user message" for the title.
+ */
+export function isReceiptUploadMessage(message: ChatMessage): boolean {
+  return (
+    message.metadata?.receiptUpload === true ||
+    message.metadata?.receipt !== undefined ||
+    RECEIPT_PHOTO_LABELS.has(message.content)
+  );
 }
 
 /**

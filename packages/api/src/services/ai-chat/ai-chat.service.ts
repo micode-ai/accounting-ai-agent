@@ -15,7 +15,7 @@ import {
   ProcessMessageResult,
   TTSMetadata,
 } from '../../types/ai-chat.types';
-import { generateTitleFromMessage } from './utils';
+import { generateTitleFromMessage, isReceiptUploadMessage } from './utils';
 import { TTSIntegration } from './tts-integration';
 import { AIMemoryExtractionService } from '../ai-memory/memory-extraction.service';
 import { ConversationRepository } from './conversation-repository';
@@ -108,11 +108,14 @@ export class AIChatService {
           metadata: { provider: actualProvider, model: actualModel },
         };
 
-        const updatedMessages = [...existingMessages, userMessage, assistantMessage];
-        const isFirstUserMessage = updatedMessages.filter(m => m.role === 'user').length === 1;
-        const newTitle = isFirstUserMessage ? generateTitleFromMessage(content) : conversation.title;
+        // Atomic append: never rewrite the whole array from the request-start snapshot, which would
+        // undo concurrent writes (receipt card transitions, other members' or Telegram turns).
+        await this.repo.appendMessages(conversationId, [userMessage, assistantMessage]);
 
-        await this.repo.updateMessages(conversationId, updatedMessages, newTitle);
+        const isFirstUserMessage = !existingMessages.some(m => m.role === 'user' && !isReceiptUploadMessage(m));
+        if (isFirstUserMessage) {
+          await this.repo.updateTitle(conversationId, generateTitleFromMessage(content));
+        }
 
         logger.info('Message processed with LangGraph', {
           conversationId,

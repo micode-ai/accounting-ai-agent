@@ -194,10 +194,10 @@ export class ConversationRepository {
     logger.info('Conversation deleted', { conversationId, userId });
   }
 
-  async updateMessages(conversationId: string, messages: ChatMessage[], title: string): Promise<void> {
+  async updateTitle(conversationId: string, title: string): Promise<void> {
     await this.prisma.aIConversation.update({
       where: { id: conversationId },
-      data: { title, messages: messages as any, updatedAt: new Date() },
+      data: { title },
     });
   }
 

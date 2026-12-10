@@ -24,7 +24,8 @@ function setup(opts: { isShared: boolean; nonCompany?: boolean; flagged?: boolea
       id: 'c1', userId: 'u1', title: 't', messages: [], isShared: opts.isShared, containsPrivateAiBudgetData: !!opts.flagged,
     }),
     getUserDisplayName: jest.fn().mockResolvedValue('Ann'),
-    updateMessages: jest.fn(async () => { order.push('updateMessages'); }),
+    appendMessages: jest.fn(async () => { order.push('appendMessages'); }),
+    updateTitle: jest.fn(async () => { order.push('updateTitle'); }),
     markContainsPrivateAiBudgetData: jest.fn(async () => { order.push('mark'); }),
   };
   const runner = {
@@ -56,7 +57,7 @@ describe('AIChatService.sendMessage and AI Budget', () => {
     );
     expect(repo.markContainsPrivateAiBudgetData).toHaveBeenCalledTimes(1);
     expect(repo.markContainsPrivateAiBudgetData).toHaveBeenCalledWith('c1');
-    expect(order).toEqual(['mark', 'updateMessages']);
+    expect(order).toEqual(['mark', 'appendMessages', 'updateTitle']);
   });
 
   test('a shared conversation runs with isShared and is not marked when only company data was used', async () => {
