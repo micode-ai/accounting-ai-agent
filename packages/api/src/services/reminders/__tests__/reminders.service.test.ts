@@ -134,7 +134,9 @@ describe('RemindersService.list', () => {
     const { prisma, wfirma, svc } = makeDeps();
     expect((await svc.list(U, { locale: 'en', now: NOW })).hints).toEqual([]);
     wfirma.getCompanyData.mockResolvedValue({ vatPayer: false });
-    expect((await svc.list(U, { locale: 'en', now: NOW })).hints).toEqual([{ key: 'not-vat-payer' }]);
+    // vatPayer is cached ~10 min per user: read again after the cache expired
+    const later = new Date(NOW.getTime() + 11 * 60_000);
+    expect((await svc.list(U, { locale: 'en', now: later })).hints).toEqual([{ key: 'not-vat-payer' }]);
     prisma.reminderHint.findUnique.mockResolvedValue({ id: 'h' });
     expect((await svc.list(U, { locale: 'en', now: NOW })).hints).toEqual([]);
     prisma.reminderHint.findUnique.mockResolvedValue(null);
@@ -206,11 +208,11 @@ describe('RemindersService.setStatus', () => {
 describe('suggestions, opt-outs, hints, customs', () => {
   const key = 'vat-7-2026-06-25';
 
-  it('confirmSuggestion turns suggested into paid and keeps evidence', async () => {
+  it('confirmSuggestion turns suggested into paid, keeps evidence and records the acting user', async () => {
     const { prisma, svc } = makeDeps();
     prisma.reminderStatus.findUnique.mockResolvedValue({ id: 'r', status: 'suggested', source: 'ai_budget', evidence: { externalId: 'e1' }, dismissedExpenseIds: [] });
     await svc.confirmSuggestion(U, key);
-    expect(prisma.reminderStatus.update.mock.calls[0][0].data).toEqual({ status: 'paid' });
+    expect(prisma.reminderStatus.update.mock.calls[0][0].data).toEqual({ status: 'paid', setByUserId: U });
   });
 
   it('rejectSuggestion opens the item and dismisses the expense', async () => {
@@ -282,5 +284,79 @@ describe('RemindersService month-shifted deadlines', () => {
     const { svc } = makeDeps();
     const items = await svc.dueForNotification(U, new Date(2026, 1, 2), 'en');
     expect(items.map((i) => i.key)).toContain('pit-4r-2026-01-31');
+  });
+});
+
+describe('RemindersService wFirma data (I2)', () => {
+  const term = { id: '77', date: new Date('2026-06-15T00:00:00Z'), description: 'Meeting' };
+  const at = (mins: number) => new Date(NOW.getTime() + mins * 60_000);
+
+  it('dueForNotification never calls wFirma and still returns tax and custom items', async () => {
+    const { prisma, wfirma, wfirmaFactory, svc } = makeDeps();
+    prisma.customReminder.findMany.mockResolvedValue([
+      { id: CID, userId: U, title: 'X', note: null, date: new Date('2026-06-25T00:00:00Z'), repeat: 'none' },
+    ]);
+    const items = await svc.dueForNotification(U, new Date(2026, 5, 25), 'en');
+    expect(wfirmaFactory.hasUserCredentials).not.toHaveBeenCalled();
+    expect(wfirmaFactory.getServiceForUser).not.toHaveBeenCalled();
+    expect(wfirma.findTerms).not.toHaveBeenCalled();
+    expect(items.some((i) => i.kind === 'custom')).toBe(true);
+    expect(items.some((i) => i.kind === 'tax')).toBe(true);
+  });
+
+  it('list with includeWfirma=false skips wFirma and shows no hint', async () => {
+    const { wfirma, wfirmaFactory, svc } = makeDeps();
+    wfirma.getCompanyData.mockResolvedValue({ vatPayer: false });
+    const res = await svc.list(U, { locale: 'en', now: NOW, includeWfirma: false });
+    expect(wfirmaFactory.getServiceForUser).not.toHaveBeenCalled();
+    expect(res.hints).toEqual([]);
+  });
+
+  it('caches terms and vatPayer per user for about 10 minutes', async () => {
+    const { wfirma, svc } = makeDeps();
+    wfirma.findTerms.mockResolvedValue([term]);
+    wfirma.getCompanyData.mockResolvedValue({ vatPayer: false });
+    const r1 = await svc.list(U, { locale: 'en', now: at(0) });
+    const r2 = await svc.list(U, { locale: 'en', now: at(9) });
+    expect(wfirma.findTerms).toHaveBeenCalledTimes(1);
+    expect(wfirma.getCompanyData).toHaveBeenCalledTimes(1);
+    for (const r of [r1, r2]) {
+      expect(keysOf(r)).toContain('wfirma-term:77:2026-06-15');
+      expect(r.hints).toEqual([{ key: 'not-vat-payer' }]);
+    }
+    await svc.list(U, { locale: 'en', now: at(11) });
+    expect(wfirma.findTerms).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not share the cache between users', async () => {
+    const { wfirma, svc } = makeDeps();
+    await svc.list(U, { locale: 'en', now: NOW });
+    await svc.list('44444444-4444-4444-4444-444444444444', { locale: 'en', now: NOW });
+    expect(wfirma.findTerms).toHaveBeenCalledTimes(2);
+  });
+
+  it('a wFirma failure is not cached and never breaks the list', async () => {
+    const { wfirma, wfirmaFactory, svc } = makeDeps();
+    wfirma.findTerms.mockResolvedValue([term]);
+    wfirmaFactory.getServiceForUser.mockRejectedValueOnce(new Error('boom'));
+    const r1 = await svc.list(U, { locale: 'en', now: NOW });
+    expect(r1.items.some((i) => i.kind === 'tax')).toBe(true);
+    expect(r1.items.some((i) => i.kind === 'wfirma_term')).toBe(false);
+    const r2 = await svc.list(U, { locale: 'en', now: NOW });
+    expect(keysOf(r2)).toContain('wfirma-term:77:2026-06-15');
+  });
+});
+
+describe('RemindersService custom anchor (I3)', () => {
+  it('custom items carry the stored anchor date, not the occurrence', async () => {
+    const { prisma, svc } = makeDeps();
+    prisma.customReminder.findMany.mockResolvedValue([
+      { id: CID, userId: U, title: 'Rent', note: null, date: new Date('2026-05-12T00:00:00Z'), repeat: 'monthly' },
+    ]);
+    const res = await svc.list(U, { locale: 'en', now: NOW });
+    const customs = res.items.filter((i) => i.kind === 'custom');
+    expect(customs.map((i) => i.date)).toEqual(expect.arrayContaining(['2026-06-12', '2026-07-12']));
+    expect(customs.every((i) => i.customDate === '2026-05-12')).toBe(true);
+    expect(res.items.filter((i) => i.kind !== 'custom').every((i) => i.customDate === undefined)).toBe(true);
   });
 });

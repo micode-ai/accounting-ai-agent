@@ -31,6 +31,11 @@ const TERM_KEY = /^wfirma-term:([^:\s]+):(\d{4}-\d{2}-\d{2})$/;
 const CUSTOM_KEY = /^custom:([0-9a-f-]{36}):(\d{4}-\d{2}-\d{2})$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const HINT_KEYS = ['not-vat-payer'];
+/** wFirma terms + vatPayer are cached per user and window: two live calls per list otherwise */
+const WFIRMA_CACHE_TTL_MS = 10 * 60_000;
+const WFIRMA_CACHE_MAX = 1000;
+
+type WfirmaData = { terms: any[]; vatPayer?: boolean };
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const localStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -65,6 +70,7 @@ type StatusRow = {
 export class RemindersService {
   private readonly prisma: any;
   private readonly now: () => Date;
+  private readonly wfirmaCache = new Map<string, { expiresAt: number; value: WfirmaData }>();
 
   constructor(private readonly deps: RemindersDeps) {
     this.prisma = deps.prisma;
@@ -84,7 +90,7 @@ export class RemindersService {
 
   async list(
     userId: string,
-    opts: { locale: Locale; from?: Date; to?: Date; now?: Date }
+    opts: { locale: Locale; from?: Date; to?: Date; now?: Date; includeWfirma?: boolean }
   ): Promise<RemindersList> {
     const now = opts.now ?? this.now();
     const todayStr = localStr(now);
@@ -166,6 +172,7 @@ export class RemindersService {
             date,
             canOptOut: false,
             customId: c.id,
+            customDate: utcStr(new Date(c.date)),
             repeat: c.repeat,
           })
         );
@@ -174,23 +181,16 @@ export class RemindersService {
 
     // wFirma terms + not-vat-payer hint; failures degrade silently
     let showVatHint = false;
-    try {
-      if (await this.deps.wfirmaFactory.hasUserCredentials(userId)) {
-        const wfirma = await this.deps.wfirmaFactory.getServiceForUser(userId);
-        const terms: any[] = await wfirma.findTerms({ dateFrom: utcOf(fromStr), dateTo: utcOf(toStr), limit: 100 });
-        for (const t of terms) {
-          const date = utcStr(new Date(t.date));
-          if (date < fromStr || date > toStr) continue;
-          items.push(
-            build({ key: `wfirma-term:${t.id}:${date}`, kind: 'wfirma_term', title: t.description || 'wFirma', date, canOptOut: false })
-          );
-        }
-        const company = await wfirma.getCompanyData();
-        showVatHint = company?.vatPayer === false;
+    if (opts.includeWfirma !== false) {
+      const wf = await this.loadWfirmaData(userId, fromStr, toStr, now);
+      for (const t of wf.terms) {
+        const date = utcStr(new Date(t.date));
+        if (date < fromStr || date > toStr) continue;
+        items.push(
+          build({ key: `wfirma-term:${t.id}:${date}`, kind: 'wfirma_term', title: t.description || 'wFirma', date, canOptOut: false })
+        );
       }
-    } catch (error) {
-      logger.warn('Reminders: wFirma data unavailable', { userId, error: (error as Error).message });
-      showVatHint = false;
+      showVatHint = wf.vatPayer === false;
     }
 
     const hints: RemindersList['hints'] = [];
@@ -236,7 +236,7 @@ export class RemindersService {
     const scope = await this.scopeForKey(userId, key);
     const where = this.statusWhere(scope, key);
     await this.requireSuggested(where);
-    await this.prisma.reminderStatus.update({ where, data: { status: 'paid' } });
+    await this.prisma.reminderStatus.update({ where, data: { status: 'paid', setByUserId: userId } });
   }
 
   async rejectSuggestion(userId: string, key: string): Promise<void> {
@@ -290,7 +290,7 @@ export class RemindersService {
   /** `targetDate` is read with local date components: pass a local-midnight Date. */
   async dueForNotification(userId: string, targetDate: Date, locale: Locale): Promise<ReminderItem[]> {
     const target = localStr(targetDate);
-    const res = await this.list(userId, { locale, from: targetDate, to: targetDate });
+    const res = await this.list(userId, { locale, from: targetDate, to: targetDate, includeWfirma: false });
     return res.items.filter(
       (i) =>
         (i.status === 'open' || i.status === 'suggested') &&
@@ -300,6 +300,36 @@ export class RemindersService {
   }
 
   // ---- helpers -----------------------------------------------------------
+
+  /**
+   * Terms + vatPayer for the window, cached ~10 min per user. Never throws: on a wFirma
+   * failure returns what was fetched so far (not cached), so the next call retries.
+   */
+  private async loadWfirmaData(userId: string, fromStr: string, toStr: string, now: Date): Promise<WfirmaData> {
+    const key = `${userId}:${fromStr}:${toStr}`;
+    const nowMs = now.getTime();
+    const hit = this.wfirmaCache.get(key);
+    if (hit && hit.expiresAt > nowMs) return hit.value;
+
+    const value: WfirmaData = { terms: [] };
+    try {
+      if (!(await this.deps.wfirmaFactory.hasUserCredentials(userId))) return value;
+      const wfirma = await this.deps.wfirmaFactory.getServiceForUser(userId);
+      value.terms = (await wfirma.findTerms({ dateFrom: utcOf(fromStr), dateTo: utcOf(toStr), limit: 100 })) ?? [];
+      const company = await wfirma.getCompanyData();
+      value.vatPayer = company?.vatPayer;
+    } catch (error) {
+      logger.warn('Reminders: wFirma data unavailable', { userId, error: (error as Error).message });
+      return { terms: value.terms };
+    }
+
+    if (this.wfirmaCache.size >= WFIRMA_CACHE_MAX) {
+      for (const [k, v] of this.wfirmaCache) if (v.expiresAt <= nowMs) this.wfirmaCache.delete(k);
+      if (this.wfirmaCache.size >= WFIRMA_CACHE_MAX) this.wfirmaCache.clear();
+    }
+    this.wfirmaCache.set(key, { expiresAt: nowMs + WFIRMA_CACHE_TTL_MS, value });
+    return value;
+  }
 
   private statusWhere(scope: ReminderScope, key: string) {
     return { scopeType_scopeId_itemKey: { scopeType: scope.type, scopeId: scope.id, itemKey: key } };
