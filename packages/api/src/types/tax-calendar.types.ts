@@ -19,6 +19,10 @@ export interface TaxDeadlineRule {
 
 export interface TaxDeadline {
   id: string;
+  /** Slug part of the id, e.g. 'pit-8ar' */
+  ruleKey: string;
+  /** Loop month (1-12) used in the id */
+  ruleMonth: number;
   name: string;
   description: string;
   date: Date;
@@ -27,6 +31,10 @@ export interface TaxDeadline {
   frequency: TaxFrequency;
   obligatory: boolean;
 }
+
+export type TaxPeriod =
+  | { kind: 'month'; year: number; month: number }
+  | { kind: 'year'; year: number };
 
 export interface TaxDeadlineFilters {
   year: number;
