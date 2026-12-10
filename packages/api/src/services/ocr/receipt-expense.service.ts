@@ -42,7 +42,8 @@ export class ReceiptExpenseService {
 
   /**
    * OCR an image and cache the parsed receipt under `${cacheKeyPrefix}:${ocrId}`.
-   * Never throws for a missing key or OCR failure.
+   * A missing OpenAI key or an OCR failure is returned as `{ ok: false }`; credential
+   * lookup and Redis errors can still throw.
    */
   async recognize(opts: {
     userId: string;

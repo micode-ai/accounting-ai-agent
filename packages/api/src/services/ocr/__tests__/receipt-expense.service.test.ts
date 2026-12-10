@@ -76,6 +76,11 @@ describe('ReceiptExpenseService', () => {
     expect(await svc.claim('k')).toBeNull();
   });
 
+  it('claim returns null on invalid JSON', async () => {
+    (redis.getDel as jest.Mock).mockResolvedValueOnce('{not json');
+    expect(await new ReceiptExpenseService().claim('k')).toBeNull();
+  });
+
   it('release re-stores the receipt', async () => {
     await new ReceiptExpenseService().release('k', PARSED);
     expect(redis.setEx).toHaveBeenCalledWith('k', 600, JSON.stringify(PARSED));

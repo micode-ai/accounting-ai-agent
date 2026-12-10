@@ -140,26 +140,21 @@ export class OcrFlowHandler {
       await ctx.editMessageReplyMarkup({ inline_keyboard: [] });
     } catch { /* best effort — disable buttons to prevent double-click */ }
 
+    let successText: string;
     try {
-      const { markdown: successText } = await this.receiptExpenseService.createExpense({
+      ({ markdown: successText } = await this.receiptExpenseService.createExpense({
         userId: link.userId,
         parsed,
         locale,
-      });
-      const tgText = convertToTelegramMarkdown(successText);
-      const chunks = splitMessage(tgText);
-      for (const chunk of chunks) {
-        try {
-          await ctx.reply(chunk, { parse_mode: 'MarkdownV2' });
-        } catch {
-          // eslint-disable-next-line no-useless-escape
-          const plainText = chunk.replace(/\\([_*\[\]()~`>#\+\-=|{}.!\\])/g, '$1');
-          await ctx.reply(plainText);
-        }
-      }
+      }));
     } catch (error) {
-      // Re-store so the user can retry.
-      await this.receiptExpenseService.release(cacheKey, parsed);
+      // Re-store so the user can retry. Only a failed create may release;
+      // once the expense exists the receipt must stay consumed.
+      try {
+        await this.receiptExpenseService.release(cacheKey, parsed);
+      } catch (releaseErr) {
+        logger.error('[OcrFlowHandler] Failed to release receipt after create failure', { releaseErr });
+      }
       const msg = error instanceof Error ? error.message : 'unknown';
       logger.error('[OcrFlowHandler] Failed to create expense from OCR', {
         userId: link.userId,
@@ -167,6 +162,19 @@ export class OcrFlowHandler {
         error: msg,
       });
       await ctx.reply(`${t.expenseCreateFailed.replace('{error}', msg)}`);
+      return;
+    }
+
+    const tgText = convertToTelegramMarkdown(successText);
+    const chunks = splitMessage(tgText);
+    for (const chunk of chunks) {
+      try {
+        await ctx.reply(chunk, { parse_mode: 'MarkdownV2' });
+      } catch {
+        // eslint-disable-next-line no-useless-escape
+        const plainText = chunk.replace(/\\([_*\[\]()~`>#\+\-=|{}.!\\])/g, '$1');
+        await ctx.reply(plainText);
+      }
     }
   }
 
