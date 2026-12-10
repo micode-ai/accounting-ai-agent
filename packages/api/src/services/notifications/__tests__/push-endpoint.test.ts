@@ -29,6 +29,9 @@ describe('isAllowedPushEndpoint', () => {
     ['trailing-dot host', 'https://fcm.googleapis.com./x'],
     ['arbitrary host', 'https://push.example.com/abc'],
     ['not a url', 'fcm.googleapis.com/x'],
+    ['scheme-relative, no slashes', 'https:fcm.googleapis.com/x'],
+    ['scheme-relative, one slash', 'https:/fcm.googleapis.com/x'],
+    ['backslash authority', 'https:\\\\fcm.googleapis.com/x'],
   ])('rejects %s', (_name, url) => {
     expect(isAllowedPushEndpoint(url)).toBe(false);
   });

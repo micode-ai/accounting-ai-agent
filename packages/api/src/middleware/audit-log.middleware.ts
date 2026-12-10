@@ -53,8 +53,9 @@ export const auditLogMiddleware = (
     return next();
   }
 
-  // Mounted at '/api', where req.path is relative to the mount point: match on the full path.
-  const fullPath = `${req.baseUrl}${req.path}`;
+  // Mounted at '/api', where req.path is relative to the mount point: match on the full path,
+  // lower-cased because Express routing is case-insensitive.
+  const fullPath = `${req.baseUrl}${req.path}`.toLowerCase();
   if (SKIP_PATH_PREFIXES.some((prefix) => fullPath.startsWith(prefix))) {
     return next();
   }

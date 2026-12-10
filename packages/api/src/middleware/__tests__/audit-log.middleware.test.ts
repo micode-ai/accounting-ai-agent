@@ -38,6 +38,11 @@ describe('auditLogMiddleware', () => {
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
+  test.each(['/API/AUTH/LOGIN', '/api/Push/Subscriptions'])('skip prefixes are case-insensitive (%s)', async (path) => {
+    await request(app).post(path).send({ email: 'a@b.c', password: 'secret' });
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
   test('push preferences are still audited', async () => {
     await request(app).patch('/api/push/preferences').send({ enabled: false });
     expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ entity: 'push' }));
