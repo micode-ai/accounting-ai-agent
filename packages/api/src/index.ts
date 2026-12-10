@@ -24,6 +24,7 @@ import adminRoutes from './routes/admin.routes';
 import subscriptionRoutes from './routes/subscription.routes';
 import webhookRoutes from './routes/webhook.routes';
 import ttsRoutes from './routes/tts.routes';
+import pushRoutes from './routes/push.routes';
 import hrRoutes from './routes/hr.routes';
 import ksefRoutes from './routes/ksef.routes';
 import dashboardRoutes from './routes/dashboard.routes';
@@ -128,6 +129,9 @@ app.use('/api/subscription', subscriptionRoutes);
 
 // TTS routes (text-to-speech)
 app.use('/api/tts', ttsRoutes);
+
+// Web Push routes (subscriptions, preferences)
+app.use('/api/push', pushRoutes);
 
 // HR routes (employees, contracts, payroll, absences)
 app.use('/api/hr', hrRoutes);
