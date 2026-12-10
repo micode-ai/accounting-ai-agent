@@ -337,6 +337,23 @@
     "errorSaveLlm": "Failed to save LLM credentials",
     "errorRemoveLlm": "Failed to remove LLM credentials"
   },
+  "push": {
+    "title": "Push notifications",
+    "description": "Get tax deadline reminders as notifications on this device",
+    "enable": "Enable notifications",
+    "disable": "Turn off",
+    "sendTest": "Send test notification",
+    "testSent": "Test notification sent",
+    "leadDaysLabel": "Remind me",
+    "leadDaysOptions": { "1": "1 day before", "3": "3 days before", "7": "7 days before" },
+    "on": "Notifications on",
+    "off": "Notifications off",
+    "needsInstall": "On iPhone and iPad, add this app to your Home Screen first (Share, then Add to Home Screen), then open it from there to enable notifications.",
+    "unsupported": "This browser does not support push notifications.",
+    "denied": "Notifications are blocked. Allow them in your browser or device settings.",
+    "disabledServer": "Push notifications are not available on the server right now.",
+    "error": "Something went wrong. Please try again."
+  },
   "telegram": {
     "title": "Telegram Bot",
     "description": "Link your Telegram account to chat with AI via Telegram",

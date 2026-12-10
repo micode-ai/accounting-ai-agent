@@ -337,6 +337,23 @@
     "errorSaveLlm": "Nie udało się zapisać klucza LLM",
     "errorRemoveLlm": "Nie udało się usunąć klucza LLM"
   },
+  "push": {
+    "title": "Powiadomienia push",
+    "description": "Otrzymuj przypomnienia o terminach podatkowych jako powiadomienia na tym urządzeniu",
+    "enable": "Włącz powiadomienia",
+    "disable": "Wyłącz",
+    "sendTest": "Wyślij powiadomienie testowe",
+    "testSent": "Powiadomienie testowe wysłane",
+    "leadDaysLabel": "Przypominaj",
+    "leadDaysOptions": { "1": "1 dzień wcześniej", "3": "3 dni wcześniej", "7": "7 dni wcześniej" },
+    "on": "Powiadomienia włączone",
+    "off": "Powiadomienia wyłączone",
+    "needsInstall": "Na iPhonie i iPadzie najpierw dodaj aplikację do ekranu początkowego (Udostępnij, potem Dodaj do ekranu początkowego), a następnie otwórz ją stamtąd, aby włączyć powiadomienia.",
+    "unsupported": "Ta przeglądarka nie obsługuje powiadomień push.",
+    "denied": "Powiadomienia są zablokowane. Zezwól na nie w ustawieniach przeglądarki lub urządzenia.",
+    "disabledServer": "Powiadomienia push są obecnie niedostępne na serwerze.",
+    "error": "Coś poszło nie tak. Spróbuj ponownie."
+  },
   "telegram": {
     "title": "Bot Telegram",
     "description": "Połącz konto Telegram, aby rozmawiać z AI przez Telegram",

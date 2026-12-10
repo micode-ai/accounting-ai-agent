@@ -11,6 +11,7 @@ import {
   ApiCredentialsModal,
   type ApiCredentialsTranslations,
   type TelegramLinkTranslations,
+  type PushNotificationsTranslations,
 } from '@/components/profile';
 import { HelpButton, HelpPanel, type HelpPanelTranslations } from '@/components/help';
 import { useAuth } from '@/contexts/AuthContext';
@@ -41,6 +42,7 @@ export interface HeaderUserMenuProps {
   apiCredentialsTranslations: ApiCredentialsTranslations;
   helpTranslations: HelpPanelTranslations;
   telegramTranslations?: TelegramLinkTranslations;
+  pushTranslations?: PushNotificationsTranslations;
   /** Extra controls rendered inline on desktop, before the shared controls (e.g. plan badge, TTS). */
   desktopExtras?: React.ReactNode;
   /** Extra controls rendered inside the mobile "more" menu (e.g. TTS). */
@@ -62,6 +64,7 @@ export function HeaderUserMenu({
   apiCredentialsTranslations,
   helpTranslations,
   telegramTranslations,
+  pushTranslations,
   desktopExtras,
   mobileExtras,
 }: HeaderUserMenuProps) {
@@ -292,6 +295,7 @@ export function HeaderUserMenu({
         onOpenChange={setIsApiCredentialsModalOpen}
         translations={apiCredentialsTranslations}
         telegramTranslations={telegramTranslations}
+        pushTranslations={pushTranslations}
       />
 
       {/* Help Panel */}

@@ -377,6 +377,7 @@ function ChatContainerInner() {
           ttsTranslations={t.tts}
           sharedTranslations={t.shared}
           telegramTranslations={translations[locale].telegram}
+          pushTranslations={translations[locale].push}
           locale={locale}
           onLocaleChange={setLocale}
           onShareToggle={
