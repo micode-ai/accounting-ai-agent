@@ -5,6 +5,7 @@ import {
   AIConversationData,
   ConversationListItem,
   ConversationGraphState,
+  MessageMetadata,
 } from '../../types/ai-chat.types';
 import { generateConversationTitle } from './utils';
 
@@ -195,6 +196,44 @@ export class ConversationRepository {
     await this.prisma.aIConversation.update({
       where: { id: conversationId },
       data: { title, messages: messages as any, updatedAt: new Date() },
+    });
+  }
+
+  /**
+   * Atomically append messages (jsonb concatenation in one statement), so concurrent
+   * writers never lose each other's messages.
+   */
+  async appendMessages(conversationId: string, messages: ChatMessage[]): Promise<void> {
+    const json = JSON.stringify(messages);
+    await this.prisma.$executeRaw`
+      UPDATE "ai_conversations"
+      SET "messages" = COALESCE("messages", '[]'::jsonb) || ${json}::jsonb,
+          "updatedAt" = NOW()
+      WHERE "id" = ${conversationId}::uuid`;
+  }
+
+  /** Shallow-merge `patch` into one message's metadata, under a row lock. */
+  async updateMessageMetadata(
+    conversationId: string,
+    messageId: string,
+    patch: Partial<MessageMetadata>
+  ): Promise<void> {
+    await this.prisma.$transaction(async tx => {
+      const rows = await tx.$queryRaw<{ messages: unknown }[]>`
+        SELECT "messages" FROM "ai_conversations"
+        WHERE "id" = ${conversationId}::uuid
+        FOR UPDATE`;
+      if (rows.length === 0) throw new Error('Conversation not found');
+
+      const messages = ((rows[0].messages as any[]) ?? []) as ChatMessage[];
+      const target = messages.find(m => m.id === messageId);
+      if (!target) throw new Error('Message not found');
+      target.metadata = { ...target.metadata, ...patch };
+
+      await tx.aIConversation.update({
+        where: { id: conversationId },
+        data: { messages: messages as any, updatedAt: new Date() },
+      });
     });
   }
 

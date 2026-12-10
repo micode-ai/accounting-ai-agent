@@ -5,6 +5,9 @@
     "subscriptionRequired": "This feature requires an active subscription."
   },
   "ocr": {
+    "invalidFile": "Please upload an image (JPG, PNG or WebP).",
+    "fileTooLarge": "The image is too large (max 8 MB).",
+    "receiptPhoto": "Receipt photo",
     "recognizing": "Recognizing receipt…",
     "recognizeFailed": "Could not read this image. Please try a clearer photo (good lighting, no blur, full receipt visible).",
     "noApiKey": "To recognize receipts, please add your OpenAI API key in Settings → API Credentials.",

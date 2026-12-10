@@ -63,6 +63,12 @@ export interface MessageMetadata {
     completion: number;
   };
   processingTimeMs?: number;
+  /** Receipt-photo card state (web chat receipt OCR -> expense flow). */
+  receipt?: {
+    ocrId: string;
+    ownerId: string;
+    status: 'pending' | 'added' | 'cancelled' | 'expired';
+  };
 }
 
 // ============================================
