@@ -1872,5 +1872,9 @@
       "confirm": "Udostępnij mimo to",
       "cancel": "Anuluj"
     }
+  },
+  "pwa": {
+    "install": "Zainstaluj aplikację",
+    "iosHint": "Stuknij Udostępnij → Dodaj do ekranu początkowego"
   }
 }

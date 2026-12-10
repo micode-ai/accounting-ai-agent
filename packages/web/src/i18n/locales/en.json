@@ -1872,5 +1872,9 @@
       "confirm": "Share anyway",
       "cancel": "Cancel"
     }
+  },
+  "pwa": {
+    "install": "Install app",
+    "iosHint": "Tap Share → Add to Home Screen"
   }
 }
