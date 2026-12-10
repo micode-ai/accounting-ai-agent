@@ -39,6 +39,7 @@ import orgPromptShortcutRoutes from './routes/org-prompt-shortcut.routes';
 import aiBudgetRoutes from './routes/ai-budget.routes';
 import { aiBudget } from './services/ai-budget/ai-budget.instance';
 import { AiBudgetSyncJob } from './services/ai-budget/ai-budget-sync.job';
+import { reminderPaymentSync } from './services/reminders/reminder-payment-sync.instance';
 import { redis } from './lib/redis';
 import { telegramBotService } from './services/telegram-bot';
 import { taxDeadlineReminderService } from './services/notifications';
@@ -50,7 +51,7 @@ import { seedHelpTopicsIfEmpty } from './services/help-seed.service';
 import { ksefStatusPoller } from './services/ksef';
 import { healthMonitorService } from './services/health';
 
-const aiBudgetSyncJob = aiBudget ? new AiBudgetSyncJob({ repo: aiBudget.repo, accounts: aiBudget.accounts, sync: aiBudget.sync, redis }) : null;
+const aiBudgetSyncJob = aiBudget ? new AiBudgetSyncJob({ repo: aiBudget.repo, accounts: aiBudget.accounts, sync: aiBudget.sync, redis, afterCompanySync: async (userId) => { await reminderPaymentSync?.runForUser(userId); } }) : null;
 
 const app: Application = express();
 const PORT = process.env.PORT || 3011;

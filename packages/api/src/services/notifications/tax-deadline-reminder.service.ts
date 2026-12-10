@@ -17,6 +17,7 @@ import { TaxDeadline } from '../../types/tax-calendar.types';
 import { Locale } from '../../i18n';
 import { TelegramBotService } from '../telegram-bot/telegram-bot.service';
 import { PushNotificationService } from './push-notification.service';
+import type { ReminderPaymentSync } from '../reminders/reminder-payment-sync';
 
 const REMIND_HOUR = parseInt(process.env.TAX_REMINDER_HOUR ?? '9', 10);
 const CHECK_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
@@ -38,7 +39,8 @@ export class TaxDeadlineReminderService {
 
   constructor(
     private readonly telegramBotService: TelegramBotService,
-    private readonly pushNotificationService: PushNotificationService
+    private readonly pushNotificationService: PushNotificationService,
+    private readonly reminderPaymentSync?: ReminderPaymentSync
   ) {}
 
   start(): void {
@@ -81,6 +83,13 @@ export class TaxDeadlineReminderService {
   /** Sends the day's reminders on every available channel. Runs after the hour + dedup checks. */
   async runDaily(now: Date): Promise<void> {
     logger.info('[TaxReminder] Sending daily tax deadline reminders');
+    if (this.reminderPaymentSync) {
+      try {
+        await this.reminderPaymentSync.runForAllConnected(now);
+      } catch (err) {
+        logger.error('[TaxReminder] Payment status sync failed', { error: (err as Error).message });
+      }
+    }
     if (this.telegramBotService.isInitialized()) {
       try {
         await this.sendTelegramReminders(now);

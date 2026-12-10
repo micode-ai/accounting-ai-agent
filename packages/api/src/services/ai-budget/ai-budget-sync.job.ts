@@ -15,6 +15,8 @@ export interface AiBudgetSyncJobDeps {
   accounts: Pick<AiBudgetAccountsService, 'syncAccountList'>;
   sync: Pick<AiBudgetMirrorSyncService, 'syncCompany'>;
   redis: Pick<RedisLike, 'setNxPx'>;
+  /** Called after each successful company sync; errors are logged and swallowed. */
+  afterCompanySync?: (userId: string) => Promise<void>;
 }
 
 const errName = (err: unknown): string => (err as Error)?.name ?? 'unknown';
@@ -69,6 +71,12 @@ export class AiBudgetSyncJob {
         await sync.syncCompany(conn.userId);
       } catch (err) {
         logger.warn('[AiBudgetSync] Company sync failed', { userId: conn.userId, error: errName(err) });
+        continue;
+      }
+      try {
+        await this.deps.afterCompanySync?.(conn.userId);
+      } catch (err) {
+        logger.warn('[AiBudgetSync] After-sync hook failed', { userId: conn.userId, error: errName(err) });
       }
     }
   }

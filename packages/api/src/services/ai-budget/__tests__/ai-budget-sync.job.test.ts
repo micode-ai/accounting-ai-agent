@@ -68,3 +68,16 @@ test('start runs a tick and schedules 15-minute ticks; stop clears the timer', a
     jest.useRealTimers();
   }
 });
+
+test('afterCompanySync runs after a successful sync only, and a throwing hook does not stop the tick', async () => {
+  repo.seedConnection('u1');
+  repo.seedConnection('u2');
+  sync.syncCompany.mockImplementation(async (u: string) => {
+    if (u === 'u1') throw new Error('boom');
+    return 'synced';
+  });
+  const hook = jest.fn(async () => { throw new Error('hook failed'); });
+  await new AiBudgetSyncJob({ repo, accounts, sync, redis, afterCompanySync: hook }, () => NOW).tick();
+  expect(hook).toHaveBeenCalledTimes(1);
+  expect(hook).toHaveBeenCalledWith('u2');
+});
