@@ -55,5 +55,7 @@ The camera button in the chat input uploads a photo (`POST /api/ocr/receipt`); t
 - [ ] iOS >= 16.4: Add to Home Screen, open from the icon.
 - [ ] iOS standalone: sign in with email; sign out; sign in with Google. Record whether Google works in standalone.
 - [ ] iOS: enable push, Send test arrives.
+- [ ] iOS: tapping Enable shows the system notification permission prompt immediately (no silent failure); after allowing, status turns on.
+- [ ] Sign out on a device with push on: a Send test from the same account on another device no longer reaches this one.
 - [ ] Camera button, take receipt photo, card appears, Add as expense creates exactly one wFirma expense.
 - [ ] Double tap on Add as expense does not create a duplicate.

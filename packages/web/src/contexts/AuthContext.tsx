@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import axios from 'axios';
 import { clearQueryCache } from '@/lib/queryClient';
 import { API_URL } from '@/lib/config';
+import { unsubscribeCurrentDeviceOnLogout } from '@/lib/push-device';
 
 // ============================================
 // TYPES
@@ -237,6 +238,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
    */
   const logout = useCallback(async () => {
     const token = getToken();
+
+    // Stop this device receiving the signed-out account's push reminders. Best effort and
+    // time-boxed; runs while the access token is still valid.
+    if (token) await unsubscribeCurrentDeviceOnLogout();
 
     // Call logout endpoint to invalidate refresh token
     if (token) {

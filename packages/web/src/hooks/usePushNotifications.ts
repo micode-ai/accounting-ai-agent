@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import {
   getPushPreferences,
@@ -7,10 +7,10 @@ import {
   PushDisabledError,
   sendTestPush,
   subscribePush,
-  unsubscribePush,
   updatePushPreferences,
   type PushPreferences,
 } from '@/lib/api/push';
+import { toSubscriptionPayload, unsubscribeCurrentDevice } from '@/lib/push-device';
 import { useInstallPrompt } from './useInstallPrompt';
 
 export type PushStatus =
@@ -44,6 +44,8 @@ export function usePushNotifications() {
   const { isIosSafari, isStandalone } = useInstallPrompt();
   const [status, setStatus] = useState<PushStatus>('loading');
   const [prefs, setPrefs] = useState<PushPreferences | undefined>(undefined);
+  // Fetched by refresh() so enable() can call requestPermission() before any network call.
+  const vapidKeyRef = useRef<string | null>(null);
 
   const loadPrefs = useCallback(async () => {
     try {
@@ -66,10 +68,20 @@ export function usePushNotifications() {
         // The SW is only registered in production builds; without one push can't work.
         const registration = await navigator.serviceWorker.getRegistration();
         if (!registration) return set('unsupported');
-        await getVapidPublicKey();
+        vapidKeyRef.current = await getVapidPublicKey();
         const subscription = await registration.pushManager.getSubscription();
         if (isCancelled()) return;
-        set(subscription && Notification.permission === 'granted' ? 'on' : 'off');
+        const on = Boolean(subscription) && Notification.permission === 'granted';
+        set(on ? 'on' : 'off');
+        if (on && subscription) {
+          // Idempotent upsert: re-registers a subscription the server lost (pruned, other account).
+          try {
+            await subscribePush(toSubscriptionPayload(subscription));
+          } catch (err) {
+            console.error('Failed to re-register push subscription', err);
+          }
+          if (isCancelled()) return;
+        }
         await loadPrefs();
       } catch (err) {
         set(err instanceof PushDisabledError ? 'disabled-server' : 'error');
@@ -91,13 +103,8 @@ export function usePushNotifications() {
       setStatus('denied');
       return;
     }
-    let publicKey: string;
-    try {
-      publicKey = await getVapidPublicKey();
-    } catch (err) {
-      setStatus(err instanceof PushDisabledError ? 'disabled-server' : 'error');
-      return;
-    }
+    // iOS only shows the prompt when requestPermission() runs directly in the click handler,
+    // so it must come before any awaited network call.
     const permission = await Notification.requestPermission();
     if (permission === 'denied') {
       setStatus('denied');
@@ -106,6 +113,16 @@ export function usePushNotifications() {
     if (permission !== 'granted') {
       setStatus('off');
       return;
+    }
+    let publicKey = vapidKeyRef.current;
+    if (!publicKey) {
+      try {
+        publicKey = await getVapidPublicKey();
+        vapidKeyRef.current = publicKey;
+      } catch (err) {
+        setStatus(err instanceof PushDisabledError ? 'disabled-server' : 'error');
+        return;
+      }
     }
     const registration = await navigator.serviceWorker.getRegistration();
     if (!registration) {
@@ -116,29 +133,13 @@ export function usePushNotifications() {
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(publicKey) as unknown as BufferSource,
     });
-    const json = subscription.toJSON();
-    await subscribePush({
-      endpoint: json.endpoint as string,
-      keys: json.keys as { p256dh: string; auth: string },
-      userAgent: navigator.userAgent,
-    });
+    await subscribePush(toSubscriptionPayload(subscription));
     setStatus('on');
     await loadPrefs();
   }, [loadPrefs]);
 
   const disable = useCallback(async () => {
-    const registration = await navigator.serviceWorker.getRegistration();
-    const subscription = await registration?.pushManager.getSubscription();
-    if (subscription) {
-      const { endpoint } = subscription;
-      await subscription.unsubscribe();
-      try {
-        await unsubscribePush(endpoint);
-      } catch (err) {
-        // Local unsubscribe succeeded; the server prunes dead endpoints itself.
-        console.error('Failed to remove push subscription on server', err);
-      }
-    }
+    await unsubscribeCurrentDevice();
     setStatus('off');
     await loadPrefs();
   }, [loadPrefs]);

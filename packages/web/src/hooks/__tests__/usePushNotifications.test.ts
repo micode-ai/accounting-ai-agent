@@ -140,6 +140,82 @@ describe('usePushNotifications', () => {
     expect(result.current.prefs).toEqual(PREFS);
   });
 
+  it('enable() calls requestPermission before any network call and reuses the VAPID key from refresh()', async () => {
+    const { result } = renderHook(() => usePushNotifications());
+    await waitFor(() => expect(result.current.status).toBe('off'));
+    expect(api.getVapidPublicKey).toHaveBeenCalledTimes(1);
+    api.getVapidPublicKey.mockClear();
+    api.getPushPreferences.mockClear();
+
+    await act(async () => {
+      await result.current.enable();
+    });
+
+    expect(api.getVapidPublicKey).not.toHaveBeenCalled();
+    const firstNetworkCall = Math.min(...api.subscribePush.mock.invocationCallOrder, ...api.getPushPreferences.mock.invocationCallOrder);
+    expect(requestPermission.mock.invocationCallOrder[0]).toBeLessThan(firstNetworkCall);
+    expect(result.current.status).toBe('on');
+  });
+
+  it('enable() fetches the VAPID key only after requestPermission when refresh() did not cache it', async () => {
+    api.getVapidPublicKey.mockRejectedValueOnce(new Error('network'));
+    const { result } = renderHook(() => usePushNotifications());
+    await waitFor(() => expect(result.current.status).toBe('error'));
+    api.getVapidPublicKey.mockClear();
+
+    await act(async () => {
+      await result.current.enable();
+    });
+
+    expect(api.getVapidPublicKey).toHaveBeenCalledTimes(1);
+    expect(requestPermission.mock.invocationCallOrder[0]).toBeLessThan(api.getVapidPublicKey.mock.invocationCallOrder[0]);
+    expect(result.current.status).toBe('on');
+  });
+
+  it('enable() truncates a long user agent to 512 characters', async () => {
+    // Own property shadows jsdom's Navigator.prototype getter; deleting it restores the default.
+    Object.defineProperty(navigator, 'userAgent', { value: 'U'.repeat(2000), configurable: true });
+    try {
+      const { result } = renderHook(() => usePushNotifications());
+      await waitFor(() => expect(result.current.status).toBe('off'));
+      await act(async () => {
+        await result.current.enable();
+      });
+      expect(api.subscribePush.mock.calls[0][0].userAgent).toBe('U'.repeat(512));
+    } finally {
+      delete (navigator as unknown as { userAgent?: string }).userAgent;
+    }
+  });
+
+  it('refresh() re-POSTs an existing local subscription (idempotent upsert)', async () => {
+    setup({ permission: 'granted' });
+    await pushManager.subscribe();
+    const { result } = renderHook(() => usePushNotifications());
+    await waitFor(() => expect(result.current.status).toBe('on'));
+    await waitFor(() => expect(api.subscribePush).toHaveBeenCalledTimes(1));
+    expect(api.subscribePush).toHaveBeenCalledWith(
+      expect.objectContaining({ endpoint: 'https://push.example/abc', keys: { p256dh: 'p', auth: 'a' } })
+    );
+    await waitFor(() => expect(result.current.prefs).toEqual(PREFS));
+  });
+
+  it('refresh() keeps status on and logs when the re-POST fails', async () => {
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    setup({ permission: 'granted' });
+    await pushManager.subscribe();
+    api.subscribePush.mockRejectedValue(new Error('500'));
+    const { result } = renderHook(() => usePushNotifications());
+    await waitFor(() => expect(spy).toHaveBeenCalled());
+    expect(result.current.status).toBe('on');
+    spy.mockRestore();
+  });
+
+  it('refresh() does not POST when there is no local subscription', async () => {
+    const { result } = renderHook(() => usePushNotifications());
+    await waitFor(() => expect(result.current.status).toBe('off'));
+    expect(api.subscribePush).not.toHaveBeenCalled();
+  });
+
   it('disable() unsubscribes and DELETEs the endpoint', async () => {
     const { result } = renderHook(() => usePushNotifications());
     await waitFor(() => expect(result.current.status).toBe('off'));
