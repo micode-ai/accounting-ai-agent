@@ -80,20 +80,17 @@ describe('TaxDeadlineReminderService', () => {
         where: { pushRemindersEnabled: true, pushSubscriptions: { some: {} } },
       })
     );
-    // lead days with no deadline -> nothing sent
-    const probe: any = build(makeTelegram(false), makePush(false));
-    let emptyLead = 0;
-    for (let l = 1; l <= 30; l++) {
-      if (probe.matchingDeadlines(NOW, l, 'en').length === 0) { emptyLead = l; break; }
-    }
-    if (emptyLead) {
-      (prisma.user.findMany as jest.Mock).mockResolvedValue([
-        { id: 'u2', locale: 'en', pushReminderLeadDays: emptyLead },
-      ]);
-      const push2 = makePush(true);
-      await build(makeTelegram(false), push2).runDaily(NOW);
-      expect(push2.sendToUser).not.toHaveBeenCalled();
-    }
+  });
+
+  it('sends nothing to push users when no deadline matches their lead days', async () => {
+    (prisma.user.findMany as jest.Mock).mockResolvedValue([
+      { id: 'u2', locale: 'en', pushReminderLeadDays: 3 },
+    ]);
+    const push = makePush(true);
+    const svc: any = build(makeTelegram(false), push);
+    jest.spyOn(svc, 'matchingDeadlines').mockReturnValue([]);
+    await svc.runDaily(NOW);
+    expect(push.sendToUser).not.toHaveBeenCalled();
   });
 
   it("push payload is {title, body, url:'/chat', tag:'tax-<yyyy-mm-dd>'} in user.locale", async () => {
@@ -115,7 +112,7 @@ describe('TaxDeadlineReminderService', () => {
     expect(userId).toBe('u1');
     expect(payload.url).toBe('/chat');
     expect(payload.tag).toBe(`tax-${y}-${m}-${d}`);
-    expect(payload.title).toBe(lead === 1 ? 'Налоговые сроки завтра' : `Налоговые сроки через ${lead} дня`);
+    expect(payload.title).toMatch(/^Налоговые сроки (завтра|через \d+ (день|дня|дней))$/);
     const names = service.matchingDeadlines(NOW, lead, 'ru').map((x: any) => x.name);
     const lines = payload.body.split('\n');
     expect(lines).toHaveLength(names.length);
@@ -153,5 +150,36 @@ describe('TaxDeadlineReminderService', () => {
     expect(redis.setEx).toHaveBeenCalledTimes(1);
     expect(prisma.telegramLink.findMany).toHaveBeenCalledTimes(1);
     expect(prisma.user.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('formats the ru push title with proper plurals', () => {
+    const svc: any = build(makeTelegram(false), makePush(false));
+    expect(svc.formatPushTitle(1, 'ru')).toBe('Налоговые сроки завтра');
+    expect(svc.formatPushTitle(3, 'ru')).toBe('Налоговые сроки через 3 дня');
+    expect(svc.formatPushTitle(7, 'ru')).toBe('Налоговые сроки через 7 дней');
+    expect(svc.formatPushTitle(11, 'ru')).toBe('Налоговые сроки через 11 дней');
+    expect(svc.formatPushTitle(21, 'ru')).toBe('Налоговые сроки через 21 день');
+  });
+
+  it('still sends push when the Telegram loop fails', async () => {
+    const { lead } = findLeadWithDeadline();
+    (prisma.telegramLink.findMany as jest.Mock).mockRejectedValue(new Error('db down'));
+    (prisma.user.findMany as jest.Mock).mockResolvedValue([
+      { id: 'u1', locale: 'en', pushReminderLeadDays: lead },
+    ]);
+    const push = makePush(true);
+    await build(makeTelegram(true), push).runDaily(NOW);
+    expect(push.sendToUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends Telegram reminder for a linked user', async () => {
+    const { lead } = findLeadWithDeadline();
+    (prisma.telegramLink.findMany as jest.Mock).mockResolvedValue([
+      { id: 'l1', userId: 'u1', telegramUserId: 'tg-42', reminderEnabled: true, reminderLeadDays: lead, user: { locale: 'en' } },
+    ]);
+    const telegram = makeTelegram(true);
+    await build(telegram, makePush(false)).runDaily(NOW);
+    expect(telegram.sendProactiveMessage).toHaveBeenCalledTimes(1);
+    expect(telegram.sendProactiveMessage.mock.calls[0][0]).toBe('tg-42');
   });
 });

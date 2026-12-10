@@ -82,10 +82,18 @@ export class TaxDeadlineReminderService {
   async runDaily(now: Date): Promise<void> {
     logger.info('[TaxReminder] Sending daily tax deadline reminders');
     if (this.telegramBotService.isInitialized()) {
-      await this.sendTelegramReminders(now);
+      try {
+        await this.sendTelegramReminders(now);
+      } catch (err) {
+        logger.error('[TaxReminder] Telegram reminders failed', { error: (err as Error).message });
+      }
     }
     if (this.pushNotificationService.isEnabled()) {
-      await this.sendPushReminders(now);
+      try {
+        await this.sendPushReminders(now);
+      } catch (err) {
+        logger.error('[TaxReminder] Push reminders failed', { error: (err as Error).message });
+      }
     }
   }
 
@@ -193,8 +201,19 @@ export class TaxDeadlineReminderService {
 
   private formatPushTitle(leadDays: number, locale: Locale): string {
     if (locale === 'pl') return leadDays === 1 ? 'Terminy podatkowe jutro' : `Terminy podatkowe za ${leadDays} dni`;
-    if (locale === 'ru') return leadDays === 1 ? 'Налоговые сроки завтра' : `Налоговые сроки через ${leadDays} дня`;
+    if (locale === 'ru') {
+      return leadDays === 1 ? 'Налоговые сроки завтра' : `Налоговые сроки через ${leadDays} ${this.ruDaysWord(leadDays)}`;
+    }
     return leadDays === 1 ? 'Tax deadlines tomorrow' : `Tax deadlines in ${leadDays} days`;
+  }
+
+  private ruDaysWord(n: number): string {
+    const mod100 = n % 100;
+    const mod10 = n % 10;
+    if (mod100 >= 11 && mod100 <= 14) return 'дней';
+    if (mod10 === 1) return 'день';
+    if (mod10 >= 2 && mod10 <= 4) return 'дня';
+    return 'дней';
   }
 
   private formatReminderMessage(deadlines: TaxDeadline[], leadDays: number, locale: Locale): string {
