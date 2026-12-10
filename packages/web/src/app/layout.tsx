@@ -97,8 +97,13 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     icons: {
       icon: [{ url: '/logo.svg', type: 'image/svg+xml' }],
-      apple: [{ url: '/logo.svg', type: 'image/svg+xml' }],
+      apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
       shortcut: '/logo.svg',
+    },
+    appleWebApp: {
+      capable: true,
+      title: SITE_NAME,
+      statusBarStyle: 'default',
     },
   };
 }
