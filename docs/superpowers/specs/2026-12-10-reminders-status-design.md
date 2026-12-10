@@ -82,7 +82,7 @@ personal "pay rent" note should not appear for colleagues.
 
 - `ReminderStatus` — `scopeType` (user|organization), `scopeId`, `itemKey` (tax deadline id, or
   `custom:<reminderId>:<YYYY-MM-DD>`, or `wfirma-term:<termId>:<YYYY-MM-DD>`), `status`
-  (done|paid|suggested|dismissed), `source` (manual|ai_budget), `evidence` (json: expense id,
+  (done|paid|suggested|open), `source` (manual|ai_budget), `evidence` (json: expense id,
   amount, date, matched text — no other payment data), `setByUserId`, timestamps. Unique on
   (scopeType, scopeId, itemKey). "Not done" = no row (manual un-mark deletes the row, except
   when it un-marks an auto `paid`, which becomes a `dismissed` marker so the matcher never
@@ -155,9 +155,9 @@ One expense satisfies at most one deadline. Evidence previously dismissed is ski
 is pure functions over (deadlines, expenses) so it is unit-testable with fixtures.
 
 Results are stored, not recomputed per read: the matcher writes `paid` rows, and suggestions
-as rows with status `suggested` (so the enum is `done|paid|suggested|dismissed`). Confirming a
+as rows with status `suggested` (enum `done|paid|suggested|open`; `open` rows exist only to remember rejected evidence in `dismissedExpenseIds`). Confirming a
 suggestion turns it into `paid` with source `ai_budget` and its evidence; "Not this" turns it
-into `dismissed`. A manual "done" always wins over a later match.
+into `open` with the expense id remembered as rejected. A manual "done" always wins over a later match.
 
 ### Applicability suggestions
 
