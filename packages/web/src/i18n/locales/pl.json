@@ -214,7 +214,15 @@
       "voiceListening": "Słucham... Kliknij, aby zatrzymać",
       "voiceNotSupported": "Dyktowanie głosowe nie jest obsługiwane",
       "voicePermissionDenied": "Brak dostępu do mikrofonu",
-      "voiceError": "Błąd dyktowania"
+      "voiceError": "Błąd dyktowania",
+      "receiptPhoto": "Zdjęcie paragonu"
+    },
+    "receipt": {
+      "addExpense": "Dodaj jako wydatek",
+      "cancel": "Anuluj",
+      "expired": "Ten paragon wygasł. Wyślij zdjęcie ponownie.",
+      "recognizing": "Rozpoznawanie paragonu…",
+      "error": "Nie udało się przetworzyć paragonu. Spróbuj ponownie."
     },
     "tools": {
       "companyInfo": "Dane firmy",

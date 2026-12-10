@@ -5,6 +5,8 @@ import { Bot, User, Wrench } from 'lucide-react';
 import { ChatMessage } from '@/hooks/useChat';
 import { MarkdownRenderer } from '@/components/ui/markdown';
 import { TTSButton } from './TTSButton';
+import { ReceiptActions, type ReceiptTranslations } from './ReceiptActions';
+import type { OcrLocale } from '@/lib/api/ocr';
 
 interface ToolsTranslations {
   companyInfo: string;
@@ -29,10 +31,18 @@ interface MessageBubbleProps {
   };
   toolsTranslations: ToolsTranslations;
   ttsTranslations: TTSTranslations;
+  /** Context needed to render receipt-card actions. */
+  receiptContext?: {
+    currentUserId?: string;
+    conversationId: string | null;
+    locale: OcrLocale;
+    translations: ReceiptTranslations;
+  };
 }
 
-export function MessageBubble({ message, translations, toolsTranslations, ttsTranslations }: MessageBubbleProps) {
+export function MessageBubble({ message, translations, toolsTranslations, ttsTranslations, receiptContext }: MessageBubbleProps) {
   const isUser = message.role === 'user';
+  const receipt = message.metadata?.receipt;
 
   const formatToolName = (name: string): string => {
     const nameMap: Record<string, string> = {
@@ -103,6 +113,18 @@ export function MessageBubble({ message, translations, toolsTranslations, ttsTra
               className={isUser ? 'prose-invert' : ''}
             />
           </div>
+
+          {receipt?.status === 'pending' &&
+            receiptContext?.conversationId &&
+            receipt.ownerId === receiptContext.currentUserId && (
+              <ReceiptActions
+                ocrId={receipt.ocrId}
+                messageId={message.id}
+                conversationId={receiptContext.conversationId}
+                locale={receiptContext.locale}
+                translations={receiptContext.translations}
+              />
+            )}
         </div>
 
         {/* Timestamp and metadata */}

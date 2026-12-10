@@ -214,7 +214,15 @@
       "voiceListening": "Listening... Click to stop",
       "voiceNotSupported": "Voice input is not supported in your browser",
       "voicePermissionDenied": "Microphone access denied",
-      "voiceError": "Voice input error"
+      "voiceError": "Voice input error",
+      "receiptPhoto": "Photo of a receipt"
+    },
+    "receipt": {
+      "addExpense": "Add as expense",
+      "cancel": "Cancel",
+      "expired": "This receipt has expired. Send the photo again.",
+      "recognizing": "Recognizing receipt…",
+      "error": "Could not process the receipt. Please try again."
     },
     "tools": {
       "companyInfo": "Company Info",
