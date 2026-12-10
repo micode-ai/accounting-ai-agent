@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import webpush from 'web-push';
 import { prisma as defaultPrisma } from '../../lib/prisma';
 import { logger } from '../../utils/logger';
+import { isAllowedPushEndpoint } from './push-endpoint';
 
 export interface PushPayload {
   title: string;
@@ -61,6 +62,8 @@ export class PushNotificationService {
   }
 
   async subscribe(userId: string, sub: SubscriptionInput): Promise<void> {
+    // Defence in depth: the route validates too, but never store an endpoint we would not send to.
+    if (!isAllowedPushEndpoint(sub.endpoint)) throw new Error('Push endpoint host is not allowed');
     await this.db.pushSubscription.upsert({
       where: { endpoint: sub.endpoint },
       create: {

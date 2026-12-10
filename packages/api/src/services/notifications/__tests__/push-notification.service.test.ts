@@ -28,7 +28,7 @@ const makeSender = () => ({
 const sub = (id: string) => ({
   id,
   userId: 'u1',
-  endpoint: `https://push.example.com/${id}`,
+  endpoint: `https://fcm.googleapis.com/fcm/send/${id}`,
   p256dh: `p-${id}`,
   auth: `a-${id}`,
 });
@@ -61,7 +61,7 @@ describe('PushNotificationService', () => {
     expect(res).toEqual({ sent: 2, removed: 0 });
     expect(sender.sendNotification).toHaveBeenCalledTimes(2);
     expect(sender.sendNotification).toHaveBeenCalledWith(
-      { endpoint: 'https://push.example.com/1', keys: { p256dh: 'p-1', auth: 'a-1' } },
+      { endpoint: 'https://fcm.googleapis.com/fcm/send/1', keys: { p256dh: 'p-1', auth: 'a-1' } },
       JSON.stringify(payload),
       { TTL: 24 * 3600 }
     );
@@ -102,22 +102,33 @@ describe('PushNotificationService', () => {
   it('subscribe upserts by endpoint and reassigns userId', async () => {
     const db = makeDb();
     await build(VAPID_ENV, db, makeSender()).subscribe('u2', {
-      endpoint: 'https://push.example.com/x',
+      endpoint: 'https://fcm.googleapis.com/fcm/send/x',
       keys: { p256dh: 'p', auth: 'a' },
       userAgent: 'UA',
     });
     expect(db.pushSubscription.upsert).toHaveBeenCalledWith({
-      where: { endpoint: 'https://push.example.com/x' },
-      create: { userId: 'u2', endpoint: 'https://push.example.com/x', p256dh: 'p', auth: 'a', userAgent: 'UA' },
+      where: { endpoint: 'https://fcm.googleapis.com/fcm/send/x' },
+      create: { userId: 'u2', endpoint: 'https://fcm.googleapis.com/fcm/send/x', p256dh: 'p', auth: 'a', userAgent: 'UA' },
       update: { userId: 'u2', p256dh: 'p', auth: 'a', userAgent: 'UA' },
     });
   });
 
+  it('subscribe refuses an endpoint outside the push-service allow-list (defence in depth)', async () => {
+    const db = makeDb();
+    await expect(
+      build(VAPID_ENV, db, makeSender()).subscribe('u1', {
+        endpoint: 'https://169.254.169.254/latest/meta-data',
+        keys: { p256dh: 'p', auth: 'a' },
+      })
+    ).rejects.toThrow('not allowed');
+    expect(db.pushSubscription.upsert).not.toHaveBeenCalled();
+  });
+
   it("unsubscribe does not delete another user's endpoint", async () => {
     const db = makeDb();
-    await build(VAPID_ENV, db, makeSender()).unsubscribe('u1', 'https://push.example.com/x');
+    await build(VAPID_ENV, db, makeSender()).unsubscribe('u1', 'https://fcm.googleapis.com/fcm/send/x');
     expect(db.pushSubscription.deleteMany).toHaveBeenCalledWith({
-      where: { endpoint: 'https://push.example.com/x', userId: 'u1' },
+      where: { endpoint: 'https://fcm.googleapis.com/fcm/send/x', userId: 'u1' },
     });
   });
 });

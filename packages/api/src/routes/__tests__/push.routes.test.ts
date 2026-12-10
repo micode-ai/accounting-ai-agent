@@ -33,7 +33,7 @@ const app = express();
 app.use(express.json());
 app.use('/api/push', pushRoutes);
 
-const validSub = { endpoint: 'https://push.example.com/abc', keys: { p256dh: 'p', auth: 'a' } };
+const validSub = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'p', auth: 'a' } };
 
 beforeEach(() => {
   Object.values(mockSvc).forEach((m) => m.mockReset());
@@ -70,6 +70,17 @@ describe('POST /subscriptions', () => {
   test('400 on non-https endpoint', async () => {
     const res = await request(app).post('/api/push/subscriptions').send({ ...validSub, endpoint: 'http://x.com/a' });
     expect(res.status).toBe(400);
+    expect(mockSvc.subscribe).not.toHaveBeenCalled();
+  });
+  test.each([
+    'https://push.example.com/abc',
+    'https://fcm.googleapis.com.evil.com/x',
+    'https://169.254.169.254/latest/meta-data',
+    'https://[::1]/x',
+  ])('400 validation_error for a non-push-service endpoint %s', async (endpoint) => {
+    const res = await request(app).post('/api/push/subscriptions').send({ ...validSub, endpoint });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('validation_error');
     expect(mockSvc.subscribe).not.toHaveBeenCalled();
   });
   test('400 on missing keys', async () => {

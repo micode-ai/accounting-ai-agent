@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { authenticate } from '../middleware/auth.middleware';
 import { rateLimiter } from '../middleware/rate-limiter.middleware';
 import { pushNotificationService } from '../services/notifications/push-notification.instance';
+import { isAllowedPushEndpoint } from '../services/notifications/push-endpoint';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
@@ -16,7 +17,7 @@ const router = Router();
 router.use(authenticate);
 
 const subscriptionSchema = z.object({
-  endpoint: z.string().url().max(2048).refine((v) => v.startsWith('https://'), 'endpoint must be https'),
+  endpoint: z.string().url().max(2048).refine(isAllowedPushEndpoint, 'endpoint must be an https URL of a known push service'),
   keys: z.object({
     p256dh: z.string().min(1),
     auth: z.string().min(1),
