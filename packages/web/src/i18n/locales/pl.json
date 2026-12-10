@@ -197,6 +197,7 @@
       "errorTitle": "Błąd",
       "errorDefault": "Nie udało się wysłać wiadomości. Spróbuj ponownie.",
       "errorNetwork": "Czat jest niedostępny. Sprawdź połączenie.",
+      "reconnecting": "Połączenie zostało przerwane. Odpowiedź pojawi się tutaj — nie wysyłaj ponownie.",
       "errorDismiss": "Zamknij"
     },
     "subscriptionWelcome": {

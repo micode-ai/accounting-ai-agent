@@ -197,6 +197,7 @@
       "errorTitle": "Error",
       "errorDefault": "Failed to send message. Please try again.",
       "errorNetwork": "Chat service is unavailable. Please check your connection.",
+      "reconnecting": "Connection lost. The reply will appear here, no need to send again.",
       "errorDismiss": "Dismiss"
     },
     "subscriptionWelcome": {
