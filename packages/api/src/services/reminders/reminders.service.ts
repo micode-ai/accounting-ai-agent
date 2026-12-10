@@ -126,7 +126,15 @@ export class RemindersService {
 
     // Tax deadlines for every month touching [from, to]
     const seen = new Set<string>();
-    for (let y = from.getFullYear(), m = from.getMonth() + 1; y * 12 + m <= to.getFullYear() * 12 + to.getMonth() + 1; ) {
+    // Start one month early: a deadline shifted past a weekend/holiday lands in the
+    // month after its rule month. The date filter below drops the extras.
+    let startY = from.getFullYear();
+    let startM = from.getMonth();
+    if (startM < 1) {
+      startM = 12;
+      startY -= 1;
+    }
+    for (let y = startY, m = startM; y * 12 + m <= to.getFullYear() * 12 + to.getMonth() + 1; ) {
       for (const d of this.deps.taxCalendar.getDeadlines({ year: y, month: m }, opts.locale)) {
         if (seen.has(d.id)) continue;
         seen.add(d.id);
@@ -279,6 +287,7 @@ export class RemindersService {
     await this.prisma.customReminder.update({ where: { id }, data: { deletedAt: this.now() } });
   }
 
+  /** `targetDate` is read with local date components: pass a local-midnight Date. */
   async dueForNotification(userId: string, targetDate: Date, locale: Locale): Promise<ReminderItem[]> {
     const target = localStr(targetDate);
     const res = await this.list(userId, { locale, from: targetDate, to: targetDate });

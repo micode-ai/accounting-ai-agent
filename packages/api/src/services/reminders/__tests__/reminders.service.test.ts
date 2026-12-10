@@ -276,3 +276,11 @@ describe('RemindersService.dueForNotification', () => {
     expect(items.some((i) => i.kind === 'custom')).toBe(true);
   });
 });
+
+describe('RemindersService month-shifted deadlines', () => {
+  it('dueForNotification includes deadlines shifted into the next month', async () => {
+    const { svc } = makeDeps();
+    const items = await svc.dueForNotification(U, new Date(2026, 1, 2), 'en');
+    expect(items.map((i) => i.key)).toContain('pit-4r-2026-01-31');
+  });
+});
