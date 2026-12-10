@@ -212,6 +212,7 @@ model User {
   createdOrgShortcuts  OrgPromptShortcut[] @relation("OrgShortcutCreator")
   aiBudgetConnection   AiBudgetConnection?
   pushSubscriptions    PushSubscription[]
+  customReminders      CustomReminder[]
 
   @@index([email])
   @@index([googleId])
@@ -919,4 +920,83 @@ model AiBudgetReconciliationDismissal {
 
   @@unique([accountId, externalExpenseId])
   @@map("ai_budget_reconciliation_dismissals")
+}
+
+enum ReminderScopeType {
+  user
+  organization
+}
+
+enum ReminderStatusValue {
+  done
+  paid
+  suggested
+  open
+}
+
+enum ReminderStatusSource {
+  manual
+  ai_budget
+}
+
+enum ReminderRepeat {
+  none
+  monthly
+}
+
+model ReminderStatus {
+  id                  String               @id @default(uuid()) @db.Uuid
+  scopeType           ReminderScopeType
+  scopeId             String               @db.Uuid
+  itemKey             String
+  status              ReminderStatusValue
+  source              ReminderStatusSource
+  evidence            Json?
+  dismissedExpenseIds String[]             @default([])
+  setByUserId         String?              @db.Uuid
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  @@unique([scopeType, scopeId, itemKey])
+  @@index([scopeType, scopeId])
+  @@map("reminder_statuses")
+}
+
+model ReminderRuleOptOut {
+  id          String            @id @default(uuid()) @db.Uuid
+  scopeType   ReminderScopeType
+  scopeId     String            @db.Uuid
+  ruleGroup   String
+  setByUserId String            @db.Uuid
+  createdAt   DateTime          @default(now())
+
+  @@unique([scopeType, scopeId, ruleGroup])
+  @@map("reminder_rule_opt_outs")
+}
+
+model ReminderHint {
+  id          String            @id @default(uuid()) @db.Uuid
+  scopeType   ReminderScopeType
+  scopeId     String            @db.Uuid
+  hintKey     String
+  dismissedAt DateTime          @default(now())
+
+  @@unique([scopeType, scopeId, hintKey])
+  @@map("reminder_hints")
+}
+
+model CustomReminder {
+  id        String         @id @default(uuid()) @db.Uuid
+  userId    String         @db.Uuid
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String         @db.VarChar(120)
+  note      String?        @db.VarChar(500)
+  date      DateTime       @db.Date
+  repeat    ReminderRepeat @default(none)
+  deletedAt DateTime?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@index([userId, deletedAt])
+  @@map("custom_reminders")
 }
