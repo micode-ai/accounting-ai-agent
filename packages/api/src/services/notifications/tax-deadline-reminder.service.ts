@@ -12,12 +12,13 @@
 import { prisma } from '../../lib/prisma';
 import { redis } from '../../lib/redis';
 import { logger } from '../../utils/logger';
-import { TaxCalendarService, formatDateKey } from '../tax-calendar.service';
-import { TaxDeadline } from '../../types/tax-calendar.types';
+import { formatDateKey } from '../tax-calendar.service';
 import { Locale } from '../../i18n';
 import { TelegramBotService } from '../telegram-bot/telegram-bot.service';
 import { PushNotificationService } from './push-notification.service';
 import type { ReminderPaymentSync } from '../reminders/reminder-payment-sync';
+import type { RemindersService } from '../reminders/reminders.service';
+import type { ReminderItem } from '../reminders/reminders.types';
 
 const REMIND_HOUR = parseInt(process.env.TAX_REMINDER_HOUR ?? '9', 10);
 const CHECK_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
@@ -35,11 +36,11 @@ type TelegramLinkWithReminders = {
 
 export class TaxDeadlineReminderService {
   private timer: ReturnType<typeof setInterval> | null = null;
-  private readonly taxCalendarService = new TaxCalendarService();
 
   constructor(
     private readonly telegramBotService: TelegramBotService,
     private readonly pushNotificationService: PushNotificationService,
+    private readonly reminders: Pick<RemindersService, 'dueForNotification'>,
     private readonly reminderPaymentSync?: ReminderPaymentSync
   ) {}
 
@@ -143,19 +144,19 @@ export class TaxDeadlineReminderService {
       try {
         const locale = (user.locale as Locale) || 'pl';
         const leadDays = user.pushReminderLeadDays;
-        const matching = this.matchingDeadlines(now, leadDays, locale);
+        const matching = await this.reminders.dueForNotification(user.id, this.targetDate(now, leadDays), locale);
         if (matching.length === 0) continue;
 
         await this.pushNotificationService.sendToUser(user.id, {
           title: this.formatPushTitle(leadDays, locale),
-          body: matching.map((d) => `${d.name} — ${this.formatDate(d.date, locale)}`).join('\n'),
+          body: matching.map((d) => `${d.title} — ${this.formatDate(this.parseDate(d.date), locale)}`).join('\n'),
           url: '/chat',
           tag: `tax-${formatDateKey(this.targetDate(now, leadDays))}`,
         });
 
         logger.info('[TaxReminder] Push reminder sent', {
           userId: user.id,
-          deadlines: matching.map((d) => d.name),
+          deadlines: matching.map((d) => d.title),
           leadDays,
         });
       } catch (err) {
@@ -179,7 +180,7 @@ export class TaxDeadlineReminderService {
     const { telegramUserId, reminderLeadDays, userId } = opts;
     const locale = (opts.locale as Locale) || 'pl';
 
-    const matching = this.matchingDeadlines(now, reminderLeadDays, locale);
+    const matching = await this.reminders.dueForNotification(userId, this.targetDate(now, reminderLeadDays), locale);
 
     if (matching.length === 0) return;
 
@@ -188,7 +189,7 @@ export class TaxDeadlineReminderService {
 
     logger.info('[TaxReminder] Reminder sent', {
       userId,
-      deadlines: matching.map((d) => d.name),
+      deadlines: matching.map((d) => d.title),
       leadDays: reminderLeadDays,
     });
   }
@@ -200,12 +201,10 @@ export class TaxDeadlineReminderService {
     return target;
   }
 
-  /** Deadlines due in exactly `leadDays` days from `now`. */
-  private matchingDeadlines(now: Date, leadDays: number, locale: Locale): TaxDeadline[] {
-    const targetKey = formatDateKey(this.targetDate(now, leadDays));
-    return this.taxCalendarService
-      .getUpcomingDeadlines(leadDays + 1, locale, 0)
-      .filter((d) => formatDateKey(d.date) === targetKey);
+  /** 'YYYY-MM-DD' to a local-midnight Date. */
+  private parseDate(iso: string): Date {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y, m - 1, d);
   }
 
   private formatPushTitle(leadDays: number, locale: Locale): string {
@@ -225,7 +224,7 @@ export class TaxDeadlineReminderService {
     return 'дней';
   }
 
-  private formatReminderMessage(deadlines: TaxDeadline[], leadDays: number, locale: Locale): string {
+  private formatReminderMessage(deadlines: ReminderItem[], leadDays: number, locale: Locale): string {
     const lines: string[] = [];
 
     if (locale === 'pl') {
@@ -235,8 +234,8 @@ export class TaxDeadlineReminderService {
       lines.push(`Zbliżające się terminy (${daysWord}):`);
       lines.push('');
       for (const d of deadlines) {
-        lines.push(`• ${d.name} — ${d.description}`);
-        lines.push(`  📅 ${this.formatDate(d.date, locale)}`);
+        lines.push(d.description ? `• ${d.title} — ${d.description}` : `• ${d.title}`);
+        lines.push(`  📅 ${this.formatDate(this.parseDate(d.date), locale)}`);
       }
       lines.push('');
       lines.push('Aby uzyskać pomoc z przygotowaniem deklaracji, napisz /new lub wyślij wiadomość.');
@@ -247,8 +246,8 @@ export class TaxDeadlineReminderService {
       lines.push(`Приближающиеся сроки (${daysWord}):`);
       lines.push('');
       for (const d of deadlines) {
-        lines.push(`• ${d.name} — ${d.description}`);
-        lines.push(`  📅 ${this.formatDate(d.date, locale)}`);
+        lines.push(d.description ? `• ${d.title} — ${d.description}` : `• ${d.title}`);
+        lines.push(`  📅 ${this.formatDate(this.parseDate(d.date), locale)}`);
       }
       lines.push('');
       lines.push('Для помощи с подготовкой деклараций напишите /new или отправьте сообщение.');
@@ -259,8 +258,8 @@ export class TaxDeadlineReminderService {
       lines.push(`Upcoming deadlines (${daysWord}):`);
       lines.push('');
       for (const d of deadlines) {
-        lines.push(`• ${d.name} — ${d.description}`);
-        lines.push(`  📅 ${this.formatDate(d.date, locale)}`);
+        lines.push(d.description ? `• ${d.title} — ${d.description}` : `• ${d.title}`);
+        lines.push(`  📅 ${this.formatDate(this.parseDate(d.date), locale)}`);
       }
       lines.push('');
       lines.push('To get help preparing these filings, send /new or type your question.');
