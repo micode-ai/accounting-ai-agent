@@ -18,13 +18,15 @@ The service worker (`packages/web/public/sw.js`) caches nothing except `/offline
 npx web-push generate-vapid-keys
 ```
 
-Set on the API container (prod env):
+Set them in the deploy env file that Docker Compose reads on the server — `.env.production` next to `docker-compose.prod.yml` (`scripts/deploy.sh` runs `docker compose --env-file .env.production`), or the staging env file for `docker-compose.staging.yml`:
 
 ```
 VAPID_PUBLIC_KEY=...
 VAPID_PRIVATE_KEY=...
 VAPID_SUBJECT=mailto:you@example.com   # example placeholder: use a real contact address
 ```
+
+Both compose files pass `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` through to the `api` container (`${VAR:-}`, empty when unset). The CI deploy job does not write the env file from GitHub secrets (it SSHes in and runs `scripts/deploy.sh`), so there are no GitHub secrets to add: edit the env file on the server, then redeploy (or `docker compose ... up -d api`) so the container picks them up.
 
 If any is unset, push is disabled (the "Push notifications" section stays visible in the UI with the hint "Push notifications are not available on the server right now." and no Enable button; `GET /api/push/vapid-public-key` returns 503 `push_disabled`). Keys must stay stable: rotating them invalidates every existing subscription and users must re-enable push.
 
