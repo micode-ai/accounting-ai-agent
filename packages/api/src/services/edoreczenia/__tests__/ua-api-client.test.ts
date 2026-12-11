@@ -11,7 +11,7 @@ describe('UAApiClient', () => {
     mockedAxios.create.mockReturnValue({ get } as never);
     get.mockReset();
     // Construct after the axios.create mock is set so this.http === { get }.
-    client = new UAApiClient({ baseUrl: 'https://int.example', certPem: 'C', privateKeyPem: 'K' });
+    client = new UAApiClient({ baseUrl: 'https://int.example', tokenProvider: { getToken: async () => 'TOK' } });
   });
 
   it('maps the message list into UAMessageSummary[]', async () => {
@@ -25,6 +25,12 @@ describe('UAApiClient', () => {
     expect(out[0].messageId).toBe('M1');
     expect(out[0].receivedAt.toISOString()).toBe('2026-10-01T08:00:00.000Z');
     expect(out[0].hasAttachments).toBe(true);
+  });
+
+  it('sends the access token as a Bearer header', async () => {
+    get.mockResolvedValueOnce({ data: { messages: [] } });
+    await client.listMessages();
+    expect(get).toHaveBeenCalledWith('/messages', { headers: { Authorization: 'Bearer TOK' } });
   });
 
   it('receiveMessage returns body + decoded attachments', async () => {

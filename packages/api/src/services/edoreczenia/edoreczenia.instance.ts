@@ -9,6 +9,7 @@ import { MailboxPollerService } from './mailbox-poller.service';
 import { EDoreczeniaReminderService } from './edoreczenia-reminder.service';
 import { EDoreczeniaService } from './edoreczenia.service';
 import { UAApiClient } from './ua-api-client';
+import { EDoreczeniaTokenProvider } from './ua-token-provider';
 
 const certService = new EDoreczeniaCertificateService();
 const configService = new EDoreczeniaConfigService(prisma, cryptoService, certService);
@@ -31,12 +32,28 @@ const analysisService = new LetterAnalysisService(async (userId: string) => {
 
 export const edoreczeniaReminderService = new EDoreczeniaReminderService(telegramBotService);
 
-const UA_BASE_URL = process.env.EDORECZENIA_UA_BASE_URL ?? 'https://int-ua.edoreczenia.gov.pl';
+// INT (test) endpoints from the gov integration guide (Załącznik 1a). PROD values must be
+// supplied via env once PROD access is granted.
+const UA_BASE_URL = process.env.EDORECZENIA_UA_BASE_URL ?? 'https://uaapi-int-ow.poczta-polska.pl/api/v3';
+const IAM_BASE_URL = process.env.EDORECZENIA_IAM_BASE_URL ?? 'https://int-ow.edoreczenia.gov.pl/auth/realms/EDOR';
+/** Must equal the system name entered when the system is added in the mailbox's Moduł uprawnień. */
+export const EDORECZENIA_SYSTEM_NAME = process.env.EDORECZENIA_SYSTEM_NAME ?? 'eksiegowyai';
 
 export const mailboxPoller = new MailboxPollerService({
   prisma,
   configService,
-  clientFactory: (cfg: ActiveConfig) => new UAApiClient({ baseUrl: UA_BASE_URL, certPem: cfg.certPem, privateKeyPem: cfg.privateKeyPem }),
+  clientFactory: (cfg: ActiveConfig) => {
+    if (!cfg.adeAddress) throw new Error('e-Doręczenia config has no ADE address');
+    return new UAApiClient({
+      baseUrl: UA_BASE_URL,
+      tokenProvider: new EDoreczeniaTokenProvider({
+        iamBaseUrl: IAM_BASE_URL,
+        adeAddress: cfg.adeAddress,
+        systemName: EDORECZENIA_SYSTEM_NAME,
+        privateKeyPem: cfg.privateKeyPem,
+      }),
+    });
+  },
   analysisService,
   deadlineService,
   onNewLetter: (userId, letterId) => edoreczeniaReminderService.alertNewLetter(userId, letterId),

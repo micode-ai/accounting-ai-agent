@@ -6,22 +6,28 @@
  * load-bearing legal question: does listing/reading a message via the API legally
  * *receive* it and start the fikcja-doręczenia clock?
  *
- * Prerequisites (manual, done in the gov panel — see spec §6.1):
- *   1. Register for INT access, create a test e-Doręczenia mailbox.
- *   2. Generate a keypair + PKCS#10 CSR. For the spike, openssl by hand is fine:
+ * Auth is NOT mTLS: per the gov integration guide (Załącznik 1a, ch. 4) the system signs a JWT
+ * (RFC 7523) with the certificate's private key, exchanges it at the IAM token endpoint
+ * (client_credentials + jwt-bearer) and calls UA API with `Authorization: Bearer <token>`.
+ *
+ * Prerequisites (manual — see spec §6.1 and Załącznik 1a/1c/4b):
+ *   1. INT access granted (Załącznik 2b request), test ADE created.
+ *   2. Generate a keypair + PKCS#10 CSR (openssl by hand is fine for the spike):
  *        openssl req -new -newkey rsa:2048 -nodes \
  *          -keyout edor-int.key -out edor-int.csr -subj "/CN=<your-ADE-address>"
- *   3. Upload edor-int.csr in the mailbox's "Moduł uprawnień", download the issued
- *      certificate as edor-int.crt (PEM).
+ *   3. On https://int.edoreczenia.gov.pl/ add a system in the mailbox's "Moduł uprawnień",
+ *      choose "żądanie certyfikatu" (NOT "kwalifikowany środek uwierzytelniający"), upload
+ *      edor-int.csr and remember the system name you typed (EDOR_INT_SYSTEM_NAME).
  *
  * Run:
  *   cd packages/api
- *   EDOR_INT_BASE_URL=https://<int-ua-host> \
- *   EDOR_INT_CERT_PATH=./edor-int.crt \
+ *   EDOR_INT_BASE_URL=https://uaapi-int-ow.poczta-polska.pl/api/v3 \
+ *   EDOR_INT_IAM_URL=https://int-ow.edoreczenia.gov.pl/auth/realms/EDOR \
  *   EDOR_INT_KEY_PATH=./edor-int.key \
  *   EDOR_INT_ADE=<your-ADE-address> \
+ *   EDOR_INT_SYSTEM_NAME=<system-name-from-step-3> \
  *   EDOR_INT_NIP=<optional-nip-for-SE-lookup> \
- *   EDOR_INT_SE_BASE_URL=<optional-SE-api-host> \
+ *   EDOR_INT_SE_BASE_URL=https://int-ow.edoreczenia.gov.pl/api/se/v4 \
  *   npx tsx scripts/edoreczenia-int-spike.ts
  *
  * NOTE: exact request paths / response field names below are PLACEHOLDERS taken from
@@ -31,14 +37,15 @@
 
 import 'dotenv/config';
 import fs from 'fs';
-import https from 'https';
 import axios, { AxiosInstance } from 'axios';
+import { EDoreczeniaTokenProvider } from '../src/services/edoreczenia/ua-token-provider';
 
 interface Env {
   baseUrl: string;
-  certPath: string;
+  iamUrl: string;
   keyPath: string;
   ade: string;
+  systemName: string;
   nip?: string;
   seBaseUrl?: string;
 }
@@ -52,9 +59,10 @@ function readEnv(): Env {
   };
   const env: Env = {
     baseUrl: need('EDOR_INT_BASE_URL'),
-    certPath: need('EDOR_INT_CERT_PATH'),
+    iamUrl: need('EDOR_INT_IAM_URL'),
     keyPath: need('EDOR_INT_KEY_PATH'),
     ade: need('EDOR_INT_ADE'),
+    systemName: need('EDOR_INT_SYSTEM_NAME'),
     nip: process.env.EDOR_INT_NIP,
     seBaseUrl: process.env.EDOR_INT_SE_BASE_URL,
   };
@@ -66,16 +74,18 @@ function readEnv(): Env {
   return env;
 }
 
-function makeClient(baseURL: string, certPath: string, keyPath: string): AxiosInstance {
-  const cert = fs.readFileSync(certPath);
-  const key = fs.readFileSync(keyPath);
-  return axios.create({
+function makeClient(baseURL: string, tokens: EDoreczeniaTokenProvider): AxiosInstance {
+  const http = axios.create({
     baseURL,
-    httpsAgent: new https.Agent({ cert, key }), // mTLS
     timeout: 30_000,
     // Do not throw on non-2xx — we want to inspect every status/body for the spike.
     validateStatus: () => true,
   });
+  http.interceptors.request.use(async (config) => {
+    config.headers.set('Authorization', `Bearer ${await tokens.getToken()}`);
+    return config;
+  });
+  return http;
 }
 
 function stamp(): string {
@@ -103,10 +113,21 @@ async function main() {
   const env = readEnv();
   console.log('e-Doręczenia INT spike');
   console.log('  base URL:', env.baseUrl);
+  console.log('  IAM URL:', env.iamUrl);
   console.log('  ADE:', env.ade);
   console.log('  started:', stamp());
 
-  const ua = makeClient(env.baseUrl, env.certPath, env.keyPath);
+  const tokens = new EDoreczeniaTokenProvider({
+    iamBaseUrl: env.iamUrl,
+    adeAddress: env.ade,
+    systemName: env.systemName,
+    privateKeyPem: fs.readFileSync(env.keyPath, 'utf8'),
+  });
+  await step('(0) AUTH — signed-JWT client_credentials token', async () => {
+    const t = await tokens.getToken();
+    console.log(`token OK (${t.length} chars, client id ${tokens.clientId})`);
+  });
+  const ua = makeClient(env.baseUrl, tokens);
 
   // (A) LIST messages (envelope metadata). Question: does listing alone legally
   //     receive the messages (start the 14-day clock), or is it a safe read?
@@ -133,7 +154,7 @@ async function main() {
 
   // (C) SE API — address lookup by NIP (optional).
   if (env.nip && env.seBaseUrl) {
-    const se = makeClient(env.seBaseUrl, env.certPath, env.keyPath);
+    const se = makeClient(env.seBaseUrl, tokens);
     await step(`(C) SE address lookup for NIP ${env.nip}`, async () => {
       const res = await se.get(`/addresses`, { params: { nip: env.nip } });
       dump('SE', res);
@@ -144,7 +165,7 @@ async function main() {
   }
 
   console.log(`\n════════ ANSWER THESE IN THE FINDINGS DOC ════════`);
-  console.log(`  1. Can we obtain + use a certificate for API auth end-to-end?  (onboarding feasibility)`);
+  console.log(`  1. Does the signed-JWT token exchange work end-to-end with the issued certificate?  (onboarding feasibility)`);
   console.log(`  2. Does LISTING receive messages (start the clock), or only an explicit READ?`);
   console.log(`     → decides the autoReceive default: 'off' if either listing or reading starts the clock.`);
   console.log(`  3. Exact list/read/download request+response field names (override ua-api-client.ts placeholders).`);

@@ -1,16 +1,16 @@
-import https from 'https';
 import axios, { AxiosInstance } from 'axios';
 import { UAMessageSummary, UAMessageContent } from './types';
 
 export interface UAApiClientOptions {
   baseUrl: string;
-  certPem: string;
-  privateKeyPem: string;
+  /** Supplies the short-lived OAuth2 access token (signed-JWT client_credentials). */
+  tokenProvider: { getToken(): Promise<string> };
 }
 
 /**
- * Thin REST client for UA API v3. Authenticates via mTLS using the user's
- * issued certificate + server-held private key.
+ * Thin REST client for UA API v3. Authenticates with a Bearer access token obtained by
+ * the token provider (RFC 7523 signed JWT, signed with the private key of the certificate
+ * issued via Moduł uprawnień) — NOT mTLS; see ua-token-provider.ts.
  *
  * ⚠️ PLACEHOLDER FIELD NAMES: the request paths (`/messages`,
  * `/messages/:id`) and response field names (`messages`, `messageId`,
@@ -23,17 +23,19 @@ export interface UAApiClientOptions {
  */
 export class UAApiClient {
   private readonly http: AxiosInstance;
+  private readonly tokenProvider: UAApiClientOptions['tokenProvider'];
 
   constructor(opts: UAApiClientOptions) {
-    this.http = axios.create({
-      baseURL: opts.baseUrl,
-      httpsAgent: new https.Agent({ cert: opts.certPem, key: opts.privateKeyPem }),
-      timeout: 30_000,
-    });
+    this.tokenProvider = opts.tokenProvider;
+    this.http = axios.create({ baseURL: opts.baseUrl, timeout: 30_000 });
+  }
+
+  private async authHeaders(): Promise<{ Authorization: string }> {
+    return { Authorization: `Bearer ${await this.tokenProvider.getToken()}` };
   }
 
   async listMessages(): Promise<UAMessageSummary[]> {
-    const res = await this.http.get('/messages');
+    const res = await this.http.get('/messages', { headers: await this.authHeaders() });
     const raw = (res.data?.messages ?? []) as Array<Record<string, unknown>>;
     return raw.map((m) => ({
       messageId: String(m.messageId),
@@ -45,7 +47,9 @@ export class UAApiClient {
   }
 
   async receiveMessage(messageId: string): Promise<UAMessageContent> {
-    const res = await this.http.get(`/messages/${encodeURIComponent(messageId)}`);
+    const res = await this.http.get(`/messages/${encodeURIComponent(messageId)}`, {
+      headers: await this.authHeaders(),
+    });
     const d = res.data ?? {};
     const attachments = ((d.attachments ?? []) as Array<Record<string, unknown>>).map((a) => {
       const content = Buffer.from(String(a.contentBase64 ?? ''), 'base64');
