@@ -149,7 +149,7 @@ export function ChatInput({
             rows={1}
             className={`
               w-full py-3
-              ${onShortcutsClick ? 'pl-12' : 'pl-4'} ${onReceiptPhoto ? 'pr-32' : 'pr-24'}
+              ${onShortcutsClick ? 'pl-12' : 'pl-4'} ${onReceiptPhoto ? (isVoiceSupported ? 'pr-40' : 'pr-32') : (isVoiceSupported ? 'pr-32' : 'pr-14')}
               bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-2xl
               resize-none overflow-hidden
               focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent
@@ -196,7 +196,7 @@ export function ChatInput({
                 onClick={cycleDictationLang}
                 disabled={disabled || isListening}
                 title="Dictation language"
-                className="h-9 px-1.5 rounded-full text-xs font-semibold uppercase text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="h-9 min-w-8 px-1 shrink-0 rounded-full text-xs font-semibold uppercase text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {dictationLang}
               </button>
