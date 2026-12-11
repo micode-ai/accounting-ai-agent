@@ -44,12 +44,27 @@ export function ChatInput({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Speech recognition cannot auto-detect the spoken language, so the user picks it
+  // (defaults to the interface language, remembered across visits).
+  const [dictationLang, setDictationLang] = useState<Locale>(locale);
+  useEffect(() => {
+    const saved = typeof window !== 'undefined' ? window.localStorage.getItem('dictationLang') : null;
+    setDictationLang(saved === 'pl' || saved === 'en' || saved === 'ru' ? saved : locale);
+  }, [locale]);
+
+  const cycleDictationLang = () => {
+    const order: Locale[] = ['pl', 'en', 'ru'];
+    const next = order[(order.indexOf(dictationLang) + 1) % order.length];
+    setDictationLang(next);
+    window.localStorage.setItem('dictationLang', next);
+  };
+
   const {
     isSupported: isVoiceSupported,
     isListening,
     toggleListening,
   } = useVoiceDictation({
-    lang: locale,
+    lang: dictationLang,
     continuous: true,
     onResult: (transcript, isFinal) => {
       if (isFinal) {
@@ -174,6 +189,17 @@ export function ChatInput({
                   <Camera className="w-5 h-5 text-gray-500 dark:text-gray-400" />
                 </button>
               </>
+            )}
+            {isVoiceSupported && (
+              <button
+                type="button"
+                onClick={cycleDictationLang}
+                disabled={disabled || isListening}
+                title="Dictation language"
+                className="h-9 px-1.5 rounded-full text-xs font-semibold uppercase text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {dictationLang}
+              </button>
             )}
             {isVoiceSupported && (
               <button
