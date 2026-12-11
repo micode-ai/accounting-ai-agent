@@ -83,3 +83,11 @@ test('set_reminder_applicable maps applicable to optedOut and rejects unknown gr
   expect(svc.setOptOut).toHaveBeenCalledWith('u1', 'pit-4', false);
   await expect(tools().set_reminder_applicable.invoke({ ruleGroup: 'nope', applicable: true })).rejects.toBeTruthy();
 });
+
+describe('REMINDER_TOOL_NAMES', () => {
+  it('matches the names of the created tools', () => {
+    const { REMINDER_TOOL_NAMES } = jest.requireActual('../tools/reminder.tools');
+    const tools = createReminderTools(svc as never, 'u1', 'en');
+    expect(tools.map(t => t.name)).toEqual([...REMINDER_TOOL_NAMES]);
+  });
+});

@@ -787,7 +787,14 @@
     "statusOpen": "otwarte",
     "added": "Dodano przypomnienie: {title} ({date}).",
     "optedOut": "Przypomnienia dla {group} są teraz ukryte.",
-    "optedIn": "Przypomnienia dla {group} są ponownie widoczne."
+    "optedIn": "Przypomnienia dla {group} są ponownie widoczne.",
+    "tgPrompt": "Dotknij, aby oznaczyć jako zrobione:",
+    "tgExpired": "Ten przycisk wygasł, zapytaj ponownie",
+    "tgNotAllowed": "Brak uprawnień",
+    "tgDone": "Oznaczono jako zrobione ✓",
+    "tgUndone": "Oznaczono jako niezrobione",
+    "tgGone": "To przypomnienie już nie istnieje",
+    "tgError": "Coś poszło nie tak, spróbuj ponownie"
   },
   "taxRegister": {
     "title": "Księga Przychodów i Rozchodów (KPiR)",
