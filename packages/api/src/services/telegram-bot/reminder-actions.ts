@@ -2,7 +2,8 @@ import crypto from 'crypto';
 import { prisma } from '../../lib/prisma';
 import type { RedisLike } from '../../lib/redis';
 import { logger } from '../../utils/logger';
-import { getRemindersTranslations, Locale } from '../../i18n';
+import { getRemindersTranslations } from '../../i18n';
+import { resolveLocale } from './locale';
 import type { RemindersService } from '../reminders/reminders.service';
 import { ReminderNotFoundError, ReminderValidationError } from '../reminders/reminders.types';
 
@@ -27,14 +28,7 @@ interface StoredToken {
 
 interface InlineButton {
   text: string;
-  callback_data: string;
-}
-
-function resolveLocale(languageCode: string | undefined): Locale {
-  const lang = languageCode ?? 'pl';
-  if (lang.startsWith('ru')) return 'ru';
-  if (lang.startsWith('en')) return 'en';
-  return 'pl';
+  callback_data?: string;
 }
 
 function truncate(title: string): string {
@@ -98,6 +92,10 @@ export class ReminderActionsHandler {
     let userId: string | undefined;
     try {
       const [, action, token] = data.split(':');
+      if ((action !== 'd' && action !== 'o') || !token) {
+        await ctx.answerCbQuery(t.tgExpired);
+        return;
+      }
       const status = action === 'd' ? 'done' : 'open';
 
       const raw = token ? await this.redis.get(`${TOKEN_KEY_PREFIX}${token}`) : null;
@@ -122,7 +120,7 @@ export class ReminderActionsHandler {
       const swapped: InlineButton = status === 'done'
         ? { text: buttonText(UNDO_ICON, stored.title, stored.date), callback_data: `rem:o:${token}` }
         : { text: buttonText(DONE_ICON, stored.title, stored.date), callback_data: `rem:d:${token}` };
-      const inline_keyboard = current.map(row => row.map(b => (b.callback_data.endsWith(`:${token}`) ? swapped : b)));
+      const inline_keyboard = current.map(row => row.map(b => (b.callback_data?.endsWith(`:${token}`) ? swapped : b)));
       try {
         await ctx.editMessageReplyMarkup({ inline_keyboard });
       } catch { /* best effort — e.g. message not modified */ }

@@ -1,7 +1,8 @@
 import { Markup } from 'telegraf';
 import { prisma } from '../../lib/prisma';
 import { logger } from '../../utils/logger';
-import { getOcrTranslations, Locale } from '../../i18n';
+import { getOcrTranslations } from '../../i18n';
+import { resolveLocale } from './locale';
 import { WFirmaServiceFactory } from '../wfirma-integration.factory';
 import { CompanyEnrichmentService } from '../company-enrichment.service';
 import { WFirmaCacheService } from '../wfirma-cache.service';
@@ -16,13 +17,6 @@ interface OcrFlowHandlerDeps {
 }
 
 type LinkedAccount = { id: string; userId: string; activeConversationId: string | null };
-
-function resolveLocale(languageCode: string | undefined): Locale {
-  const lang = languageCode ?? 'pl';
-  if (lang.startsWith('ru')) return 'ru';
-  if (lang.startsWith('en')) return 'en';
-  return 'pl';
-}
 
 export class OcrFlowHandler {
   private readonly wfirmaFactory?: WFirmaServiceFactory;

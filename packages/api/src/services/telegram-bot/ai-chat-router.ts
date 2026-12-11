@@ -62,7 +62,8 @@ export class AIChatRouter {
       }
     }
 
-    if (this.reminderActions && result.toolsUsed?.some(name => (REMINDER_TOOL_NAMES as readonly string[]).includes(name))) {
+    // Private chats only: a group would expose the user's reminder titles to everyone in it.
+    if (this.reminderActions && ctx.chat?.type === 'private' && result.toolsUsed?.some(name => (REMINDER_TOOL_NAMES as readonly string[]).includes(name))) {
       await this.reminderActions.sendKeyboard(ctx, link.userId);
     }
   }

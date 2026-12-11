@@ -134,6 +134,25 @@ describe('ReminderActionsHandler.handleCallback', () => {
     expect(remindersService.setStatus).not.toHaveBeenCalled();
   });
 
+  it('ignores unknown actions and changes nothing', async () => {
+    const { handler, store, remindersService } = setup();
+    store.set('telegram:rem:tok', stored);
+    const ctx = cbCtx('tok', markup('tok'));
+    await handler.handleCallback(ctx as never, 'rem:x:tok');
+    expect(remindersService.setStatus).not.toHaveBeenCalled();
+    expect(ctx.answerCbQuery).toHaveBeenCalledWith('This button has expired, ask again');
+  });
+
+  it('keeps buttons without callback_data when rebuilding the keyboard', async () => {
+    const { handler, store } = setup();
+    store.set('telegram:rem:tok', stored);
+    const ctx = cbCtx('tok', { inline_keyboard: [[{ text: 'Link', url: 'https://x.y' }, { text: '✅ VAT-7 · 25.12', callback_data: 'rem:d:tok' }]] });
+    await handler.handleCallback(ctx as never, 'rem:d:tok');
+    const row = ctx.editMessageReplyMarkup.mock.calls[0][0].inline_keyboard[0];
+    expect(row[0]).toEqual({ text: 'Link', url: 'https://x.y' });
+    expect(row[1].callback_data).toBe('rem:o:tok');
+  });
+
   it('rejects a Telegram user linked to a different account', async () => {
     const { handler, store, remindersService } = setup();
     store.set('telegram:rem:tok', stored);

@@ -136,3 +136,44 @@ describe('useChat send after a dropped connection', () => {
     expect(result.current.messages).toHaveLength(2);
   });
 });
+
+describe('useChat reminders refresh', () => {
+  const history = [msg('user', 'hi'), msg('assistant', 'hello')];
+  const setup = (reminders: boolean) => {
+    jest.spyOn(axios, 'get').mockImplementation(async (url: string) => {
+      if (url.endsWith(`/conversations/${CONV_ID}`)) {
+        return { data: { data: { id: CONV_ID, userId: 'u', title: 't', messages: history, createdAt: '', updatedAt: '' } } };
+      }
+      if (url.endsWith('/conversations')) {
+        return { data: { data: [{ id: CONV_ID, title: 't', messageCount: 2, createdAt: '', updatedAt: '' }] } };
+      }
+      return { data: { data: [] } };
+    });
+    jest.spyOn(axios, 'post').mockResolvedValue({
+      data: { data: { userMessage: msg('user', 'q'), assistantMessage: { ...msg('assistant', 'a'), metadata: reminders ? { reminders: true } : {} } } },
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const spy = jest.spyOn(qc, 'invalidateQueries');
+    const w = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    return { spy, w };
+  };
+  afterEach(() => jest.restoreAllMocks());
+
+  it('invalidates reminders and tax deadlines after a reminder answer', async () => {
+    const { spy, w } = setup(true);
+    const { result } = renderHook(() => useChat(), { wrapper: w });
+    await waitFor(() => expect(result.current.messages).toHaveLength(2));
+    await act(async () => { await result.current.sendMessage('q'); });
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ['reminders'] }));
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['tax-deadlines-upcoming'] });
+  });
+
+  it('does not invalidate them for other answers', async () => {
+    const { spy, w } = setup(false);
+    const { result } = renderHook(() => useChat(), { wrapper: w });
+    await waitFor(() => expect(result.current.messages).toHaveLength(2));
+    await act(async () => { await result.current.sendMessage('q'); });
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ['subscription-usage'] }));
+    expect(spy).not.toHaveBeenCalledWith({ queryKey: ['reminders'] });
+  });
+});
