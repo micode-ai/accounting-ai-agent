@@ -216,12 +216,12 @@ export function KSeFContractorManager() {
   return (
     <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
       {/* Header */}
-      <div className="flex items-center justify-between mb-1">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-2 sm:mb-1">
         <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{tc.title}</h3>
         <div className="flex items-center gap-2">
           <button
             onClick={() => { setShowAddForm(true); setEditingId(null); setConfirmDeleteId(null); }}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-sm rounded"
+            className="flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-sm rounded"
           >
             <Plus className="w-4 h-4" />
             {tc.addLocal}
@@ -229,7 +229,7 @@ export function KSeFContractorManager() {
           <button
             onClick={() => syncContractors()}
             disabled={isSyncing}
-            className="flex items-center gap-2 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm rounded"
+            className="flex items-center gap-2 whitespace-nowrap px-3 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm rounded"
           >
             <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
             {isSyncing ? tc.syncing : tc.syncButton}
