@@ -2,12 +2,17 @@ import { Context } from 'telegraf';
 import { prisma } from '../../lib/prisma';
 import { logger } from '../../utils/logger';
 import { AIChatService } from '../ai-chat/ai-chat.service';
+import { REMINDER_TOOL_NAMES } from '../ai-chat/tools/reminder.tools';
 import { convertToTelegramMarkdown, splitMessage } from './markdown-converter';
+import type { ReminderActionsHandler } from './reminder-actions';
 
 type LinkedAccount = { id: string; userId: string; activeConversationId: string | null };
 
 export class AIChatRouter {
-  constructor(private readonly aiChatService: AIChatService) {}
+  constructor(
+    private readonly aiChatService: AIChatService,
+    private readonly reminderActions?: Pick<ReminderActionsHandler, 'sendKeyboard'>,
+  ) {}
 
   /**
    * Route a plain-text message to the AI chat service. Creates a conversation
@@ -55,6 +60,11 @@ export class AIChatRouter {
         const plainText = chunk.replace(/\\([_*\[\]()~`>#\+\-=|{}.!\\])/g, '$1');
         await ctx.reply(plainText);
       }
+    }
+
+    // Private chats only: a group would expose the user's reminder titles to everyone in it.
+    if (this.reminderActions && ctx.chat?.type === 'private' && result.toolsUsed?.some(name => (REMINDER_TOOL_NAMES as readonly string[]).includes(name))) {
+      await this.reminderActions.sendKeyboard(ctx, link.userId);
     }
   }
 }

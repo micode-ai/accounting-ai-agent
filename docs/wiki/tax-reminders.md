@@ -6,6 +6,7 @@ Actionable reminders for Polish statutory tax deadlines (VAT, CIT, PIT, ZUS, PCC
 - **Web Push** — same items, sent through `PushNotificationService` to users with push enabled.
 - **Chat sidebar + dashboard list** — `packages/web/src/components/reminders/` (`ReminderList`, `ReminderRow`, `AddReminderForm`): checkbox, "not applicable to me" menu, "+ Reminder" form, confirm/reject for suggested payments.
 - **AI chat tools** — `get_reminders`, `set_reminder_status`, `add_reminder`, `set_reminder_applicable`.
+- **Actionable in chat** — an assistant answer that used any of these tools is flagged (`metadata.reminders`); web chat renders the live compact `ReminderList` under the last such answer only (shares the `['reminders', locale]` query with the sidebar, refreshed after each send). In Telegram, after the answer (private chats only) the bot sends one message with ✅/↩️ buttons for up to 8 open/suggested tax and custom items (`telegram-bot/reminder-actions.ts`); `callback_data` is a short token (`rem:d:`/`rem:o:`) stored in Redis for 7 days, and only the linked owner can tap it.
 
 Deadline data itself still comes from `TaxCalendarService` (see [ai-chat](ai-chat.md) for the matching `get_tax_deadlines` AI tool).
 

@@ -63,6 +63,8 @@ export interface MessageMetadata {
     completion: number;
   };
   processingTimeMs?: number;
+  /** Assistant answer used a reminder tool: the web chat renders the live reminder list under it. */
+  reminders?: boolean;
   /** Receipt-photo card state (web chat receipt OCR -> expense flow). */
   receipt?: {
     ocrId: string;

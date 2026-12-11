@@ -88,6 +88,8 @@ export interface ChatMessage {
       ownerId: string;
       status: 'pending' | 'added' | 'cancelled' | 'expired';
     };
+    /** Answer used a reminder tool: the live reminder list is shown under it. */
+    reminders?: boolean;
   };
 }
 
@@ -284,6 +286,11 @@ export function useChat() {
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
       // Refresh usage data (wFirma/AI message counters may have changed)
       queryClient.invalidateQueries({ queryKey: ['subscription-usage'] });
+      // The AI may have changed reminders: refresh the in-chat list and the sidebar
+      if (data.assistantMessage?.metadata?.reminders) {
+        queryClient.invalidateQueries({ queryKey: ['reminders'] });
+        queryClient.invalidateQueries({ queryKey: ['tax-deadlines-upcoming'] });
+      }
     },
     onError: (error, { conversationId, content }, context) => {
       if (isConnectionDrop(error)) {

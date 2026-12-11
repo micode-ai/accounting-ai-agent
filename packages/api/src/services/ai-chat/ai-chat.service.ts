@@ -21,6 +21,7 @@ import { AIMemoryExtractionService } from '../ai-memory/memory-extraction.servic
 import { ConversationRepository } from './conversation-repository';
 import { LangGraphAgentRunner } from './langgraph-agent-runner';
 import { getTraceClient, isTracingEnabled } from './trace-redaction';
+import { REMINDER_TOOL_NAMES } from './tools/reminder.tools';
 
 export class AIChatService {
   constructor(
@@ -105,7 +106,11 @@ export class AIChatService {
           role: 'assistant',
           content: response,
           timestamp: new Date(),
-          metadata: { provider: actualProvider, model: actualModel },
+          metadata: {
+            provider: actualProvider,
+            model: actualModel,
+            ...(toolsUsed.some(name => (REMINDER_TOOL_NAMES as readonly string[]).includes(name)) ? { reminders: true } : {}),
+          },
         };
 
         // Atomic append: never rewrite the whole array from the request-start snapshot, which would

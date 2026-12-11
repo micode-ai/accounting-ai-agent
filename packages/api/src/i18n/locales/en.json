@@ -787,7 +787,14 @@
     "statusOpen": "open",
     "added": "Reminder added: {title} ({date}).",
     "optedOut": "Reminders for {group} are now hidden.",
-    "optedIn": "Reminders for {group} are shown again."
+    "optedIn": "Reminders for {group} are shown again.",
+    "tgPrompt": "Tap to mark as done:",
+    "tgExpired": "This button has expired, ask again",
+    "tgNotAllowed": "Not allowed",
+    "tgDone": "Marked as done ✓",
+    "tgUndone": "Marked as not done",
+    "tgGone": "This reminder no longer exists",
+    "tgError": "Something went wrong, please try again"
   },
   "taxRegister": {
     "title": "Tax Register (KPiR)",

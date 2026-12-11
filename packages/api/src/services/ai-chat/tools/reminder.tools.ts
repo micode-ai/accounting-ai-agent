@@ -12,6 +12,8 @@ import type { RemindersService } from '../../reminders/reminders.service';
 import { ReminderNotFoundError, ReminderValidationError } from '../../reminders/reminders.types';
 import { formatRemindersList } from '../formatters';
 
+export const REMINDER_TOOL_NAMES = ['get_reminders', 'set_reminder_status', 'add_reminder', 'set_reminder_applicable'] as const;
+
 function errorText(error: unknown, locale: Locale, fallback: string): string {
   const t = getRemindersTranslations(locale);
   if (error instanceof ReminderNotFoundError) return `Error: ${t.errorNotFound}`;
@@ -39,7 +41,7 @@ export function createReminderTools(
       }
     },
     {
-      name: 'get_reminders',
+      name: REMINDER_TOOL_NAMES[0],
       description:
         'Get the user\'s reminders and deadlines: statutory tax deadlines (VAT-7, ZUS, PIT, CIT...), wFirma terms and custom reminders, with status (done, paid, suggested payment match, open) and a key for each item. THE tool for "what reminders/deadlines do I have", "какие у меня напоминания/сроки", "jakie mam przypomnienia/terminy". Default window: overdue items from the last 31 days up to 30 days ahead. Keys in the result are used by set_reminder_status.',
       schema: z.object({
@@ -58,7 +60,7 @@ export function createReminderTools(
       }
     },
     {
-      name: 'set_reminder_status',
+      name: REMINDER_TOOL_NAMES[1],
       description:
         'Mark a reminder as done or reopen it. Requires the reminder key exactly as returned by get_reminders (call get_reminders first if the key is unknown).',
       schema: z.object({
@@ -83,7 +85,7 @@ export function createReminderTools(
       }
     },
     {
-      name: 'add_reminder',
+      name: REMINDER_TOOL_NAMES[2],
       description:
         'Create a custom reminder for the user (default way to remember a date or deadline). Use add_term only when the user explicitly asks for the wFirma terminarz.',
       schema: z.object({
@@ -105,7 +107,7 @@ export function createReminderTools(
       }
     },
     {
-      name: 'set_reminder_applicable',
+      name: REMINDER_TOOL_NAMES[3],
       description:
         'Hide or show a whole group of statutory tax reminders that does not apply to the user (e.g. not a CIT payer). applicable=false hides the group, applicable=true shows it again.',
       schema: z.object({
