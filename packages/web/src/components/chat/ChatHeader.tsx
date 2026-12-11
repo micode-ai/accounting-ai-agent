@@ -170,7 +170,7 @@ export function ChatHeader({
           }
           mobileExtras={
             <div className="px-4 py-1">
-              <TTSSettingsButton translations={ttsTranslations} />
+              <TTSSettingsButton translations={ttsTranslations} showLabel />
             </div>
           }
         />
