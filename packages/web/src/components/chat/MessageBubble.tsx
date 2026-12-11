@@ -7,6 +7,7 @@ import { MarkdownRenderer } from '@/components/ui/markdown';
 import { TTSButton } from './TTSButton';
 import { ReceiptActions, type ReceiptTranslations } from './ReceiptActions';
 import type { OcrLocale } from '@/lib/api/ocr';
+import { ReminderList } from '@/components/reminders/ReminderList';
 
 interface ToolsTranslations {
   companyInfo: string;
@@ -38,9 +39,11 @@ interface MessageBubbleProps {
     locale: OcrLocale;
     translations: ReceiptTranslations;
   };
+  /** Render the live reminder list under this assistant answer. */
+  showReminders?: boolean;
 }
 
-export function MessageBubble({ message, translations, toolsTranslations, ttsTranslations, receiptContext }: MessageBubbleProps) {
+export function MessageBubble({ message, translations, toolsTranslations, ttsTranslations, receiptContext, showReminders }: MessageBubbleProps) {
   const isUser = message.role === 'user';
   const receipt = message.metadata?.receipt;
 
@@ -113,6 +116,12 @@ export function MessageBubble({ message, translations, toolsTranslations, ttsTra
               className={isUser ? 'prose-invert' : ''}
             />
           </div>
+
+          {showReminders && !isUser && receiptContext?.locale && (
+            <div className="mt-3 -mx-1 min-w-0 overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700">
+              <ReminderList locale={receiptContext.locale} compact />
+            </div>
+          )}
 
           {receipt?.status === 'pending' &&
             receiptContext?.conversationId &&

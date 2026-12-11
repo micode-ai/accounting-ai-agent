@@ -125,6 +125,11 @@ export function MessageList({
     );
   }
 
+  // Only the latest reminder answer shows the live list; older answers stay plain text.
+  const lastRemindersMessageId = [...messages]
+    .reverse()
+    .find(m => m.role === 'assistant' && m.metadata?.reminders === true)?.id;
+
   return (
     <div className="h-full overflow-y-auto px-4 py-4">
       <div className="max-w-3xl mx-auto space-y-4">
@@ -136,6 +141,7 @@ export function MessageList({
             toolsTranslations={toolsTranslations}
             ttsTranslations={ttsTranslations}
             receiptContext={receiptContext}
+            showReminders={message.id === lastRemindersMessageId}
           />
         ))}
 

@@ -88,6 +88,8 @@ export interface ChatMessage {
       ownerId: string;
       status: 'pending' | 'added' | 'cancelled' | 'expired';
     };
+    /** Answer used a reminder tool: the live reminder list is shown under it. */
+    reminders?: boolean;
   };
 }
 
