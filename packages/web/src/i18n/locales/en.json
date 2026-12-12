@@ -218,6 +218,11 @@
       "voiceError": "Voice input error",
       "receiptPhoto": "Photo of a receipt"
     },
+    "attach": {
+      "label": "Attach",
+      "receipt": "Receipt photo",
+      "statement": "Financial statement (XML)"
+    },
     "receipt": {
       "addExpense": "Add as expense",
       "cancel": "Cancel",
@@ -1946,5 +1951,9 @@
     "errorGeneric": "Something went wrong. Please try again.",
     "showEvidence": "Show payment details for {title}",
     "showGroup": "Show {group} reminders"
+  },
+  "financialStatement": {
+    "autoMessage": "I uploaded the financial statement for {year}. Explain how the year closed.",
+    "error": "Could not upload the financial statement. Please try again."
   }
 }

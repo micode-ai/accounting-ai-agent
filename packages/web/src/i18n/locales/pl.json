@@ -218,6 +218,11 @@
       "voiceError": "Błąd dyktowania",
       "receiptPhoto": "Zdjęcie paragonu"
     },
+    "attach": {
+      "label": "Załącz",
+      "receipt": "Zdjęcie paragonu",
+      "statement": "Sprawozdanie finansowe (XML)"
+    },
     "receipt": {
       "addExpense": "Dodaj jako wydatek",
       "cancel": "Anuluj",
@@ -1946,5 +1951,9 @@
     "errorGeneric": "Coś poszło nie tak. Spróbuj ponownie.",
     "showEvidence": "Pokaż szczegóły płatności dla {title}",
     "showGroup": "Pokaż przypomnienia {group}"
+  },
+  "financialStatement": {
+    "autoMessage": "Wgrałem sprawozdanie finansowe za {year}. Wyjaśnij, jak zamknął się rok.",
+    "error": "Nie udało się wgrać sprawozdania finansowego. Spróbuj ponownie."
   }
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Loader2, Mic, MicOff, BookmarkCheck, Camera } from 'lucide-react';
+import { Send, Loader2, Mic, MicOff, BookmarkCheck, Camera, Paperclip, FileText } from 'lucide-react';
 import { useVoiceDictation, type Locale } from '@/hooks/useVoiceDictation';
 
 interface InputTranslations {
@@ -15,6 +15,7 @@ interface InputTranslations {
   voiceError?: string;
   shortcuts?: string;
   receiptPhoto?: string;
+  attach?: { label: string; receipt: string; statement: string };
 }
 
 interface ChatInputProps {
@@ -27,6 +28,7 @@ interface ChatInputProps {
   onPrefillConsumed?: () => void;
   onShortcutsClick?: () => void;
   onReceiptPhoto?: (file: File) => void;
+  onStatementFile?: (file: File) => void;
 }
 
 export function ChatInput({
@@ -39,10 +41,13 @@ export function ChatInput({
   onPrefillConsumed,
   onShortcutsClick,
   onReceiptPhoto,
+  onStatementFile,
 }: ChatInputProps) {
   const [message, setMessage] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const statementInputRef = useRef<HTMLInputElement>(null);
+  const [attachMenuOpen, setAttachMenuOpen] = useState(false);
 
   // Speech recognition cannot auto-detect the spoken language, so the user picks it
   // (defaults to the interface language, remembered across visits).
@@ -116,6 +121,25 @@ export function ChatInput({
     if (file) onReceiptPhoto?.(file);
   };
 
+  const handleStatementChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) onStatementFile?.(file);
+  };
+
+  const openPicker = (ref: React.RefObject<HTMLInputElement | null>) => {
+    setAttachMenuOpen(false);
+    ref.current?.click();
+  };
+
+  const attachLabels = translations.attach ?? {
+    label: 'Attach',
+    receipt: translations.receiptPhoto ?? 'Receipt photo',
+    statement: 'Financial statement (XML)',
+  };
+  const hasAttach = Boolean(onReceiptPhoto || onStatementFile);
+  const hasAttachMenu = Boolean(onStatementFile);
+
   return (
     <div className="border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 sm:px-4 py-3 safe-area-bottom">
       <form onSubmit={handleSubmit} className="max-w-3xl mx-auto">
@@ -149,7 +173,7 @@ export function ChatInput({
             rows={1}
             className={`
               w-full py-3
-              ${onShortcutsClick ? 'pl-12' : 'pl-4'} ${onReceiptPhoto ? 'pr-32' : 'pr-24'}
+              ${onShortcutsClick ? 'pl-12' : 'pl-4'} ${hasAttach ? 'pr-32' : 'pr-24'}
               bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-2xl
               resize-none overflow-hidden
               focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent
@@ -162,22 +186,54 @@ export function ChatInput({
 
           <div className="absolute right-2 bottom-1.5 flex items-center gap-1">
             {onReceiptPhoto && (
-              <>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  data-testid="receipt-file-input"
-                  className="hidden"
-                  onChange={handleFileChange}
-                />
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                data-testid="receipt-file-input"
+                className="hidden"
+                onChange={handleFileChange}
+              />
+            )}
+            {onStatementFile && (
+              <input
+                ref={statementInputRef}
+                type="file"
+                accept=".xml,text/xml,application/xml"
+                data-testid="statement-file-input"
+                className="hidden"
+                onChange={handleStatementChange}
+              />
+            )}
+            {hasAttach && !hasAttachMenu && (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={disabled}
+                title={translations.receiptPhoto ?? 'Receipt photo'}
+                aria-label={translations.receiptPhoto ?? 'Receipt photo'}
+                className="
+                  h-9 w-9 rounded-full
+                  flex items-center justify-center
+                  hover:bg-gray-200 dark:hover:bg-gray-600
+                  transition-all duration-200
+                  disabled:opacity-50 disabled:cursor-not-allowed
+                "
+              >
+                <Camera className="w-5 h-5 text-gray-500 dark:text-gray-400" />
+              </button>
+            )}
+            {hasAttachMenu && (
+              <div className="relative">
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
+                  onClick={() => setAttachMenuOpen((open) => !open)}
                   disabled={disabled}
-                  title={translations.receiptPhoto ?? 'Receipt photo'}
-                  aria-label={translations.receiptPhoto ?? 'Receipt photo'}
+                  title={attachLabels.label}
+                  aria-label={attachLabels.label}
+                  aria-haspopup="menu"
+                  aria-expanded={attachMenuOpen}
                   className="
                     h-9 w-9 rounded-full
                     flex items-center justify-center
@@ -186,9 +242,36 @@ export function ChatInput({
                     disabled:opacity-50 disabled:cursor-not-allowed
                   "
                 >
-                  <Camera className="w-5 h-5 text-gray-500 dark:text-gray-400" />
+                  <Paperclip className="w-5 h-5 text-gray-500 dark:text-gray-400" />
                 </button>
-              </>
+                {attachMenuOpen && !disabled && (
+                  <div
+                    role="menu"
+                    className="absolute bottom-11 right-0 z-20 min-w-[14rem] rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 shadow-lg py-1"
+                  >
+                    {onReceiptPhoto && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => openPicker(fileInputRef)}
+                        className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+                      >
+                        <Camera className="w-4 h-4" />
+                        {attachLabels.receipt}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => openPicker(statementInputRef)}
+                      className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+                    >
+                      <FileText className="w-4 h-4" />
+                      {attachLabels.statement}
+                    </button>
+                  </div>
+                )}
+              </div>
             )}
             {isVoiceSupported && (
               <button

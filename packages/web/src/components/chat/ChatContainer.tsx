@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
 import { useChat } from '@/hooks/useChat';
 import { uploadReceipt, getApiErrorMessage } from '@/lib/api/ocr';
+import { uploadFinancialStatement } from '@/lib/api/financial-statements';
 import { downscaleImage } from '@/lib/image/downscale';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAiBudgetStatus } from '@/hooks/useAiBudget';
@@ -63,7 +64,7 @@ function ChatContainerInner() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [isUploadingReceipt, setIsUploadingReceipt] = useState(false);
-  const [receiptError, setReceiptError] = useState<string | null>(null);
+  const [attachError, setAttachError] = useState<string | null>(null);
   const aiBudgetAvailable = useAiBudgetStatus().data?.available === true;
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -188,7 +189,7 @@ function ChatContainerInner() {
   const handleReceiptPhoto = async (file: File) => {
     if (isUploadingReceipt || isLoading) return;
     setIsUploadingReceipt(true);
-    setReceiptError(null);
+    setAttachError(null);
     try {
       const conversationId = currentConversationId ?? (await createConversation());
       const blob = await downscaleImage(file);
@@ -199,15 +200,33 @@ function ChatContainerInner() {
         queryClient.invalidateQueries({ queryKey: ['conversations'] }),
       ]);
     } catch (err) {
-      setReceiptError(getApiErrorMessage(err, t.receipt.error));
+      setAttachError(getApiErrorMessage(err, t.receipt.error));
     } finally {
       setIsUploadingReceipt(false);
     }
   };
 
-  const shownError = receiptError ?? errorMessage;
+  const handleStatementFile = async (file: File) => {
+    if (isUploadingReceipt || isLoading) return;
+    setIsUploadingReceipt(true);
+    setAttachError(null);
+    try {
+      const statement = await uploadFinancialStatement(file, locale);
+      const autoMessage = translations[locale].financialStatement.autoMessage.replace(
+        '{year}',
+        String(statement.fiscalYear)
+      );
+      await sendMessage(autoMessage, undefined, ttsEnabled);
+    } catch (err) {
+      setAttachError(getApiErrorMessage(err, translations[locale].financialStatement.error));
+    } finally {
+      setIsUploadingReceipt(false);
+    }
+  };
+
+  const shownError = attachError ?? errorMessage;
   const clearShownError = () => {
-    setReceiptError(null);
+    setAttachError(null);
     clearError();
   };
 
@@ -532,12 +551,13 @@ function ChatContainerInner() {
               ? t.input.placeholderNew
               : t.input.placeholderDefault
           }
-          translations={t.input}
+          translations={{ ...t.input, attach: t.attach }}
           locale={locale}
           prefillValue={shortcutPrefill}
           onPrefillConsumed={() => setShortcutPrefill(undefined)}
           onShortcutsClick={() => setShowShortcutsPanel(true)}
           onReceiptPhoto={handleReceiptPhoto}
+          onStatementFile={handleStatementFile}
         />
       </div>
 
