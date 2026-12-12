@@ -1,0 +1,107 @@
+/**
+ * Financial Statement Tools
+ * Read-only LangChain tools over the user's uploaded e-sprawozdanie (RZiS, bilans)
+ */
+
+import { tool, StructuredToolInterface } from '@langchain/core/tools';
+import { z } from 'zod';
+import { logger } from '../../../utils/logger';
+import { getFinancialStatementTranslations, Locale } from '../../../i18n';
+import type { FinancialStatementService, StatementSummary } from '../../financial-statements/financial-statement.service';
+import { formatStatement, formatStatementComparison, formatStatementList } from '../formatters';
+
+export const FINANCIAL_STATEMENT_TOOL_NAMES = [
+  'list_financial_statements',
+  'get_financial_statement',
+  'compare_financial_statements',
+] as const;
+
+const SOURCE_NOTE =
+  "Data comes from the e-sprawozdanie finansowe XML the user uploaded; the wFirma API cannot provide RZiS (income statement) or bilans (balance sheet). If nothing is stored, tell the user to upload the XML via the paperclip -> \"Sprawozdanie finansowe (XML)\" in the chat.";
+
+/** Statements of more than one company (distinct NIP) cannot be mixed without an explicit choice. */
+function companyChoice(rows: StatementSummary[], locale: Locale): string | null {
+  const companies = new Map<string, string>();
+  for (const r of rows) companies.set(r.nip ?? '', r.companyName ?? '—');
+  if (companies.size < 2) return null;
+  const t = getFinancialStatementTranslations(locale);
+  const lines = [...companies].map(([nip, name]) => `- ${name}${nip ? ` (NIP ${nip})` : ''}`);
+  return [t.chooseCompany, ...lines].join('\n');
+}
+
+export function createFinancialStatementTools(
+  service: Pick<FinancialStatementService, 'list' | 'getByYear' | 'compare'>,
+  userId: string,
+  locale: Locale,
+): StructuredToolInterface[] {
+  const t = getFinancialStatementTranslations(locale);
+  const fail = (error: unknown): string => {
+    logger.error('Financial statement tool failed', { error });
+    return `Error: ${t.errorFetch}`;
+  };
+
+  const listTool = (tool as any)(
+    async () => {
+      try {
+        return formatStatementList(await service.list(userId), locale);
+      } catch (error) {
+        return fail(error);
+      }
+    },
+    {
+      name: FINANCIAL_STATEMENT_TOOL_NAMES[0],
+      description: `List the financial statements (e-sprawozdanie) the user has uploaded: year, company, revenue and net result, plus any warnings. Use first for "what statements do I have", "za jakie lata mam sprawozdania". ${SOURCE_NOTE}`,
+      schema: z.object({}),
+    },
+  );
+
+  const getTool = (tool as any)(
+    async ({ year, section, nip }: { year: number; section?: 'rzis' | 'bilans' | 'all' | null; nip?: string | null }) => {
+      try {
+        const rows = await service.getByYear(userId, year, nip || undefined);
+        if (rows.length === 0) return t.notFoundForYear.replace('{year}', String(year));
+        const choice = nip ? null : companyChoice(rows, locale);
+        if (choice) return choice;
+        return rows.map(r => formatStatement(r, section || 'all', locale)).join('\n\n');
+      } catch (error) {
+        return fail(error);
+      }
+    },
+    {
+      name: FINANCIAL_STATEMENT_TOOL_NAMES[1],
+      description: `Get a stored financial statement for one fiscal year: RZiS (profit and loss) and/or bilans (balance sheet) with the previous-year column and change %. THE tool for "how did we close 2025", "wynik netto", "RZiS", "bilans", "итоги года". Pass nip only when the statements belong to several companies. Mention any warnings in the result. ${SOURCE_NOTE}`,
+      schema: z.object({
+        year: z.number().int().min(2000).max(2100).describe('Fiscal year, e.g. 2025'),
+        section: z.enum(['rzis', 'bilans', 'all']).nullable().optional().describe('rzis = income statement, bilans = balance sheet, all (default)'),
+        nip: z.string().nullable().optional().describe('Company NIP, only if several companies have statements'),
+      }),
+    },
+  );
+
+  const compareTool = (tool as any)(
+    async ({ years, nip }: { years: number[]; nip?: string | null }) => {
+      try {
+        const rows = await service.compare(userId, years, nip || undefined);
+        if (rows.length === 0) return t.noStatements;
+        const choice = nip ? null : companyChoice(rows, locale);
+        if (choice) return choice;
+        const text = formatStatementComparison(rows, locale);
+        const have = new Set(rows.map(r => r.fiscalYear));
+        const missing = years.filter(y => !have.has(y)).map(y => t.notFoundForYear.replace('{year}', String(y)));
+        return missing.length ? `${text}\n\n${missing.join('\n')}` : text;
+      } catch (error) {
+        return fail(error);
+      }
+    },
+    {
+      name: FINANCIAL_STATEMENT_TOOL_NAMES[2],
+      description: `Compare key figures (revenue, operating/gross/net result, total assets, equity) across 2-5 fiscal years of the uploaded statements. Use for trends and "compare 2024 and 2025". Pass nip only when the statements belong to several companies. Mention any warnings in the result. ${SOURCE_NOTE}`,
+      schema: z.object({
+        years: z.array(z.number().int().min(2000).max(2100)).min(2).max(5).describe('Fiscal years to compare'),
+        nip: z.string().nullable().optional().describe('Company NIP, only if several companies have statements'),
+      }),
+    },
+  );
+
+  return [listTool, getTool, compareTool];
+}

@@ -65,7 +65,20 @@
     "headingBilans": "Bilans",
     "noStatements": "Brak przesłanych sprawozdań finansowych.",
     "chooseCompany": "Sprawozdania dotyczą kilku firm. Wskaż, o którą chodzi (NIP).",
-    "errorFetch": "Nie udało się pobrać sprawozdań finansowych."
+    "errorFetch": "Nie udało się pobrać sprawozdań finansowych.",
+    "priorYearDetail": "{field}: w wcześniej przesłanym sprawozdaniu {stored}, w nowszym sprawozdaniu {reported}",
+    "listHeading": "Przesłane sprawozdania finansowe",
+    "comparisonHeading": "Porównanie sprawozdań finansowych",
+    "colYear": "Rok",
+    "colCompany": "Firma",
+    "colPeriod": "Okres",
+    "metricRevenue": "Przychody",
+    "metricOperatingResult": "Wynik operacyjny",
+    "metricGrossResult": "Wynik brutto",
+    "metricNetResult": "Wynik netto",
+    "metricTotalAssets": "Aktywa razem",
+    "metricEquity": "Kapitał własny",
+    "notFoundForYear": "Brak przesłanego sprawozdania za rok {year}."
   },
   "contractor": {
     "notFound": "Nie znaleziono kontrahentów.",

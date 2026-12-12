@@ -20,6 +20,15 @@ export const MIKRO_LABELS: Record<string, string> = {
   D: 'D. Pozostałe koszty operacyjne',
   E: 'E. Podatek dochodowy',
   F: 'F. Zysk/strata netto',
+  A_1: '- zmiana stanu produktów',
+  B_I: 'I. Amortyzacja',
+  B_II: 'II. Zużycie materiałów i energii',
+  B_III: 'III. Wynagrodzenia, ubezpieczenia społeczne i inne świadczenia',
+  B_IV: 'IV. Pozostałe koszty',
+  C_1: '- aktualizacja wartości aktywów',
+  D_1: '- aktualizacja wartości aktywów',
+  Pasywa_B_1: '- rezerwy na zobowiązania',
+  Pasywa_B_2: '- z tytułu kredytów i pożyczek',
 };
 
 export function labelFor(code: string): string {

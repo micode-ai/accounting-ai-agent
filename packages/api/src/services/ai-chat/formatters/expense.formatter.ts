@@ -6,7 +6,7 @@
 import { WFirmaExpense } from '../../../types/wfirma.types';
 import { getExpenseTranslations, Locale } from '../../../i18n';
 
-function formatNumber(num: number): string {
+export function formatNumber(num: number): string {
   return new Intl.NumberFormat('pl-PL', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,

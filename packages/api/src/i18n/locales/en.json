@@ -65,7 +65,20 @@
     "headingBilans": "Balance sheet",
     "noStatements": "No financial statements uploaded yet.",
     "chooseCompany": "The statements belong to several companies. Please specify which one (NIP).",
-    "errorFetch": "Failed to fetch financial statements."
+    "errorFetch": "Failed to fetch financial statements.",
+    "priorYearDetail": "{field}: in the earlier uploaded statement {stored}, in the newer statement {reported}",
+    "listHeading": "Uploaded financial statements",
+    "comparisonHeading": "Financial statements comparison",
+    "colYear": "Year",
+    "colCompany": "Company",
+    "colPeriod": "Period",
+    "metricRevenue": "Revenue",
+    "metricOperatingResult": "Operating result",
+    "metricGrossResult": "Gross result",
+    "metricNetResult": "Net result",
+    "metricTotalAssets": "Total assets",
+    "metricEquity": "Equity",
+    "notFoundForYear": "No uploaded statement for {year}."
   },
   "contractor": {
     "notFound": "No contractors found.",

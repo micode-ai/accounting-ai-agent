@@ -65,7 +65,20 @@
     "headingBilans": "Баланс",
     "noStatements": "Финансовые отчёты ещё не загружены.",
     "chooseCompany": "Отчёты относятся к нескольким компаниям. Укажите, к какой именно (NIP).",
-    "errorFetch": "Не удалось получить финансовые отчёты."
+    "errorFetch": "Не удалось получить финансовые отчёты.",
+    "priorYearDetail": "{field}: в ранее загруженном отчёте {stored}, в более новом отчёте {reported}",
+    "listHeading": "Загруженные финансовые отчёты",
+    "comparisonHeading": "Сравнение финансовых отчётов",
+    "colYear": "Год",
+    "colCompany": "Компания",
+    "colPeriod": "Период",
+    "metricRevenue": "Выручка",
+    "metricOperatingResult": "Операционный результат",
+    "metricGrossResult": "Результат до налогообложения",
+    "metricNetResult": "Чистый результат",
+    "metricTotalAssets": "Активы всего",
+    "metricEquity": "Собственный капитал",
+    "notFoundForYear": "Нет загруженного отчёта за {year} год."
   },
   "contractor": {
     "notFound": "Контрагенты не найдены.",
