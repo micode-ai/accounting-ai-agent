@@ -50,6 +50,7 @@
     "fileTooLarge": "The file is too large (max 5 MB).",
     "invalidXml": "Could not read the XML file. Check that it is not corrupted.",
     "unsupportedFormat": "This is not a supported financial statement (e-Sprawozdanie).",
+    "unsupportedVariant": "For now only micro-entity statements are supported.",
     "missingPeriod": "The file does not contain a reporting period.",
     "notAllowed": "You are not allowed to perform this operation on the statement.",
     "notFound": "Statement not found.",

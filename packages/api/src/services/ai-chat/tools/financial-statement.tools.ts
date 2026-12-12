@@ -7,6 +7,7 @@ import { tool, StructuredToolInterface } from '@langchain/core/tools';
 import { z } from 'zod';
 import { logger } from '../../../utils/logger';
 import { getFinancialStatementTranslations, Locale } from '../../../i18n';
+import { normalizeNip } from '../../financial-statements/statement-parser';
 import type { FinancialStatementService, StatementSummary } from '../../financial-statements/financial-statement.service';
 import { formatStatement, formatStatementComparison, formatStatementList } from '../formatters';
 
@@ -22,7 +23,7 @@ const SOURCE_NOTE =
 /** Statements of more than one company (distinct NIP) cannot be mixed without an explicit choice. */
 function companyChoice(rows: StatementSummary[], locale: Locale): string | null {
   const companies = new Map<string, string>();
-  for (const r of rows) companies.set(r.nip ?? '', r.companyName ?? '—');
+  for (const r of rows) companies.set(normalizeNip(r.nip), r.companyName ?? '—');
   if (companies.size < 2) return null;
   const t = getFinancialStatementTranslations(locale);
   const lines = [...companies].map(([nip, name]) => `- ${name}${nip ? ` (NIP ${nip})` : ''}`);

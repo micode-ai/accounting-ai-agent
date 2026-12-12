@@ -101,6 +101,47 @@ describe('financial-statement routes', () => {
     expect(res.body.message).toMatch(/Could not read/);
   });
 
+  it('non-mikro variant -> 422 unsupported_format with the dedicated message', async () => {
+    mockSvc.upload.mockRejectedValue(new StatementParseError('unsupported_format', 'x', 'mala'));
+    const res = await request(app)
+      .post('/api/financial-statements/upload')
+      .attach('file', xml, { filename: 'a.xml', contentType: 'text/xml' });
+    expect(res.status).toBe(422);
+    expect(res.body.error).toBe('unsupported_format');
+    expect(res.body.message).toBe('Na razie obsługujemy tylko sprawozdania jednostek mikro.');
+  });
+
+  it('a valid body locale wins over the stored user locale; invalid one is ignored', async () => {
+    mockSvc.upload.mockRejectedValue(new StatementParseError('invalid_xml'));
+    const ru = await request(app)
+      .post('/api/financial-statements/upload')
+      .field('locale', 'ru')
+      .attach('file', xml, { filename: 'a.xml', contentType: 'text/xml' });
+    expect(ru.body.message).toMatch(/Не удалось прочитать/);
+    const bad = await request(app)
+      .post('/api/financial-statements/upload')
+      .field('locale', 'de')
+      .attach('file', xml, { filename: 'a.xml', contentType: 'text/xml' });
+    expect(bad.body.message).toMatch(/Nie udało się odczytać/);
+  });
+
+  it('accepts a mimetype with parameters (text/xml; charset=utf-8)', async () => {
+    mockSvc.upload.mockResolvedValue({ id: ID });
+    const res = await request(app)
+      .post('/api/financial-statements/upload')
+      .attach('file', xml, { filename: 'a.xml', contentType: 'text/xml; charset=utf-8' });
+    expect(res.status).toBe(200);
+  });
+
+  it('truncates the stored file name to 255 characters', async () => {
+    mockSvc.upload.mockResolvedValue({ id: ID });
+    const name = `${'a'.repeat(300)}.xml`;
+    await request(app)
+      .post('/api/financial-statements/upload')
+      .attach('file', xml, { filename: name, contentType: 'text/xml' });
+    expect(mockSvc.upload.mock.calls[0][2]).toHaveLength(255);
+  });
+
   it('not_allowed from service -> 403', async () => {
     mockSvc.upload.mockRejectedValue(new StatementAccessError('not_allowed'));
     const res = await request(app)

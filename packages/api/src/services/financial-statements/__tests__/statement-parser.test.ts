@@ -114,6 +114,32 @@ describe('parseStatement', () => {
     await expectCode(parseStatement('not xml'), 'invalid_xml');
   });
 
+  test('non-mikro variant is rejected with unsupported_format carrying the variant', async () => {
+    const err = await parseStatement('<JednostkaMala><Naglowek/></JednostkaMala>').then(
+      () => null,
+      (e) => e
+    );
+    expect(err).toBeInstanceOf(StatementParseError);
+    expect(err.code).toBe('unsupported_format');
+    expect(err.variant).toBe('mala');
+    const inna = await parseStatement('<JednostkaInna><Naglowek/></JednostkaInna>').catch((e) => e);
+    expect(inna.variant).toBe('inna');
+  });
+
+  test.each([
+    ['not a date', 'abc'],
+    ['wrong format', '2024/12/31'],
+    ['impossible date', '2024-02-31'],
+  ])('invalid OkresDo (%s) -> missing_period', async (_n, value) => {
+    const xml = read('mikro-2024-old.xml').replace(/(<ns1:OkresDo>)[^<]*(<\/ns1:OkresDo>)/, `$1${value}$2`);
+    await expectCode(parseStatement(xml), 'missing_period');
+  });
+
+  test('periodFrom after periodTo -> missing_period', async () => {
+    const xml = read('mikro-2024-old.xml').replace(/(<ns1:OkresOd>)[^<]*(<\/ns1:OkresOd>)/, '$12025-06-01$2');
+    await expectCode(parseStatement(xml), 'missing_period');
+  });
+
   test('missing OkresDo -> missing_period', async () => {
     const xml = read('mikro-2024-old.xml').replace(/<ns1:OkresDo>[^<]*<\/ns1:OkresDo>/, '');
     await expectCode(parseStatement(xml), 'missing_period');

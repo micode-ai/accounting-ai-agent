@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import { resolveDataScope, type DataScope } from '../scope';
+import { logger } from '../../utils/logger';
 import { parseStatement, normalizeNip } from './statement-parser';
 import type { KeyMetrics, ParsedStatement, StatementVariant } from './statement.types';
 
@@ -34,6 +35,35 @@ export interface FinancialStatementDeps {
   prisma: PrismaClient;
   getCompanyNip: (userId: string) => Promise<string | null>;
 }
+
+/** Every column except the (large) rawXml, which must never be loaded by read paths. */
+const STATEMENT_SELECT = {
+  id: true,
+  scopeType: true,
+  scopeId: true,
+  fiscalYear: true,
+  periodFrom: true,
+  periodTo: true,
+  variant: true,
+  rzisForm: true,
+  unitMultiplier: true,
+  schemaVersion: true,
+  companyName: true,
+  nip: true,
+  nipKey: true,
+  krs: true,
+  revenue: true,
+  operatingResult: true,
+  grossResult: true,
+  netResult: true,
+  totalAssets: true,
+  equity: true,
+  parsed: true,
+  fileName: true,
+  uploadedById: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
 
 const COMPARED_FIELDS = ['revenue', 'netResult', 'totalAssets', 'equity'] as const;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -109,7 +139,7 @@ export class FinancialStatementService {
     const key = { scopeType: scope.type, scopeId: scope.id, nipKey, periodFrom, periodTo };
     const where = { scopeType_scopeId_nipKey_periodFrom_periodTo: key };
     const db = (this.prisma as any).financialStatement;
-    const existing = await db.findUnique({ where });
+    const existing = await db.findUnique({ where, select: STATEMENT_SELECT });
     if (existing && !this.canModify(existing, userId, scope)) throw new StatementAccessError('not_allowed');
 
     const warnings: StatementWarning[] = parsed.warnings.map(code => ({ code: code as StatementWarningCode }));
@@ -161,14 +191,21 @@ export class FinancialStatementService {
       } catch (error) {
         if ((error as { code?: string }).code !== 'P2002') throw error;
         // A concurrent upload created the row first: apply the same permission rule to it.
-        const winner = await db.findUnique({ where });
+        const winner = await db.findUnique({ where, select: STATEMENT_SELECT });
         if (!winner || !this.canModify(winner, userId, scope)) throw new StatementAccessError('not_allowed');
         row = await replace(winner);
         replaced = true;
       }
     }
 
-    if (prior.forNextRow.length > 0 && prior.next) await this.appendWarnings(prior.next, prior.forNextRow);
+    if (prior.forNextRow.length > 0 && prior.next) {
+      // The upload already succeeded; a failed bookkeeping update must not fail it.
+      try {
+        await this.appendWarnings(prior.next, prior.forNextRow);
+      } catch (error) {
+        logger.warn('Could not append prior-year warnings to the next statement', { userId, error });
+      }
+    }
     return toSummary(row, warnings, replaced);
   }
 
@@ -200,6 +237,7 @@ export class FinancialStatementService {
     const rows = await (this.prisma as any).financialStatement.findMany({
       where: { scopeType: scope.type, scopeId: scope.id },
       orderBy: { periodTo: 'desc' },
+      select: STATEMENT_SELECT,
     });
     return rows.map((r: any) => toSummary(r, storedWarnings(r)));
   }
@@ -213,13 +251,14 @@ export class FinancialStatementService {
     const rows = await (this.prisma as any).financialStatement.findMany({
       where: { scopeType: scope.type, scopeId: scope.id, fiscalYear: year, ...(nip ? { nipKey: normalizeNip(nip) } : {}) },
       orderBy: { periodTo: 'desc' },
+      select: STATEMENT_SELECT,
     });
     return rows.map((r: any) => ({ ...toSummary(r, storedWarnings(r)), parsed: r.parsed as ParsedStatement }));
   }
 
   async getById(userId: string, id: string): Promise<StatementSummary & { parsed: ParsedStatement }> {
     const scope = await resolveDataScope(this.prisma, userId);
-    const row = await (this.prisma as any).financialStatement.findUnique({ where: { id } });
+    const row = await (this.prisma as any).financialStatement.findUnique({ where: { id }, select: STATEMENT_SELECT });
     if (!row || row.scopeType !== scope.type || row.scopeId !== scope.id) {
       throw new StatementAccessError('not_found');
     }
@@ -236,13 +275,14 @@ export class FinancialStatementService {
         ...(nip ? { nipKey: normalizeNip(nip) } : {}),
       },
       orderBy: { periodTo: 'asc' },
+      select: STATEMENT_SELECT,
     });
     return rows.map((r: any) => toSummary(r, storedWarnings(r)));
   }
 
   async delete(userId: string, id: string): Promise<void> {
     const scope = await resolveDataScope(this.prisma, userId);
-    const row = await (this.prisma as any).financialStatement.findUnique({ where: { id } });
+    const row = await (this.prisma as any).financialStatement.findUnique({ where: { id }, select: STATEMENT_SELECT });
     if (!row || row.scopeType !== scope.type || row.scopeId !== scope.id) {
       throw new StatementAccessError('not_found');
     }
@@ -263,9 +303,9 @@ export class FinancialStatementService {
   ): Promise<{ own: StatementWarning[]; forNextRow: StatementWarning[]; next: any | null }> {
     const base = { scopeType: scope.type, scopeId: scope.id, nipKey };
     const db = (this.prisma as any).financialStatement;
-    const prev = await db.findFirst({ where: { ...base, periodTo: shiftDays(periodFrom, -1) } });
+    const prev = await db.findFirst({ where: { ...base, periodTo: shiftDays(periodFrom, -1) }, select: STATEMENT_SELECT });
     const own = prev ? comparePriorYear(rowMetrics(prev), parsed.previousYearMetrics) : [];
-    const next = await db.findFirst({ where: { ...base, periodFrom: shiftDays(periodTo, 1) } });
+    const next = await db.findFirst({ where: { ...base, periodFrom: shiftDays(periodTo, 1) }, select: STATEMENT_SELECT });
     const nextPrev = (next?.parsed as ParsedStatement | undefined)?.previousYearMetrics;
     const forNextRow = nextPrev ? comparePriorYear(parsed.metrics, nextPrev) : [];
     return { own, forNextRow, next: next ?? null };

@@ -4,10 +4,14 @@ The wFirma API has no endpoint for the income statement (RZiS), balance sheet (b
 
 Design spec: `docs/superpowers/specs/2026-12-12-financial-statement-upload-design.md`.
 
+## Supported variants
+
+Only micro-entity statements (`JednostkaMikro`, in zloty or thousands) are supported for now. `JednostkaMala` and `JednostkaInna` are recognised but rejected with HTTP 422 `unsupported_format` and a dedicated message ("For now only micro-entity statements are supported."), until their line codes and metric mapping are confirmed with MF samples.
+
 ## Flow
 
-1. Web chat: paperclip -> "Sprawozdanie finansowe (XML)" -> `POST /api/financial-statements/upload` (one file, max 5 MB, `.xml` with mimetype `text/xml`, `application/xml` or `application/octet-stream`).
-2. `statement-parser.ts` parses the file (no DTD/external entities; BOM and Windows line endings tolerated; plain and XAdES-signed XML), builds the line tree and key metrics. Amounts are normalized to zł (`unitMultiplier` 1 or 1000 applied at parse time). A missing key metric is `null`, never computed.
+1. Web chat: paperclip -> "Sprawozdanie finansowe (XML)" -> `POST /api/financial-statements/upload` (one file, max 5 MB, `.xml` with mimetype `text/xml`, `application/xml` or `application/octet-stream`; mimetype parameters such as `; charset=utf-8` are ignored; optional `locale` field `pl|en|ru` selects the language of error messages).
+2. `statement-parser.ts` parses the file (no DTD/external entities; BOM and Windows line endings tolerated; plain and XAdES-signed XML), builds the line tree and key metrics. Amounts are normalized to zł (`unitMultiplier` 1 or 1000 applied at parse time). A missing key metric is `null`, never computed. The period (`OkresOd`/`OkresDo`) must be valid `YYYY-MM-DD` dates with from <= to, otherwise `missing_period`.
 3. `FinancialStatementService` stores one row per scope + NIP + period (re-upload replaces) and returns a summary with warnings.
 4. The AI reads stored statements through three read-only tools.
 

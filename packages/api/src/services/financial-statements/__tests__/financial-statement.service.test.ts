@@ -1,3 +1,7 @@
+jest.mock('../../../utils/logger', () => ({
+  logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
+}));
+
 import fs from 'fs';
 import path from 'path';
 import { FinancialStatementService, StatementAccessError } from '../financial-statement.service';
@@ -218,5 +222,34 @@ describe('FinancialStatementService', () => {
     await expect(svc.getById('u1', 'r1')).rejects.toMatchObject({ code: 'not_found' });
     fs_.findUnique.mockResolvedValueOnce(null);
     await expect(svc.getById('u1', 'zz')).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  it('no read path loads rawXml', async () => {
+    const stored = row({ id: 'x', scopeType: 'organization', scopeId: 'org-1', uploadedById: 'u1', parsed: {} });
+    const { svc, fs_ } = setup({ existing: stored });
+    await svc.list('u1');
+    await svc.getByYear('u1', 2025);
+    await svc.compare('u1', [2024, 2025]);
+    await svc.getById('u1', 'x').catch(() => undefined);
+    await svc.delete('u1', 'x');
+    await svc.upload('u1', xml2025, null);
+    const calls = [...fs_.findMany.mock.calls, ...fs_.findUnique.mock.calls, ...fs_.findFirst.mock.calls];
+    expect(calls.length).toBeGreaterThanOrEqual(7);
+    for (const [arg] of calls) {
+      expect(arg.select).toBeDefined();
+      expect(arg.select.rawXml).toBeUndefined();
+      expect(arg.select.parsed).toBe(true);
+    }
+    expect(fs_.findMany.mock.calls[0][0].select).toMatchObject({ id: true, netResult: true });
+  });
+
+  it('a failed warning append does not fail the upload', async () => {
+    const next = { id: 'n1', parsed: { previousYearMetrics: { netResult: 11188.46, equity: 16188.46, revenue: 119433.5, totalAssets: 22550.09 } } };
+    const { svc, fs_ } = setup({ next });
+    fs_.update.mockRejectedValue(new Error('db down'));
+    const res = await svc.upload('u1', xml2024, null);
+    expect(fs_.update).toHaveBeenCalled();
+    expect(res.id).toBe('new-id');
+    expect(res.warnings.map(w => w.code)).toContain('prior_year_mismatch');
   });
 });

@@ -75,4 +75,47 @@ describe('ChatInput attach menu', () => {
     renderMenu({ disabled: true });
     expect(screen.getByRole('button', { name: 'Attach' })).toBeDisabled();
   });
+
+  test('Escape closes the menu and returns focus to the trigger', () => {
+    renderMenu();
+    const trigger = screen.getByRole('button', { name: 'Attach' });
+    fireEvent.click(trigger);
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  test('pointerdown outside closes the menu', () => {
+    renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'Attach' }));
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  test('becoming disabled closes the menu', () => {
+    const { rerender } = renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'Attach' }));
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    rerender(
+      <ChatInput
+        onSend={jest.fn()}
+        translations={attachTranslations}
+        onReceiptPhoto={jest.fn()}
+        onStatementFile={jest.fn()}
+        disabled
+      />
+    );
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    rerender(
+      <ChatInput
+        onSend={jest.fn()}
+        translations={attachTranslations}
+        onReceiptPhoto={jest.fn()}
+        onStatementFile={jest.fn()}
+      />
+    );
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
 });

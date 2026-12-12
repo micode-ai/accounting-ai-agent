@@ -108,3 +108,22 @@ test('list and compare render tables with localized headings', async () => {
 test('compare requires 2-5 years', async () => {
   await expect(tools().compare_financial_statements.invoke({ years: [2025] })).rejects.toBeTruthy();
 });
+
+test.each([
+  ['pl', '+63,3%'],
+  ['ru', '+63,3%'],
+  ['en', '+63.3%'],
+] as const)('change percent is locale-aware (%s)', async (locale, expected) => {
+  svc.getByYear.mockResolvedValue([{ ...summary(parsed), parsed }]);
+  const out = norm(await tools(locale).get_financial_statement.invoke({ year: 2025 }));
+  expect(out).toContain(`| ${expected} |`);
+});
+
+test('same company with differently formatted nip does not trigger a company choice', async () => {
+  svc.getByYear.mockResolvedValue([
+    { ...summary(parsed, { nip: '123-456-32-18' }), parsed },
+    { ...summary(parsed, { nip: '1234563218' }), parsed },
+  ]);
+  const out = String(await tools('en').get_financial_statement.invoke({ year: 2025 }));
+  expect(out).not.toContain('several companies');
+});

@@ -26,11 +26,13 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_XML_BYTES, files: 1 },
   fileFilter: (_req, file, cb) => {
-    const isXml = file.originalname.toLowerCase().endsWith('.xml') && ACCEPTED_MIMETYPES.includes(file.mimetype);
+    const isXml = file.originalname.toLowerCase().endsWith('.xml') && ACCEPTED_MIMETYPES.includes(file.mimetype.split(';')[0].trim().toLowerCase());
     if (isXml) cb(null, true);
     else cb(new InvalidFileError('invalid_file'));
   },
 });
+
+const MAX_FILE_NAME_LENGTH = 255;
 
 const idParamsSchema = z.object({ id: z.string().uuid() });
 
@@ -53,7 +55,17 @@ const STATUS: Record<ErrorCode, number> = {
   not_found: 404,
 };
 
-const MESSAGE_KEY = {
+type MessageKey =
+  | 'invalidFile'
+  | 'fileTooLarge'
+  | 'invalidXml'
+  | 'unsupportedFormat'
+  | 'unsupportedVariant'
+  | 'missingPeriod'
+  | 'notAllowed'
+  | 'notFound';
+
+const MESSAGE_KEY: Record<ErrorCode, MessageKey> = {
   invalid_file: 'invalidFile',
   file_too_large: 'fileTooLarge',
   invalid_xml: 'invalidXml',
@@ -61,20 +73,25 @@ const MESSAGE_KEY = {
   missing_period: 'missingPeriod',
   not_allowed: 'notAllowed',
   not_found: 'notFound',
-} as const;
+};
 
 function resolveLocale(locale: string | null | undefined): Locale {
   return locale === 'en' || locale === 'ru' || locale === 'pl' ? locale : 'pl';
 }
 
-async function userLocale(userId: string): Promise<Locale> {
+/** A valid body `locale` (pl|en|ru) wins over the stored user locale. */
+async function messageLocale(req: Request, userId: string): Promise<Locale> {
+  const requested = (req.body as { locale?: unknown } | undefined)?.locale;
+  if (requested === 'pl' || requested === 'en' || requested === 'ru') return requested;
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { locale: true } });
   return resolveLocale(user?.locale);
 }
 
-async function sendError(res: Response, userId: string, code: ErrorCode) {
-  const t = getFinancialStatementTranslations(await userLocale(userId));
-  return res.status(STATUS[code]).json({ success: false, error: code, message: t[MESSAGE_KEY[code]] });
+async function sendError(req: Request, res: Response, userId: string, code: ErrorCode, messageKey?: MessageKey) {
+  const t = getFinancialStatementTranslations(await messageLocale(req, userId));
+  return res
+    .status(STATUS[code])
+    .json({ success: false, error: code, message: t[messageKey ?? MESSAGE_KEY[code]] });
 }
 
 /** Runs multer and maps its failures to localized JSON responses (not the global handler). */
@@ -86,7 +103,7 @@ function handleUpload(req: Request, res: Response, next: NextFunction) {
     else if (err instanceof InvalidFileError || err instanceof multer.MulterError) code = 'invalid_file';
     else return next(err);
     try {
-      return await sendError(res, req.user!.userId, code);
+      return await sendError(req, res, req.user!.userId, code);
     } catch (e) {
       return next(e);
     }
@@ -94,9 +111,10 @@ function handleUpload(req: Request, res: Response, next: NextFunction) {
 }
 
 /** Maps service errors to localized responses; returns false for anything unexpected. */
-async function respondKnownError(res: Response, userId: string, error: unknown): Promise<boolean> {
+async function respondKnownError(req: Request, res: Response, userId: string, error: unknown): Promise<boolean> {
   if (error instanceof StatementParseError || error instanceof StatementAccessError) {
-    await sendError(res, userId, error.code);
+    const unsupportedVariant = error instanceof StatementParseError && error.variant !== undefined;
+    await sendError(req, res, userId, error.code, unsupportedVariant ? 'unsupportedVariant' : undefined);
     return true;
   }
   return false;
@@ -108,12 +126,12 @@ router.use(rateLimiter({ windowMs: 60_000, max: 10 }));
 router.post('/upload', handleUpload, async (req: Request, res: Response) => {
   const userId = req.user!.userId;
   try {
-    if (!req.file) return await sendError(res, userId, 'invalid_file');
+    if (!req.file) return await sendError(req, res, userId, 'invalid_file');
     const xml = req.file.buffer.toString('utf8');
-    const data = await financialStatementService.upload(userId, xml, req.file.originalname || null);
+    const data = await financialStatementService.upload(userId, xml, req.file.originalname?.slice(0, MAX_FILE_NAME_LENGTH) || null);
     return res.json({ success: true, data });
   } catch (error) {
-    if (await respondKnownError(res, userId, error)) return;
+    if (await respondKnownError(req, res, userId, error)) return;
     logger.error('Financial statement upload failed', { error, userId });
     return res.status(500).json({ success: false, error: 'upload_failed' });
   }
@@ -140,7 +158,7 @@ router.get('/:id', async (req: Request, res: Response) => {
     const data = await financialStatementService.getById(userId, params.data.id);
     return res.json({ success: true, data });
   } catch (error) {
-    if (await respondKnownError(res, userId, error)) return;
+    if (await respondKnownError(req, res, userId, error)) return;
     logger.error('Financial statement get failed', { error, userId });
     return res.status(500).json({ success: false, error: 'get_failed' });
   }
@@ -156,7 +174,7 @@ router.delete('/:id', async (req: Request, res: Response) => {
     await financialStatementService.delete(userId, params.data.id);
     return res.status(204).send();
   } catch (error) {
-    if (await respondKnownError(res, userId, error)) return;
+    if (await respondKnownError(req, res, userId, error)) return;
     logger.error('Financial statement delete failed', { error, userId });
     return res.status(500).json({ success: false, error: 'delete_failed' });
   }

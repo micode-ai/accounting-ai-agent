@@ -22,9 +22,9 @@ and expose it to the AI agent through tools.
 - Upload an e-sprawozdanie XML in the web chat; the AI immediately explains the year.
 - Persist parsed statements per scope (organization / user) and fiscal year, so the AI
   can answer later questions and compare years without a re-upload.
-- Support the three MF entity variants: `JednostkaInna`, `JednostkaMala`,
-  `JednostkaMikro`, in both "W złotych" and "W tysiącach" flavours; RZiS in both the
-  comparative (`RZiSPor`) and cost-of-sales (`RZiSKalk`) form.
+- v1 supports only `JednostkaMikro` (in both "W złotych" and "W tysiącach" flavours); `JednostkaMala` and `JednostkaInna` are detected but rejected with `unsupported_format` until MF samples are confirmed. Original goal: all three MF entity variants (`JednostkaInna`, `JednostkaMala`,
+  `JednostkaMikro`); RZiS in both the comparative (`RZiSPor`) and cost-of-sales
+  (`RZiSKalk`) form.
 - Accept plain XML and XAdES-signed XML (enveloped or enveloping signature).
 
 ## Non-goals

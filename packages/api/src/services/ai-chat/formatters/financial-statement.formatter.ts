@@ -16,10 +16,19 @@ const MAX_DEPTH = 2; // top two tree levels
 const cell = (text: string): string => text.replace(/\|/g, '/').replace(/\s+/g, ' ').trim();
 const money = (n: number | null | undefined): string => (n === null || n === undefined ? '—' : formatNumber(n));
 
-function changePercent(current: number | null, previous: number | null): string {
+const INTL_LOCALE: Record<Locale, string> = { pl: 'pl-PL', en: 'en-US', ru: 'ru-RU' };
+
+function changePercent(current: number | null, previous: number | null, locale: Locale): string {
   if (current === null || previous === null || previous === 0) return '';
-  const pct = ((current - previous) / Math.abs(previous)) * 100;
-  return `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`;
+  const ratio = (current - previous) / Math.abs(previous);
+  return new Intl.NumberFormat(INTL_LOCALE[locale], {
+    style: 'percent',
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+    signDisplay: 'exceptZero',
+  })
+    .format(ratio)
+    .replace(/\s/g, '');
 }
 
 function metricLabel(t: FinancialStatementTranslations, field: string): string {
@@ -65,9 +74,9 @@ function collectRows(lines: StatementLine[], depth = 0): StatementLine[] {
   return out;
 }
 
-function linesTable(lines: StatementLine[], t: FinancialStatementTranslations): string {
+function linesTable(lines: StatementLine[], t: FinancialStatementTranslations, locale: Locale): string {
   const rows = collectRows(lines).map(
-    l => `| ${cell(l.label)} | ${money(l.current)} | ${money(l.previous)} | ${changePercent(l.current, l.previous)} |`,
+    l => `| ${cell(l.label)} | ${money(l.current)} | ${money(l.previous)} | ${changePercent(l.current, l.previous, locale)} |`,
   );
   return [`| ${t.colItem} | ${t.colCurrent} | ${t.colPrevious} | ${t.colChange} |`, '|---|--:|--:|--:|', ...rows].join('\n');
 }
@@ -101,10 +110,10 @@ export function formatStatement(s: StatementWithParsed, section: StatementSectio
 
   const { incomeStatement, balanceSheet } = s.parsed;
   if ((section === 'rzis' || section === 'all') && incomeStatement?.children?.length) {
-    out.push('', `### ${t.headingRzis}`, linesTable(incomeStatement.children, t));
+    out.push('', `### ${t.headingRzis}`, linesTable(incomeStatement.children, t, locale));
   }
   if ((section === 'bilans' || section === 'all') && balanceSheet) {
-    out.push('', `### ${t.headingBilans}`, linesTable([balanceSheet.assets], t), '', linesTable([balanceSheet.liabilities], t));
+    out.push('', `### ${t.headingBilans}`, linesTable([balanceSheet.assets], t, locale), '', linesTable([balanceSheet.liabilities], t, locale));
   }
   const warnings = warningsBlock(s.warnings, t);
   if (warnings) out.push('', warnings);

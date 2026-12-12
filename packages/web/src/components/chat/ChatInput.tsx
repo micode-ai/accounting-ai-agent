@@ -138,19 +138,26 @@ export function ChatInput({
     statement: 'Financial statement (XML)',
   };
   const attachMenuRef = useRef<HTMLDivElement>(null);
+  const attachTriggerRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (disabled) setAttachMenuOpen(false);
+  }, [disabled]);
   useEffect(() => {
     if (!attachMenuOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setAttachMenuOpen(false);
+      if (e.key === 'Escape') {
+        setAttachMenuOpen(false);
+        attachTriggerRef.current?.focus();
+      }
     };
-    const onPointerDown = (e: MouseEvent) => {
+    const onPointerDown = (e: Event) => {
       if (!attachMenuRef.current?.contains(e.target as Node)) setAttachMenuOpen(false);
     };
     document.addEventListener('keydown', onKey);
-    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('pointerdown', onPointerDown);
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('pointerdown', onPointerDown);
     };
   }, [attachMenuOpen]);
 
@@ -244,6 +251,7 @@ export function ChatInput({
             {hasAttachMenu && (
               <div className="relative" ref={attachMenuRef}>
                 <button
+                  ref={attachTriggerRef}
                   type="button"
                   onClick={() => setAttachMenuOpen((open) => !open)}
                   disabled={disabled}

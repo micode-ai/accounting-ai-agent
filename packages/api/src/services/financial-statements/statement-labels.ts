@@ -15,7 +15,7 @@ export const MIKRO_LABELS: Record<string, string> = {
   Pasywa_A_1: '1. Kapitał (fundusz) podstawowy',
   Pasywa_B: 'B. Zobowiązania i rezerwy na zobowiązania',
   A: 'A. Przychody podstawowej działalności operacyjnej',
-  B: 'B. Koszty działalności operacyjnej',
+  B: 'B. Koszty podstawowej działalności operacyjnej',
   C: 'C. Pozostałe przychody operacyjne',
   D: 'D. Pozostałe koszty operacyjne',
   E: 'E. Podatek dochodowy',

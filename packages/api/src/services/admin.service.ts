@@ -260,6 +260,8 @@ export class AdminService {
       (err as any).statusCode = 404;
       throw err;
     }
+    // Statements uploaded into the user's personal scope have no FK to the user, so they would be orphaned.
+    await this.prisma.financialStatement.deleteMany({ where: { scopeType: 'user', scopeId: params.targetUserId } });
     await this.prisma.user.delete({ where: { id: params.targetUserId } });
     await this.auditLog.create({
       userId: params.actorId,

@@ -46,7 +46,9 @@ export type StatementParseErrorCode = 'invalid_xml' | 'unsupported_format' | 'mi
 export class StatementParseError extends Error {
   constructor(
     public readonly code: StatementParseErrorCode,
-    message?: string
+    message?: string,
+    /** Set when a recognised statement variant is not supported (code 'unsupported_format'). */
+    public readonly variant?: StatementVariant
   ) {
     super(message ?? code);
     this.name = 'StatementParseError';

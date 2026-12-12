@@ -17,13 +17,10 @@ const TEXT_KEY = '_';
 const AMOUNT_KEYS = ['KwotaA', 'KwotaB'];
 const SKIPPED_CHILD_KEYS = new Set([...AMOUNT_KEYS, ATTR_KEY, TEXT_KEY]);
 
-/** Which line code feeds each key metric, per variant. Absent metrics become null. */
+/** Which line code feeds each key metric. Absent metrics become null. */
 type MetricsMap = Partial<Record<keyof KeyMetrics, string>>;
-const METRICS_MAP: Record<StatementVariant, MetricsMap> = {
-  mikro: { revenue: 'A', netResult: 'F', totalAssets: 'Aktywa', equity: 'Pasywa_A' },
-  mala: {}, // TODO confirm with MF samples
-  inna: {}, // TODO confirm with MF samples
-};
+// Only micro-entity statements are accepted for now (see parseStatement), so one map is enough.
+const MIKRO_METRICS: MetricsMap = { revenue: 'A', netResult: 'F', totalAssets: 'Aktywa', equity: 'Pasywa_A' };
 
 export function normalizeNip(nip: string | null): string {
   return (nip ?? '').replace(/\D/g, '');
@@ -147,11 +144,10 @@ function findLine(root: StatementLine | null, code: string): StatementLine | nul
 }
 
 function extractMetrics(
-  variant: StatementVariant,
   roots: Array<StatementLine | null>,
   side: 'current' | 'previous'
 ): KeyMetrics {
-  const map = METRICS_MAP[variant];
+  const map = MIKRO_METRICS;
   const pick = (key: keyof KeyMetrics): number | null => {
     const code = map[key];
     if (!code) return null;
@@ -184,6 +180,17 @@ function firstText(root: XmlNode, ...names: string[]): string | null {
   return null;
 }
 
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+
+function isValidDate(ymd: string): boolean {
+  const d = new Date(`${ymd}T00:00:00.000Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === ymd;
+}
+
+function isValidPeriod(from: string, to: string): boolean {
+  return YMD.test(from) && YMD.test(to) && isValidDate(from) && isValidDate(to) && from <= to;
+}
+
 export async function parseStatement(xml: string): Promise<ParsedStatement> {
   const source = xml.replace(/^﻿/, '');
   if (/<!DOCTYPE/i.test(source)) throw new StatementParseError('invalid_xml', 'DOCTYPE is not allowed');
@@ -206,10 +213,14 @@ export async function parseStatement(xml: string): Promise<ParsedStatement> {
     throw new StatementParseError('unsupported_format', `Unsupported root element: ${rootName}`);
   }
 
+  if (variant !== 'mikro') {
+    throw new StatementParseError('unsupported_format', `Unsupported variant: ${variant}`, variant);
+  }
+
   const naglowek = asArray(root.Naglowek)[0];
   const periodFrom = textOf(findFirst(naglowek, 'OkresOd'));
   const periodTo = textOf(findFirst(naglowek, 'OkresDo'));
-  if (!periodFrom || !periodTo) throw new StatementParseError('missing_period');
+  if (!periodFrom || !periodTo || !isValidPeriod(periodFrom, periodTo)) throw new StatementParseError('missing_period');
 
   const kod = findFirst(naglowek, 'KodSprawozdania');
   const inThousands = rootName.endsWith('WTysiacach') || (textOf(kod) ?? '').includes('WTysiacach');
@@ -242,8 +253,8 @@ export async function parseStatement(xml: string): Promise<ParsedStatement> {
     : null;
 
   const roots = [balanceSheet?.assets ?? null, balanceSheet?.liabilities ?? null, incomeStatement];
-  const metrics = extractMetrics(variant, roots, 'current');
-  const previousYearMetrics = extractMetrics(variant, roots, 'previous');
+  const metrics = extractMetrics(roots, 'current');
+  const previousYearMetrics = extractMetrics(roots, 'previous');
 
   const warnings: string[] = [];
   if (metrics.netResult === null) warnings.push('net_result_not_found');
