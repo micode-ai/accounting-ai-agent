@@ -5,6 +5,7 @@ jest.mock('../../../utils/logger', () => ({
 import fs from 'fs';
 import path from 'path';
 import { FinancialStatementService, StatementAccessError } from '../financial-statement.service';
+import { buildInterimXlsx } from './xlsx-fixture';
 
 const fx = (n: string) => fs.readFileSync(path.join(__dirname, 'fixtures', n), 'utf8');
 const xml2025 = fx('mikro-2025-new.xml');
@@ -20,7 +21,7 @@ const row = (o: any) => ({
 
 const KEY = 'scopeType_scopeId_nipKey_periodFrom_periodTo';
 
-function setup(opts: { user?: any; existing?: any; prior?: any; next?: any; nip?: string | null } = {}) {
+function setup(opts: { user?: any; existing?: any; prior?: any; next?: any; nip?: string | null; now?: Date } = {}) {
   const fs_ = {
     findUnique: jest.fn().mockResolvedValue(opts.existing ?? null),
     findFirst: jest.fn().mockImplementation(async ({ where }: any) => {
@@ -43,7 +44,8 @@ function setup(opts: { user?: any; existing?: any; prior?: any; next?: any; nip?
     },
   };
   const getCompanyNip = jest.fn().mockResolvedValue(opts.nip ?? null);
-  return { svc: new FinancialStatementService({ prisma, getCompanyNip }), fs_, prisma, getCompanyNip };
+  const now = () => opts.now ?? new Date('2026-12-12T12:00:00.000Z');
+  return { svc: new FinancialStatementService({ prisma, getCompanyNip, now }), fs_, prisma, getCompanyNip };
 }
 
 describe('FinancialStatementService', () => {
@@ -146,6 +148,7 @@ describe('FinancialStatementService', () => {
       scopeType: 'organization',
       scopeId: 'org-1',
       fiscalYear: 2025,
+      kind: 'annual',
       nipKey: '1234563218',
     });
   });
@@ -251,5 +254,252 @@ describe('FinancialStatementService', () => {
     expect(fs_.update).toHaveBeenCalled();
     expect(res.id).toBe('new-id');
     expect(res.warnings.map(w => w.code)).toContain('prior_year_mismatch');
+  });
+  describe('interim (XLSX) statements', () => {
+    const interimRow = (o: any) => ({
+      id: 'i1',
+      kind: 'interim',
+      periodFrom: new Date('2026-01-01T00:00:00.000Z'),
+      periodTo: new Date('2026-12-12T00:00:00.000Z'),
+      fiscalYear: 2026,
+      variant: 'mikro',
+      parsed: { warnings: [] },
+      ...o,
+    });
+
+    it('uploadInterim stores kind interim with company NIP', async () => {
+      const { svc, fs_ } = setup({ nip: '1234563218' });
+      const res = await svc.uploadInterim('u1', await buildInterimXlsx(), 'rzis.xlsx');
+      const data = fs_.create.mock.calls[0][0].data;
+      expect(data).toMatchObject({
+        kind: 'interim',
+        nipKey: '1234563218',
+        nip: '1234563218',
+        rawXml: null,
+        revenue: 100000,
+        netResult: 18800,
+        totalAssets: null,
+        fiscalYear: 2026,
+        scopeType: 'organization',
+        scopeId: 'org-1',
+        periodFrom: new Date('2026-01-01T00:00:00.000Z'),
+        periodTo: new Date('2026-12-12T00:00:00.000Z'),
+        uploadedById: 'u1',
+        fileName: 'rzis.xlsx',
+      });
+      expect(Buffer.isBuffer(data.rawFile)).toBe(true);
+      expect(res.kind).toBe('interim');
+      expect(res.replaced).toBe(false);
+      expect(res.metrics.netResult).toBe(18800);
+      const lookup = fs_.findMany.mock.calls[0][0];
+      expect(lookup.where).toEqual({
+        scopeType: 'organization',
+        scopeId: 'org-1',
+        kind: 'interim',
+        periodFrom: new Date('2026-01-01T00:00:00.000Z'),
+        periodTo: new Date('2026-12-12T00:00:00.000Z'),
+        nipKey: { in: ['1234563218', ''] },
+      });
+    });
+
+    it('uploadInterim without company NIP uses empty nipKey', async () => {
+      const { svc, fs_ } = setup({ nip: null });
+      await svc.uploadInterim('u1', await buildInterimXlsx(), null);
+      const data = fs_.create.mock.calls[0][0].data;
+      expect(data.nipKey).toBe('');
+      expect(data.nip).toBeNull();
+      expect(fs_.findMany.mock.calls[0][0].where).not.toHaveProperty('nipKey');
+    });
+
+    it('uploadInterim replaces a same-period row stored with empty nipKey once the NIP is known', async () => {
+      const { svc, fs_ } = setup({ nip: '1234563218' });
+      fs_.findMany.mockResolvedValueOnce([interimRow({ nipKey: '', nip: null, uploadedById: 'u1' })]);
+      const res = await svc.uploadInterim('u1', await buildInterimXlsx(), null);
+      expect(fs_.create).not.toHaveBeenCalled();
+      const call = fs_.updateMany.mock.calls[0][0];
+      expect(call.where).toEqual({ id: 'i1', uploadedById: 'u1' });
+      expect(call.data).toMatchObject({ kind: 'interim', nipKey: '1234563218', nip: '1234563218' });
+      expect(res.replaced).toBe(true);
+    });
+
+    it('uploadInterim prefers the row with the known NIP over the empty-nipKey one', async () => {
+      const { svc, fs_ } = setup({ nip: '1234563218' });
+      fs_.findMany.mockResolvedValueOnce([
+        interimRow({ id: 'empty', nipKey: '', uploadedById: 'u1' }),
+        interimRow({ id: 'exact', nipKey: '1234563218', uploadedById: 'u1' }),
+      ]);
+      await svc.uploadInterim('u1', await buildInterimXlsx(), null);
+      expect(fs_.updateMany.mock.calls[0][0].where.id).toBe('exact');
+    });
+
+    it('uploadInterim without company NIP replaces the single same-period row of any nipKey, keeping its NIP', async () => {
+      const { svc, fs_ } = setup({ nip: null });
+      fs_.findMany.mockResolvedValueOnce([interimRow({ id: 'known', nipKey: '1234563218', nip: '1234563218', uploadedById: 'u1' })]);
+      const res = await svc.uploadInterim('u1', await buildInterimXlsx(), null);
+      expect(fs_.findMany.mock.calls[0][0].where).not.toHaveProperty('nipKey');
+      expect(fs_.create).not.toHaveBeenCalled();
+      const call = fs_.updateMany.mock.calls[0][0];
+      expect(call.where.id).toBe('known');
+      expect(call.data).toMatchObject({ nipKey: '1234563218', nip: '1234563218' });
+      expect(res.replaced).toBe(true);
+    });
+
+    it('uploadInterim without company NIP and several same-period rows uses only the empty-nipKey one', async () => {
+      const a = setup({ nip: null });
+      a.fs_.findMany.mockResolvedValueOnce([
+        interimRow({ id: 'x', nipKey: '1111111111', uploadedById: 'u1' }),
+        interimRow({ id: 'y', nipKey: '2222222222', uploadedById: 'u1' }),
+      ]);
+      await a.svc.uploadInterim('u1', await buildInterimXlsx(), null);
+      expect(a.fs_.updateMany).not.toHaveBeenCalled();
+      expect(a.fs_.create.mock.calls[0][0].data.nipKey).toBe('');
+
+      const b = setup({ nip: null });
+      b.fs_.findMany.mockResolvedValueOnce([
+        interimRow({ id: 'x', nipKey: '1111111111', uploadedById: 'u1' }),
+        interimRow({ id: 'e', nipKey: '', uploadedById: 'u1' }),
+      ]);
+      await b.svc.uploadInterim('u1', await buildInterimXlsx(), null);
+      expect(b.fs_.updateMany.mock.calls[0][0].where.id).toBe('e');
+    });
+
+    it('uploadInterim accepts a period ending today (Warsaw) and rejects tomorrow', async () => {
+      // 23:30 UTC on 11 Dec is already 12 Dec in Warsaw.
+      const now = new Date('2026-12-11T23:30:00.000Z');
+      const ok = setup({ now });
+      await expect(ok.svc.uploadInterim('u1', await buildInterimXlsx({ current: ['2026-01-01', '2026-12-12'] }), null)).resolves.toMatchObject({ kind: 'interim' });
+      const bad = setup({ now });
+      await expect(bad.svc.uploadInterim('u1', await buildInterimXlsx({ current: ['2026-01-01', '2026-12-13'] }), null)).rejects.toMatchObject({
+        name: 'StatementParseError',
+        code: 'period_in_future',
+      });
+      expect(bad.fs_.create).not.toHaveBeenCalled();
+      expect(bad.fs_.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('uploadInterim enforces uploader-or-admin on replace', async () => {
+      const { svc, fs_ } = setup({ nip: '1234563218' });
+      fs_.findMany.mockResolvedValue([interimRow({ nipKey: '1234563218', uploadedById: 'other' })]);
+      await expect(svc.uploadInterim('u1', await buildInterimXlsx(), null)).rejects.toMatchObject({ code: 'not_allowed' });
+      expect(fs_.create).not.toHaveBeenCalled();
+      expect(fs_.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('uploadInterim P2002 on create falls back to an owner replace', async () => {
+      const { svc, fs_ } = setup({ nip: '1234563218' });
+      fs_.create.mockRejectedValue({ code: 'P2002' });
+      fs_.findUnique.mockResolvedValueOnce(interimRow({ id: 'w', nipKey: '1234563218', uploadedById: 'u1' }));
+      const res = await svc.uploadInterim('u1', await buildInterimXlsx(), null);
+      expect(res.replaced).toBe(true);
+      expect(fs_.updateMany.mock.calls[0][0].where).toEqual({ id: 'w', uploadedById: 'u1' });
+    });
+
+    it('uploadInterim never overwrites an annual row that shares the unique key', async () => {
+      const { svc, fs_ } = setup({ nip: '1234563218' });
+      fs_.create.mockRejectedValue({ code: 'P2002' });
+      fs_.findUnique.mockResolvedValueOnce(interimRow({ id: 'a', kind: 'annual', nipKey: '1234563218', uploadedById: 'u1' }));
+      await expect(svc.uploadInterim('u1', await buildInterimXlsx(), null)).rejects.toMatchObject({ code: 'not_allowed' });
+      expect(fs_.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('uploadInterim skips prior-year and nip_mismatch checks', async () => {
+      const { svc, fs_ } = setup({ nip: '9999999999', prior: { netResult: 1 }, next: { id: 'n', parsed: { previousYearMetrics: { netResult: 2 } } } });
+      const res = await svc.uploadInterim('u1', await buildInterimXlsx(), null);
+      expect(fs_.findFirst).not.toHaveBeenCalled();
+      expect(fs_.update).not.toHaveBeenCalled();
+      expect(res.warnings).toEqual([]);
+    });
+
+    it('uploadInterim maps the result_mismatch parser warning', async () => {
+      const { svc, fs_ } = setup();
+      const rows: any = [
+        ['A. Przychody podstawowej działalności operacyjnej', 100000],
+        ['B. Koszty podstawowej działalności operacyjnej', 80000],
+        ['F. Zysk/strata netto (A-B+C-D-E)', 5000],
+      ];
+      const res = await svc.uploadInterim('u1', await buildInterimXlsx({ rows }), null);
+      expect(res.warnings).toEqual([{ code: 'result_mismatch' }]);
+      expect(fs_.create.mock.calls[0][0].data.parsed.warnings).toEqual(['result_mismatch']);
+    });
+
+    it('XML upload marks the row annual and clears rawFile', async () => {
+      const { svc, fs_ } = setup();
+      const res = await svc.upload('u1', xml2025, null);
+      const data = fs_.create.mock.calls[0][0].data;
+      expect(data.kind).toBe('annual');
+      expect(data.rawFile).toBeNull();
+      expect(data.rawXml).toBe(xml2025);
+      expect(res.kind).toBe('annual');
+    });
+
+    it('XML prior-year checks look at annual rows only', async () => {
+      const { svc, fs_ } = setup();
+      await svc.upload('u1', xml2025, null);
+      expect(fs_.findFirst).toHaveBeenCalledTimes(2);
+      for (const [arg] of fs_.findFirst.mock.calls) expect(arg.where).toMatchObject({ kind: 'annual' });
+    });
+
+    it('getByYear and compare filter kind annual', async () => {
+      const { svc, fs_ } = setup();
+      await svc.getByYear('u1', 2025);
+      await svc.compare('u1', [2024, 2025]);
+      expect(fs_.findMany.mock.calls[0][0].where).toMatchObject({ kind: 'annual' });
+      expect(fs_.findMany.mock.calls[1][0].where).toMatchObject({ kind: 'annual' });
+    });
+
+    it('list returns both kinds', async () => {
+      const { svc, fs_ } = setup();
+      fs_.findMany.mockResolvedValue([interimRow({}), row({ id: 'a1', kind: 'annual', parsed: {} })]);
+      const res = await svc.list('u1');
+      expect(fs_.findMany.mock.calls[0][0].where).not.toHaveProperty('kind');
+      expect(res.map(r => r.kind)).toEqual(['interim', 'annual']);
+    });
+
+    it('getLatestInterim picks newest YTD row', async () => {
+      const { svc, fs_ } = setup();
+      fs_.findMany.mockResolvedValueOnce([interimRow({ parsed: { warnings: [], header: { periodTo: '2026-12-12' } } })]);
+      const res = await svc.getLatestInterim('u1', 2026);
+      const arg = fs_.findMany.mock.calls[0][0];
+      expect(arg.where).toEqual({
+        scopeType: 'organization',
+        scopeId: 'org-1',
+        kind: 'interim',
+        fiscalYear: 2026,
+        periodFrom: new Date('2026-01-01T00:00:00.000Z'),
+      });
+      expect(arg.orderBy).toEqual([{ periodTo: 'desc' }, { updatedAt: 'desc' }]);
+      expect(arg.take).toBe(1);
+      expect(arg.select.rawFile).toBeUndefined();
+      expect(res?.id).toBe('i1');
+      expect(res?.kind).toBe('interim');
+      expect(res?.parsed).toEqual({ warnings: [], header: { periodTo: '2026-12-12' } });
+    });
+
+    it('getLatestInterim filters by nipKey only when nip is given; null when none', async () => {
+      const { svc, fs_ } = setup();
+      const res = await svc.getLatestInterim('u1', 2026, '123-456-32-18');
+      expect(fs_.findMany.mock.calls[0][0].where.nipKey).toBe('1234563218');
+      expect(res).toBeNull();
+    });
+
+    it('STATEMENT_SELECT never includes rawXml or rawFile', async () => {
+      const stored = interimRow({ scopeType: 'organization', scopeId: 'org-1', uploadedById: 'u1' });
+      const { svc, fs_ } = setup({ existing: stored });
+      await svc.list('u1');
+      await svc.getByYear('u1', 2026);
+      await svc.compare('u1', [2026]);
+      await svc.getById('u1', 'i1');
+      await svc.getLatestInterim('u1', 2026);
+      await svc.uploadInterim('u1', await buildInterimXlsx(), null);
+      await svc.upload('u1', xml2025, null);
+      const calls = [...fs_.findMany.mock.calls, ...fs_.findUnique.mock.calls, ...fs_.findFirst.mock.calls];
+      expect(calls.length).toBeGreaterThanOrEqual(8);
+      for (const [arg] of calls) {
+        expect(arg.select).toBeDefined();
+        expect(arg.select.rawXml).toBeUndefined();
+        expect(arg.select.rawFile).toBeUndefined();
+        expect(arg.select.kind).toBe(true);
+      }
+    });
   });
 });

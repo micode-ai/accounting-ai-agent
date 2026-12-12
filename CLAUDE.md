@@ -53,7 +53,7 @@ routes/      → controllers/      → services/      → Prisma/Redis
 ### Key Services
 - **WFirmaIntegrationService** - wFirma API calls with retry logic
 - **WFirmaCacheService** - PostgreSQL caching layer (TTL-based)
-- **AIChatService** - Thin orchestrator for AI chat; delegates to `LangGraphAgentRunner` (LangGraph single agent, 61 domain tools — up to 85 with HR + KSeF), `ConversationRepository` (Prisma CRUD + access control), and `TTSIntegration` (audio + cost tracking)
+- **AIChatService** - Thin orchestrator for AI chat; delegates to `LangGraphAgentRunner` (LangGraph single agent, 62 domain tools — up to 86 with HR + KSeF), `ConversationRepository` (Prisma CRUD + access control), and `TTSIntegration` (audio + cost tracking)
 - **LangGraphAgentRunner** - Builds and runs the LangGraph `StateGraph` (agent → tools loop), model selection, tool binding
 - **AIMemoryService** - Persistent cross-session AI context memory (CRUD + prompt injection)
 - **AIMemoryExtractionService** - Fire-and-forget memory extraction from conversations (pattern-based, zero LLM cost)
@@ -68,7 +68,7 @@ routes/      → controllers/      → services/      → Prisma/Redis
 - **ReceiptExpenseService** (`services/ocr/`) - Web chat receipt photo → OCR → expense; parsed receipt cached in Redis (10 min TTL), shared by `routes/ocr.routes.ts` (`/api/ocr/receipt`, `/:ocrId/expense`, `/:ocrId/cancel`)
 - **ReferralService** - Referral program with Stripe credit rewards and coupon discounts
 - **AiBudget\*** (`services/ai-budget/`) - AI Budget Assistant integration: OAuth+PKCE connection (`AiBudgetOAuthService`, `AiBudgetTokenManager` with refresh lock), account labels (`AiBudgetAccountsService`), company-only mirror sync (`AiBudgetSyncService` + 15-min job), live encrypted <=300 s reads for other accounts (`AiBudgetLiveService`), reconciliation against wFirma, chat tools (`AiBudgetChatFactory`). See `docs/AI_BUDGET_INTEGRATION.md`
-- **FinancialStatementService** (`services/financial-statements/`) - Upload of e-sprawozdanie finansowe XML (micro-entity `JednostkaMikro` only for now; mała/inna are rejected with `unsupported_format`): `statement-parser.ts` (safe XML parse, line tree, key metrics, zł normalization), per-scope (organization/user) storage in `FinancialStatement` keyed by NIP + period, prior-year consistency warnings; REST in `routes/financial-statement.routes.ts` (`/api/financial-statements`), read-only AI tools in `ai-chat/tools/financial-statement.tools.ts` (`list_/get_/compare_financial_statements`). See `docs/FINANCIAL_STATEMENTS.md`
+- **FinancialStatementService** (`services/financial-statements/`) - Upload of e-sprawozdanie finansowe XML (micro-entity `JednostkaMikro` only for now; mała/inna are rejected with `unsupported_format`) and of the wFirma interim RZiS XLSX (`interim-rzis-parser.ts`, stored with `kind = interim`; any period is stored, `get_current_result` uses the year-to-date rows): `statement-parser.ts` (safe XML parse, line tree, key metrics, zł normalization), per-scope (organization/user) storage in `FinancialStatement` keyed by NIP + period, prior-year consistency warnings; REST in `routes/financial-statement.routes.ts` (`/api/financial-statements`), read-only AI tools in `ai-chat/tools/financial-statement.tools.ts` (`list_/get_/compare_financial_statements`, `get_current_result`). See `docs/FINANCIAL_STATEMENTS.md`
 - **TaxCalendarService** - Polish statutory tax deadlines (VAT, CIT, PIT, ZUS, PCC, dividends) with weekend/holiday shifting
 
 ### Frontend Structure (packages/web/src/)

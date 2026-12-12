@@ -9,12 +9,22 @@ import { logger } from '../../../utils/logger';
 import { getFinancialStatementTranslations, Locale } from '../../../i18n';
 import { normalizeNip } from '../../financial-statements/statement-parser';
 import type { FinancialStatementService, StatementSummary } from '../../financial-statements/financial-statement.service';
-import { formatStatement, formatStatementComparison, formatStatementList } from '../formatters';
+import type { StatementLine } from '../../financial-statements/statement.types';
+import {
+  formatInterimResult,
+  formatStatement,
+  formatStatementComparison,
+  formatStatementList,
+  interimFreshness,
+  payrollEstimate,
+  warsawToday,
+} from '../formatters';
 
 export const FINANCIAL_STATEMENT_TOOL_NAMES = [
   'list_financial_statements',
   'get_financial_statement',
   'compare_financial_statements',
+  'get_current_result',
 ] as const;
 
 const SOURCE_NOTE =
@@ -30,10 +40,20 @@ function companyChoice(rows: StatementSummary[], locale: Locale): string | null 
   return [t.chooseCompany, ...lines].join('\n');
 }
 
+const findLine = (lines: StatementLine[] | undefined, code: string): StatementLine | undefined => {
+  for (const line of lines ?? []) {
+    if (line.code === code) return line;
+    const nested = findLine(line.children, code);
+    if (nested) return nested;
+  }
+  return undefined;
+};
+
 export function createFinancialStatementTools(
-  service: Pick<FinancialStatementService, 'list' | 'getByYear' | 'compare'>,
+  service: Pick<FinancialStatementService, 'list' | 'getByYear' | 'compare' | 'getLatestInterim'>,
   userId: string,
   locale: Locale,
+  now: () => Date = () => new Date(),
 ): StructuredToolInterface[] {
   const t = getFinancialStatementTranslations(locale);
   const fail = (error: unknown): string => {
@@ -104,5 +124,34 @@ export function createFinancialStatementTools(
     },
   );
 
-  return [listTool, getTool, compareTool];
+  const currentResultTool = (tool as any)(
+    async ({ year, nip }: { year?: number | null; nip?: string | null }) => {
+      try {
+        const today = now();
+        const fiscalYear = year ?? Number(warsawToday(today).slice(0, 4));
+        const statement = await service.getLatestInterim(userId, fiscalYear, nip || undefined);
+        if (!statement) return `${t.interimNone.replace('{year}', String(fiscalYear))}\n\n${t.interimHowTo}`;
+        const lines = statement.parsed.incomeStatement?.children;
+        const payroll = payrollEstimate(
+          statement.periodTo,
+          findLine(lines, 'B_III')?.current ?? null,
+          findLine(lines, 'F')?.current ?? null,
+        );
+        return formatInterimResult(statement, { ...interimFreshness(statement.periodTo, today), payroll }, locale);
+      } catch (error) {
+        return fail(error);
+      }
+    },
+    {
+      name: FINANCIAL_STATEMENT_TOOL_NAMES[3],
+      description:
+        'Year-to-date profit or loss from the newest interim RZiS (wFirma XLSX export) the user uploaded: net result and main lines, the same period last year, and the as-of date. THE tool for "am I in profit or loss now", "jaki mam wynik w tym roku", "я в плюсе или в минусе". It uses only the uploaded wFirma interim RZiS; never estimate the result from invoices or expenses. Always repeat the as-of date and the caveat about unposted documents; if the result says the data is old or missing, pass on the export steps.',
+      schema: z.object({
+        year: z.number().int().min(2000).max(2100).nullable().optional().describe('Fiscal year; default is the current year'),
+        nip: z.string().nullable().optional().describe('Company NIP, only if several companies have statements'),
+      }),
+    },
+  );
+
+  return [listTool, getTool, compareTool, currentResultTool];
 }

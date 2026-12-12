@@ -28,6 +28,8 @@ export interface StatementHeader {
   companyName: string | null;
   nip: string | null;
   krs: string | null;
+  /** Interim (XLSX) statements only: the comparison period, or null when the file has none. */
+  previousPeriod?: { from: string; to: string } | null;
 }
 
 export interface ParsedStatement {
@@ -41,7 +43,7 @@ export interface ParsedStatement {
   warnings: string[];
 }
 
-export type StatementParseErrorCode = 'invalid_xml' | 'unsupported_format' | 'missing_period';
+export type StatementParseErrorCode = 'invalid_xml' | 'unsupported_format' | 'missing_period' | 'period_in_future';
 
 export class StatementParseError extends Error {
   constructor(

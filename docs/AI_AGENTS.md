@@ -4,7 +4,7 @@ This document describes the LangGraph-based single-agent architecture powering t
 
 ## Overview
 
-The system uses a **single LangGraph agent** with 61 tools (up to 85 when all optional services are available). There is no multi-agent routing -- a single `StateGraph` with `agent` and `tools` nodes handles all user requests. The LLM decides which tools to call based on the user's message and the conversation history.
+The system uses a **single LangGraph agent** with 62 tools (up to 86 when all optional services are available). There is no multi-agent routing -- a single `StateGraph` with `agent` and `tools` nodes handles all user requests. The LLM decides which tools to call based on the user's message and the conversation history.
 
 **Recent additions (April 2026):**
 
@@ -29,7 +29,7 @@ The system uses a **single LangGraph agent** with 61 tools (up to 85 when all op
 | File | Purpose |
 |------|---------|
 | `packages/api/src/services/ai-chat/ai-chat.service.ts` | Main service: conversation CRUD, `sendMessage`, `runAgent` |
-| `packages/api/src/services/ai-chat/tools/index.ts` | `createAllTools()` factory -- registers up to 85 tools |
+| `packages/api/src/services/ai-chat/tools/index.ts` | `createAllTools()` factory -- registers up to 86 tools |
 | `packages/api/src/services/ai-chat/tools/biala-lista.tools.ts` | Biała Lista MF White List bank-account verification tool |
 | `packages/api/src/services/ocr/receipt-ocr.service.ts` | Receipt OCR (OpenAI GPT-4o vision) — invoked from the Telegram photo handler |
 | `packages/api/src/services/ai-chat/constants.ts` | `getSystemPrompt()` builder |
@@ -108,7 +108,7 @@ flowchart TD
         G --> H[detectLocale from message text]
         H --> I[Load AI Context Memory<br/>buildMemoryPromptFragment]
         I --> J[Build system prompt<br/>base + language + tools + formatting<br/>+ professional + data accuracy<br/>+ error handling + tax data + memory]
-        J --> K[createAllTools<br/>61 base + 15 HR + 9 KSeF]
+        J --> K[createAllTools<br/>62 base + 15 HR + 9 KSeF]
         K --> L[Bind tools to LLM]
         L --> M[Build LangChain messages<br/>SystemMessage + history + HumanMessage]
         M --> N[graph.invoke<br/>recursionLimit: 25]
@@ -317,15 +317,16 @@ No wFirma dependency — always available to all users.
 |------|-------------|------|
 | `get_tax_deadlines` | Get Polish statutory tax payment deadlines (VAT-7, CIT, PIT-4R, ZUS, VAT-UE, PCC, dividends) for a given period. Shifts to next business day on weekends/holidays. | `tax-calendar.tools.ts` |
 
-### Financial Statements (3 tools)
+### Financial Statements (4 tools)
 
-No wFirma dependency — always available. Read-only; data comes from the e-sprawozdanie XML the user uploaded (the wFirma API has no RZiS/bilans endpoint).
+No wFirma dependency — always available. Read-only; data comes from the e-sprawozdanie XML and the wFirma interim RZiS XLSX the user uploaded (the wFirma API has no RZiS/bilans endpoint).
 
 | Tool | Description | File |
 |------|-------------|------|
 | `list_financial_statements` | List uploaded statements (year, company, revenue, net result, warnings) | `financial-statement.tools.ts` |
 | `get_financial_statement` | RZiS and/or bilans for one year with previous-year column and change %; optional `nip` when several companies | `financial-statement.tools.ts` |
 | `compare_financial_statements` | Key figures across 2-5 years | `financial-statement.tools.ts` |
+| `get_current_result` | Year-to-date result from the newest uploaded wFirma interim RZiS (XLSX): as-of date, unposted-documents caveat, payroll estimate | `financial-statement.tools.ts` |
 
 ### Biała Lista / White List (1 tool)
 
@@ -408,13 +409,13 @@ Loaded when `ksefService` is available.
 | Declarations | 2 | No |
 | Tax Register / KPiR | 1 | No |
 | Tax Calendar | 1 | No |
-| Financial Statements | 3 | No |
+| Financial Statements | 4 | No |
 | Biała Lista (White List) | 1 | No |
 | Documents | 4 | No |
 | Ledger | 4 | No |
 | HR | 15 | Yes (hrService) |
 | KSeF | 9 | Yes (ksefService) |
-| **Total** | **85** | |
+| **Total** | **86** | |
 
 ---
 
@@ -572,7 +573,7 @@ buildMemoryPromptFragment(userId, 'en') -> memory context (or undefined)
 getSystemPrompt('en', memoryContext) -> full system prompt
         |
         v
-createAllTools(...) -> up to 85 tools bound to LLM (61 base + 15 HR + 9 KSeF)
+createAllTools(...) -> up to 86 tools bound to LLM (62 base + 15 HR + 9 KSeF)
         |
         v
 graph.invoke({ messages: [SystemMessage, HumanMessage] })

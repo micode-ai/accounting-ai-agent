@@ -37,6 +37,9 @@ const translations = {
   ru: ruTranslations,
 };
 
+/** YYYY-MM-DD -> DD.MM.YYYY */
+const displayDate = (ymd: string) => ymd.split('-').reverse().join('.');
+
 function ChatContainerInner() {
   const {
     conversations,
@@ -212,10 +215,16 @@ function ChatContainerInner() {
     setAttachError(null);
     try {
       const statement = await uploadFinancialStatement(file, locale);
-      const autoMessage = translations[locale].financialStatement.autoMessage.replace(
-        '{year}',
-        String(statement.fiscalYear)
-      );
+      const fs = translations[locale].financialStatement;
+      const ytd = statement.periodFrom === `${statement.fiscalYear}-01-01`;
+      const autoMessage =
+        statement.kind !== 'interim'
+          ? fs.autoMessage.replace('{year}', String(statement.fiscalYear))
+          : ytd
+            ? fs.autoMessageInterim.replace('{date}', displayDate(statement.periodTo))
+            : fs.autoMessageInterimPeriod
+                .replace('{from}', displayDate(statement.periodFrom))
+                .replace('{to}', displayDate(statement.periodTo));
       await sendMessage(autoMessage, undefined, ttsEnabled);
     } catch (err) {
       setAttachError(getApiErrorMessage(err, translations[locale].financialStatement.error));
