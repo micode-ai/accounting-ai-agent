@@ -116,14 +116,32 @@ export class LangGraphAgentRunner {
       locale,
     });
 
-    const modelWithTools = model.bindTools(tools);
+    const defaultModel = DEFAULT_LLM_CONFIG[selectedProvider].model;
+    let activeModel = selectedModel || defaultModel;
+    let modelWithTools = model.bindTools(tools);
     // handleToolErrors is explicit; it is already the default in langgraph 0.2.x — keep it so the intent
     // survives upgrades: a tool that rejects its arguments (zod) answers with an error message the model
     // can correct, instead of crashing the run.
     const toolNode = new ToolNode(tools, { handleToolErrors: true });
 
     const callModel = async (state: typeof MessagesAnnotation.State) => {
-      const response = await modelWithTools.invoke(state.messages);
+      let response;
+      try {
+        response = await modelWithTools.invoke(state.messages);
+      } catch (err) {
+        // A model the provider has retired (stored in the user's settings or DEFAULT_LLM_MODEL) must not
+        // break the chat: switch to the provider default for the rest of this run.
+        if (activeModel === defaultModel || !LangGraphAgentRunner.isModelUnavailableError(err)) throw err;
+        logger.warn('LLM model unavailable, falling back to the provider default', {
+          userId,
+          provider: selectedProvider,
+          model: activeModel,
+          fallback: defaultModel,
+        });
+        activeModel = defaultModel;
+        modelWithTools = LangGraphAgentRunner.createModel(selectedProvider, apiKey, defaultModel).bindTools(tools);
+        response = await modelWithTools.invoke(state.messages);
+      }
       logger.debug('Model response', {
         hasToolCalls: !!(response.tool_calls && response.tool_calls.length > 0),
         toolCallsCount: response.tool_calls?.length || 0,
@@ -190,7 +208,7 @@ export class LangGraphAgentRunner {
       response: finalResponse,
       toolsUsed: [...new Set(toolsUsed)],
       actualProvider: selectedProvider,
-      actualModel: selectedModel || DEFAULT_LLM_CONFIG[selectedProvider].model,
+      actualModel: activeModel,
       locale,
       aiBudgetNonCompanyDataUsed: aiBudget?.nonCompanyDataUsed() ?? false,
     };
@@ -211,6 +229,16 @@ export class LangGraphAgentRunner {
       logger.warn('Failed to bind AI Budget tools', { userId, error: (err as Error)?.name ?? 'unknown' });
       return null;
     }
+  }
+
+  /** True when the provider rejects the model itself (retired, unknown or not available to the key). */
+  static isModelUnavailableError(err: unknown): boolean {
+    const e = err as { status?: number; code?: string; message?: string } | null;
+    if (!e) return false;
+    if (e.code === 'model_not_found') return true;
+    const message = String(e.message ?? '');
+    return /\bmodel\b/i.test(message) && (e.status === 404 || /\b404\b/.test(message))
+      && /deprecated|does not exist|not found|decommissioned|no longer/i.test(message);
   }
 
   /**

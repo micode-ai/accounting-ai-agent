@@ -279,3 +279,56 @@ describe('LangGraphAgentRunner.run with the AI Budget tool group', () => {
     }
   });
 });
+
+describe('LangGraphAgentRunner retired model fallback', () => {
+  const retiredError = () =>
+    Object.assign(new Error('404 The model `gpt-5-mini` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations'), { status: 404 });
+
+  function setup(storedModel: string | undefined, failWith: Error | null) {
+    const created: Array<string | undefined> = [];
+    jest.spyOn(LangGraphAgentRunner, 'createModel').mockImplementation(((_p: string, _k: string, model?: string) => {
+      created.push(model);
+      return {
+        bindTools: () => ({
+          invoke: async () => {
+            if (model === storedModel && failWith) throw failWith;
+            return new AIMessage(`answer from ${model ?? 'default'}`);
+          },
+        }),
+      };
+    }) as never);
+    const credentials = { getLLMCredentials: jest.fn().mockResolvedValue({ provider: 'openai', apiKey: 'sk', model: storedModel }) };
+    const wfirma = { getServiceForUser: jest.fn().mockResolvedValue({}) };
+    const runner = new LangGraphAgentRunner(credentials as never, wfirma as never, {} as never, {} as never);
+    return { runner, created };
+  }
+
+  afterEach(() => jest.restoreAllMocks());
+
+  test('a retired stored model falls back to the provider default and reports it', async () => {
+    const { runner, created } = setup('gpt-5-mini', retiredError());
+    const result = await runner.run([], 'hello', 'u1', 'c1', 'openai');
+    expect(created).toEqual(['gpt-5-mini', 'gpt-4o']);
+    expect(result.response).toBe('answer from gpt-4o');
+    expect(result.actualModel).toBe('gpt-4o');
+  });
+
+  test('a "model not found" error also triggers the fallback', async () => {
+    const err = Object.assign(new Error('The model `gpt-9` does not exist or you do not have access to it.'), { status: 404, code: 'model_not_found' });
+    const { runner } = setup('gpt-9', err);
+    const result = await runner.run([], 'hello', 'u1', 'c1', 'openai');
+    expect(result.actualModel).toBe('gpt-4o');
+  });
+
+  test('other errors are not swallowed', async () => {
+    const { runner, created } = setup('gpt-5-mini', Object.assign(new Error('429 Rate limit reached'), { status: 429 }));
+    await expect(runner.run([], 'hello', 'u1', 'c1', 'openai')).rejects.toThrow('Rate limit');
+    expect(created).toEqual(['gpt-5-mini']);
+  });
+
+  test('no fallback when the failing model already is the default', async () => {
+    const { runner, created } = setup('gpt-4o', retiredError());
+    await expect(runner.run([], 'hello', 'u1', 'c1', 'openai')).rejects.toThrow('deprecated');
+    expect(created).toEqual(['gpt-4o']);
+  });
+});
