@@ -87,6 +87,8 @@ import {
 import { createGetTaxDeadlinesTool } from './tax-calendar.tools';
 import { createReminderTools } from './reminder.tools';
 import { remindersService } from '../../reminders/reminders.instance';
+import { createFinancialStatementTools } from './financial-statement.tools';
+import { financialStatementService } from '../../financial-statements/financial-statement.instance';
 import {
   createGetDocumentsTool,
   createGetDocumentDetailsTool,
@@ -200,6 +202,7 @@ export {
 } from './taxregister.tools';
 export { createGetTaxDeadlinesTool } from './tax-calendar.tools';
 export { createReminderTools } from './reminder.tools';
+export { createFinancialStatementTools, FINANCIAL_STATEMENT_TOOL_NAMES } from './financial-statement.tools';
 export {
   createGetDocumentsTool,
   createGetDocumentDetailsTool,
@@ -335,6 +338,9 @@ export function createAllTools(
 
     // Reminders tools (no wFirma dependency — always available)
     ...createReminderTools(remindersService, userId, locale),
+
+    // Financial statement tools (uploaded e-sprawozdanie; no wFirma dependency — always available)
+    ...createFinancialStatementTools(financialStatementService, userId, locale),
 
     // Biała Lista MF tool (no wFirma dependency — always available)
     createVerifyBankAccountTool(enrichmentService, userId, locale),

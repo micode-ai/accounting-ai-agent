@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tns:Dokument xmlns:tns="http://crd.gov.pl/wzor/2025/08/12/13821/"
+              xmlns:str="http://crd.gov.pl/xml/schematy/struktura/2009/11/16/"
+              xmlns:etd="http://crd.gov.pl/xml/schematy/dziedzinowe/mf/2022/09/13/eD/DefinicjeTypy/"
+              xmlns:dtsf="http://crd.gov.pl/xml/schematy/dziedzinowe/mf/2025/07/31/eD/StrukturyDanychSprFin/"
+              xmlns:jmi="http://crd.gov.pl/xml/schematy/dziedzinowe/mf/2025/07/31/eD/JednostkaMikroStruktury/"
+              xmlns:jin="http://crd.gov.pl/xml/schematy/dziedzinowe/mf/2025/07/31/eD/JednostkaInnaStruktury/"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://crd.gov.pl/wzor/2025/08/12/13821/ http://crd.gov.pl/wzor/2025/08/12/13821/schemat.xsd"
+>
+    <tns:OpisDokumentu/>
+    <tns:DaneDokumentu/>
+    <tns:TrescDokumentu format="text/xml" kodowanie="XML" rodzaj="wniosek">
+        <tns:JednostkaMikro>
+            <tns:Naglowek>
+                <dtsf:OkresOd>2025-01-01</dtsf:OkresOd>
+                <dtsf:OkresDo>2025-12-31</dtsf:OkresDo>
+                <dtsf:DataSporzadzenia>2026-03-26</dtsf:DataSporzadzenia>
+                <jmi:KodSprawozdania kodSystemowy="SFJMIZ (2)" wersjaSchemy="1-0E">SprFinJednostkaMikroWZlotych</jmi:KodSprawozdania>
+                <jmi:WariantSprawozdania>2</jmi:WariantSprawozdania>
+            </tns:Naglowek>
+
+            <tns:InformacjeOgolneJednostkaMikro>
+                <tns:P_1>
+                    <tns:P_1A>
+                        <dtsf:NazwaFirmy>Przykładowa Sp. z o.o.</dtsf:NazwaFirmy>
+                        <dtsf:Siedziba>
+                            <dtsf:AdresPol>
+                                <dtsf:KodKraju>PL</dtsf:KodKraju>
+                                <dtsf:Wojewodztwo>Testowa</dtsf:Wojewodztwo>
+                                <dtsf:Powiat>Testowa</dtsf:Powiat>
+                                <dtsf:Gmina>Testowa</dtsf:Gmina>
+                                <dtsf:Ulica>Testowa</dtsf:Ulica>
+                                <dtsf:NrDomu>1</dtsf:NrDomu>
+                                <dtsf:NrLokalu>1</dtsf:NrLokalu>
+                                <dtsf:Miejscowosc>Testowa</dtsf:Miejscowosc>
+                                <dtsf:KodPocztowy>00-000</dtsf:KodPocztowy>
+                            </dtsf:AdresPol>
+                        </dtsf:Siedziba>
+                    </tns:P_1A>
+                    <tns:P_1B>
+                                                    <tns:FormaPrawna>17</tns:FormaPrawna>
+                                            </tns:P_1B>
+                    <tns:P_1C>1234563218</tns:P_1C>
+                    <tns:P_1D>0000000000</tns:P_1D>
+                </tns:P_1>
+                                <tns:P_3>
+                    <dtsf:DataOd>2025-01-01</dtsf:DataOd>
+                    <dtsf:DataDo>2025-12-31</dtsf:DataDo>
+                </tns:P_3>
+                <tns:P_4>Opis zasad.</tns:P_4>
+                <tns:P_5>
+                    <tns:P_5A>1</tns:P_5A>
+                    <tns:P_5B>1</tns:P_5B>
+                                    </tns:P_5>
+
+                <tns:P_6>
+                                            <tns:P_6A>Opis zasad.</tns:P_6A>
+                    
+                                            <tns:P_6B>Opis zasad.</tns:P_6B>
+                    
+                                            <tns:P_6C>Opis zasad.</tns:P_6C>
+                    
+                                                                                </tns:P_6>
+
+                <tns:P_7>2.00</tns:P_7>
+
+                <tns:P_8>2</tns:P_8>
+
+                            </tns:InformacjeOgolneJednostkaMikro>
+
+                            
+<tns:BilansJednostkaMikro>
+    <jmi:Aktywa>
+        <dtsf:KwotaA>20587.49</dtsf:KwotaA>
+        <dtsf:KwotaB>22550.09</dtsf:KwotaB>
+        <jmi:Aktywa_A>
+            <dtsf:KwotaA>0.00</dtsf:KwotaA>
+            <dtsf:KwotaB>0.00</dtsf:KwotaB>
+        </jmi:Aktywa_A>
+        <jmi:Aktywa_B>
+            <dtsf:KwotaA>20587.49</dtsf:KwotaA>
+            <dtsf:KwotaB>22550.09</dtsf:KwotaB>
+            <jmi:Aktywa_B_1>
+                <dtsf:KwotaA>0.00</dtsf:KwotaA>
+                <dtsf:KwotaB>0.00</dtsf:KwotaB>
+            </jmi:Aktywa_B_1>
+            <jmi:Aktywa_B_2>
+                <dtsf:KwotaA>954.65</dtsf:KwotaA>
+                <dtsf:KwotaB>584.48</dtsf:KwotaB>
+            </jmi:Aktywa_B_2>
+        </jmi:Aktywa_B>
+        <jmi:Aktywa_C>
+            <dtsf:KwotaA>0.00</dtsf:KwotaA>
+            <dtsf:KwotaB>0.00</dtsf:KwotaB>
+        </jmi:Aktywa_C>
+        <jmi:Aktywa_D>
+            <dtsf:KwotaA>0.00</dtsf:KwotaA>
+            <dtsf:KwotaB>0.00</dtsf:KwotaB>
+        </jmi:Aktywa_D>
+    </jmi:Aktywa>
+
+    <jmi:Pasywa>
+        <dtsf:KwotaA>20587.49</dtsf:KwotaA>
+        <dtsf:KwotaB>22550.09</dtsf:KwotaB>
+        <jmi:Pasywa_A>
+            <dtsf:KwotaA>14356.89</dtsf:KwotaA>
+            <dtsf:KwotaB>16188.46</dtsf:KwotaB>
+            <jmi:Pasywa_A_1>
+                <dtsf:KwotaA>5000.00</dtsf:KwotaA>
+                <dtsf:KwotaB>5000.00</dtsf:KwotaB>
+            </jmi:Pasywa_A_1>
+        </jmi:Pasywa_A>
+        <jmi:Pasywa_B>
+            <dtsf:KwotaA>6230.60</dtsf:KwotaA>
+            <dtsf:KwotaB>6361.63</dtsf:KwotaB>
+            <jmi:Pasywa_B_1>
+                <dtsf:KwotaA>0.00</dtsf:KwotaA>
+                <dtsf:KwotaB>0.00</dtsf:KwotaB>
+            </jmi:Pasywa_B_1>
+            <jmi:Pasywa_B_2>
+                <dtsf:KwotaA>1.93</dtsf:KwotaA>
+                <dtsf:KwotaB>0.00</dtsf:KwotaB>
+            </jmi:Pasywa_B_2>
+        </jmi:Pasywa_B>
+    </jmi:Pasywa>
+</tns:BilansJednostkaMikro>            
+                            
+<tns:RZiSJednostkaMikro>
+    <jmi:A>
+        <dtsf:KwotaA>195068.28</dtsf:KwotaA>
+        <dtsf:KwotaB>119433.50</dtsf:KwotaB>
+        <jmi:A_1>
+            <dtsf:KwotaA>0.00</dtsf:KwotaA>
+            <dtsf:KwotaB>0.00</dtsf:KwotaB>
+        </jmi:A_1>
+    </jmi:A>
+    <jmi:B>
+        <dtsf:KwotaA>195732.95</dtsf:KwotaA>
+        <dtsf:KwotaB>104209.56</dtsf:KwotaB>
+        <jmi:B_I>
+            <dtsf:KwotaA>0.00</dtsf:KwotaA>
+            <dtsf:KwotaB>0.00</dtsf:KwotaB>
+        </jmi:B_I>
+        <jmi:B_II>
+            <dtsf:KwotaA>3113.82</dtsf:KwotaA>
+            <dtsf:KwotaB>9940.07</dtsf:KwotaB>
+        </jmi:B_II>
+        <jmi:B_III>
+            <dtsf:KwotaA>181114.32</dtsf:KwotaA>
+            <dtsf:KwotaB>89419.78</dtsf:KwotaB>
+        </jmi:B_III>
+        <jmi:B_IV>
+            <dtsf:KwotaA>11504.81</dtsf:KwotaA>
+            <dtsf:KwotaB>4849.71</dtsf:KwotaB>
+        </jmi:B_IV>
+    </jmi:B>
+    <jmi:C>
+        <dtsf:KwotaA>0.00</dtsf:KwotaA>
+        <dtsf:KwotaB>0.00</dtsf:KwotaB>
+        <jmi:C_1>
+            <dtsf:KwotaA>0.00</dtsf:KwotaA>
+            <dtsf:KwotaB>0.00</dtsf:KwotaB>
+        </jmi:C_1>
+    </jmi:C>
+    <jmi:D>
+        <dtsf:KwotaA>1166.90</dtsf:KwotaA>
+        <dtsf:KwotaB>2812.48</dtsf:KwotaB>
+        <jmi:D_1>
+            <dtsf:KwotaA>0.00</dtsf:KwotaA>
+            <dtsf:KwotaB>0.00</dtsf:KwotaB>
+        </jmi:D_1>
+    </jmi:D>
+    <jmi:E>
+        <dtsf:KwotaA>0.00</dtsf:KwotaA>
+        <dtsf:KwotaB>1223.00</dtsf:KwotaB>
+    </jmi:E>
+
+    <jmi:F>
+        <dtsf:KwotaA>-1831.57</dtsf:KwotaA>
+        <dtsf:KwotaB>11188.46</dtsf:KwotaB>
+    </jmi:F>
+</tns:RZiSJednostkaMikro>
+            
+            
+            
+                                                <tns:InformacjeUzupelniajaceDoBilansuJednostkaMikro>
+                                                    <tns:InformacjeUzupelniajaceDoBilansu>
+                                <dtsf:Opis>Informacje</dtsf:Opis>
+                                <dtsf:Plik>
+                                    <dtsf:Nazwa>INFORMACJE.docx</dtsf:Nazwa>
+                                    <dtsf:Zawartosc>UEsDBA==</dtsf:Zawartosc>
+                                </dtsf:Plik>
+                            </tns:InformacjeUzupelniajaceDoBilansu>
+                                            </tns:InformacjeUzupelniajaceDoBilansuJednostkaMikro>
+                                    </tns:JednostkaMikro>
+    </tns:TrescDokumentu>
+</tns:Dokument>

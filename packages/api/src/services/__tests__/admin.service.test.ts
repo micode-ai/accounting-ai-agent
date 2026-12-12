@@ -31,6 +31,7 @@ const mockPrisma = {
   aIToolUsage: { count: jest.fn(), groupBy: jest.fn(), aggregate: jest.fn(), findFirst: jest.fn() },
   aIMemory: { count: jest.fn(), groupBy: jest.fn() },
   telegramLink: { findUnique: jest.fn() },
+  financialStatement: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
   $queryRaw: jest.fn().mockResolvedValue([]),
 } as unknown as PrismaClient;
 
@@ -117,6 +118,20 @@ describe('AdminService.hardDeleteUser', () => {
         changes: { before: expect.objectContaining({ id: TARGET_ID, email: 't@x' }), after: null },
       })
     );
+  });
+
+  it('also deletes the user-scope financial statements', async () => {
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: TARGET_ID, email: 't@x', deletedAt: null, createdAt: new Date(),
+    });
+    (mockPrisma.user.delete as jest.Mock).mockResolvedValue({});
+
+    const svc = new AdminService(mockPrisma, mockAuditLogService as any);
+    await svc.hardDeleteUser({ actorId: ACTOR_ID, targetUserId: TARGET_ID });
+
+    expect(mockPrisma.financialStatement.deleteMany).toHaveBeenCalledWith({
+      where: { scopeType: 'user', scopeId: TARGET_ID },
+    });
   });
 
   it('works on non-soft-deleted users too', async () => {

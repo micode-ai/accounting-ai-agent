@@ -7,6 +7,7 @@ export type Locale = 'pl' | 'en' | 'ru';
 export type Translations = typeof plTranslations;
 export type CommonTranslations = typeof plTranslations['common'];
 export type OcrTranslations = typeof plTranslations['ocr'];
+export type FinancialStatementTranslations = typeof plTranslations['financialStatements'];
 export type ContractorTranslations = typeof plTranslations['contractor'];
 export type InvoiceTranslations = typeof plTranslations['invoice'];
 export type CompanyTranslations = typeof plTranslations['company'];
@@ -98,6 +99,10 @@ export function getCommonTranslations(locale: Locale = 'pl'): CommonTranslations
 
 export function getOcrTranslations(locale: Locale = 'pl'): OcrTranslations {
   return getTranslations(locale).ocr;
+}
+
+export function getFinancialStatementTranslations(locale: Locale = 'pl'): FinancialStatementTranslations {
+  return getTranslations(locale).financialStatements;
 }
 
 export function getTaxCalendarTranslations(locale: Locale = 'pl'): TaxCalendarTranslations {

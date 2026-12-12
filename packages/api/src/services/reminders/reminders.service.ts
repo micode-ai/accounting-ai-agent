@@ -3,6 +3,7 @@ import { Locale } from '../../i18n';
 import { logger } from '../../utils/logger';
 import { RULE_GROUPS, ruleGroupOf } from '../tax-calendar.service';
 import type { TaxDeadline, TaxDeadlineFilters } from '../../types/tax-calendar.types';
+import { resolveDataScope } from '../scope';
 import { expandOccurrences } from './custom-occurrences';
 import {
   CustomReminderInput,
@@ -78,14 +79,8 @@ export class RemindersService {
   }
 
   async resolveScope(userId: string): Promise<ReminderScope> {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { organizationId: true, orgMembershipStatus: true },
-    });
-    if (user?.organizationId && user.orgMembershipStatus === 'active') {
-      return { type: 'organization', id: user.organizationId };
-    }
-    return { type: 'user', id: userId };
+    const { type, id } = await resolveDataScope(this.prisma, userId);
+    return { type, id };
   }
 
   async list(

@@ -26,6 +26,7 @@ import webhookRoutes from './routes/webhook.routes';
 import ttsRoutes from './routes/tts.routes';
 import pushRoutes from './routes/push.routes';
 import ocrRoutes from './routes/ocr.routes';
+import financialStatementRoutes from './routes/financial-statement.routes';
 import hrRoutes from './routes/hr.routes';
 import ksefRoutes from './routes/ksef.routes';
 import dashboardRoutes from './routes/dashboard.routes';
@@ -139,6 +140,7 @@ app.use('/api/push', pushRoutes);
 
 // Receipt photo -> expense (web chat)
 app.use('/api/ocr', ocrRoutes);
+app.use('/api/financial-statements', financialStatementRoutes);
 
 // HR routes (employees, contracts, payroll, absences)
 app.use('/api/hr', hrRoutes);

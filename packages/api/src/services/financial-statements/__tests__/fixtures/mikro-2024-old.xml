@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tns:JednostkaMikro
+        xmlns:tns="http://www.mf.gov.pl/schematy/SF/DefinicjeTypySprawozdaniaFinansowe/2025/01/01/JednostkaMikroWZlotych"
+        xmlns:ns1="http://www.mf.gov.pl/schematy/SF/DefinicjeTypySprawozdaniaFinansowe/2018/07/09/DefinicjeTypySprawozdaniaFinansowe/"
+        xmlns:ns2="http://www.mf.gov.pl/schematy/SF/DefinicjeTypySprawozdaniaFinansowe/2025/01/01/JednostkaMikroStruktury"
+        xmlns:ns3="http://crd.gov.pl/xml/schematy/dziedzinowe/mf/2016/01/25/eD/DefinicjeTypy/"
+        xmlns:ns4="http://www.mf.gov.pl/schematy/SF/DefinicjeTypySprawozdaniaFinansowe/2025/01/01/JednostkaInnaStruktury"
+        xmlns:p5="http://www.w3.org/2001/XMLSchema-instance"
+        p5:schemaLocation="http://www.mf.gov.pl/schematy/SF/DefinicjeTypySprawozdaniaFinansowe/2025/01/01/JednostkaMikroWZlotych
+        https://www.gov.pl/static/finanse/SF/DefinicjeTypySprawozdaniaFinansowe/2024/10/24/JednostkaMikroWZlotych(1)_v1-3.xsd"
+>
+    <tns:Naglowek>
+        <ns1:OkresOd>2024-05-29</ns1:OkresOd>
+        <ns1:OkresDo>2024-12-31</ns1:OkresDo>
+        <ns1:DataSporzadzenia>2025-06-25</ns1:DataSporzadzenia>
+        <ns2:KodSprawozdania kodSystemowy="SFJMIZ (1)" wersjaSchemy="1-3">SprFinJednostkaMikroWZlotych</ns2:KodSprawozdania>
+        <ns2:WariantSprawozdania>1</ns2:WariantSprawozdania>
+    </tns:Naglowek>
+    <tns:InformacjeOgolneJednostkaMikro>
+        <tns:P_1>
+            <tns:P_1A>
+                <ns1:NazwaFirmy>Przykładowa Sp. z o.o.</ns1:NazwaFirmy>
+                <ns1:Siedziba>
+                    <ns1:Wojewodztwo>Testowa</ns1:Wojewodztwo>
+                    <ns1:Powiat>Testowa</ns1:Powiat>
+                    <ns1:Gmina>Testowa</ns1:Gmina>
+                    <ns1:Miejscowosc>Testowa</ns1:Miejscowosc>
+                </ns1:Siedziba>
+            </tns:P_1A>
+            <tns:P_1B>
+                <ns1:Adres>
+                    <ns1:KodKraju>PL</ns1:KodKraju>
+                    <ns1:Wojewodztwo>Testowa</ns1:Wojewodztwo>
+                    <ns1:Powiat>Testowa</ns1:Powiat>
+                    <ns1:Gmina>Testowa</ns1:Gmina>
+                    <ns1:Ulica>Testowa</ns1:Ulica>
+                    <ns1:NrDomu>1</ns1:NrDomu>
+                    <ns1:NrLokalu>1</ns1:NrLokalu>
+                    <ns1:Miejscowosc>Testowa</ns1:Miejscowosc>
+                    <ns1:KodPocztowy>00-000</ns1:KodPocztowy>
+                    <ns1:Poczta>Testowa</ns1:Poczta>
+                </ns1:Adres>
+            </tns:P_1B>
+            <tns:P_1C>1234563218</tns:P_1C>
+            <tns:P_1D>0000000000</tns:P_1D>
+        </tns:P_1>
+                <tns:P_3>
+            <ns1:DataOd>2024-05-29</ns1:DataOd>
+            <ns1:DataDo>2024-12-31</ns1:DataDo>
+        </tns:P_3>
+        <tns:P_4>Opis zasad.</tns:P_4>
+        <tns:P_5>
+            <tns:P_5A>true</tns:P_5A>
+            <tns:P_5B>true</tns:P_5B>
+                    </tns:P_5>
+
+        <tns:P_6>
+                            <tns:P_6A>Opis zasad.</tns:P_6A>
+            
+                            <tns:P_6B>Opis zasad.</tns:P_6B>
+            
+                            <tns:P_6C>Opis zasad.</tns:P_6C>
+            
+                                                </tns:P_6>
+
+            </tns:InformacjeOgolneJednostkaMikro>
+
+            
+<tns:BilansJednostkaMikro>
+    <ns2:Aktywa>
+        <ns1:KwotaA>23475.93</ns1:KwotaA>
+        <ns1:KwotaB>0.00</ns1:KwotaB>
+        <ns2:Aktywa_A>
+            <ns1:KwotaA>0.00</ns1:KwotaA>
+            <ns1:KwotaB>0.00</ns1:KwotaB>
+        </ns2:Aktywa_A>
+        <ns2:Aktywa_B>
+            <ns1:KwotaA>23475.93</ns1:KwotaA>
+            <ns1:KwotaB>0.00</ns1:KwotaB>
+            <ns2:Aktywa_B_1>
+                <ns1:KwotaA>0.00</ns1:KwotaA>
+                <ns1:KwotaB>0.00</ns1:KwotaB>
+            </ns2:Aktywa_B_1>
+            <ns2:Aktywa_B_2>
+                <ns1:KwotaA>584.48</ns1:KwotaA>
+                <ns1:KwotaB>0.00</ns1:KwotaB>
+            </ns2:Aktywa_B_2>
+        </ns2:Aktywa_B>
+        <ns2:Aktywa_C>
+            <ns1:KwotaA>0.00</ns1:KwotaA>
+            <ns1:KwotaB>0.00</ns1:KwotaB>
+        </ns2:Aktywa_C>
+        <ns2:Aktywa_D>
+            <ns1:KwotaA>0.00</ns1:KwotaA>
+            <ns1:KwotaB>0.00</ns1:KwotaB>
+        </ns2:Aktywa_D>
+    </ns2:Aktywa>
+
+    <ns2:Pasywa>
+        <ns1:KwotaA>23475.93</ns1:KwotaA>
+        <ns1:KwotaB>0.00</ns1:KwotaB>
+        <ns2:Pasywa_A>
+            <ns1:KwotaA>17114.30</ns1:KwotaA>
+            <ns1:KwotaB>0.00</ns1:KwotaB>
+            <ns2:Pasywa_A_1>
+                <ns1:KwotaA>5000.00</ns1:KwotaA>
+                <ns1:KwotaB>0.00</ns1:KwotaB>
+            </ns2:Pasywa_A_1>
+        </ns2:Pasywa_A>
+        <ns2:Pasywa_B>
+            <ns1:KwotaA>6361.63</ns1:KwotaA>
+            <ns1:KwotaB>0.00</ns1:KwotaB>
+            <ns2:Pasywa_B_1>
+                <ns1:KwotaA>0.00</ns1:KwotaA>
+                <ns1:KwotaB>0.00</ns1:KwotaB>
+            </ns2:Pasywa_B_1>
+            <ns2:Pasywa_B_2>
+                <ns1:KwotaA>0.00</ns1:KwotaA>
+                <ns1:KwotaB>0.00</ns1:KwotaB>
+            </ns2:Pasywa_B_2>
+        </ns2:Pasywa_B>
+    </ns2:Pasywa>
+</tns:BilansJednostkaMikro>    
+            
+<tns:RZiSJednostkaMikro>
+    <ns2:A>
+        <ns1:KwotaA>119433.50</ns1:KwotaA>
+        <ns1:KwotaB>0.00</ns1:KwotaB>
+        <ns2:A_1>
+            <ns1:KwotaA>0.00</ns1:KwotaA>
+            <ns1:KwotaB>0.00</ns1:KwotaB>
+        </ns2:A_1>
+    </ns2:A>
+    <ns2:B>
+        <ns1:KwotaA>104209.56</ns1:KwotaA>
+        <ns1:KwotaB>0.00</ns1:KwotaB>
+        <ns2:B_I>
+            <ns1:KwotaA>0.00</ns1:KwotaA>
+            <ns1:KwotaB>0.00</ns1:KwotaB>
+        </ns2:B_I>
+        <ns2:B_II>
+            <ns1:KwotaA>9940.07</ns1:KwotaA>
+            <ns1:KwotaB>0.00</ns1:KwotaB>
+        </ns2:B_II>
+        <ns2:B_III>
+            <ns1:KwotaA>89419.78</ns1:KwotaA>
+            <ns1:KwotaB>0.00</ns1:KwotaB>
+        </ns2:B_III>
+        <ns2:B_IV>
+            <ns1:KwotaA>4849.71</ns1:KwotaA>
+            <ns1:KwotaB>0.00</ns1:KwotaB>
+        </ns2:B_IV>
+    </ns2:B>
+    <ns2:C>
+        <ns1:KwotaA>0.00</ns1:KwotaA>
+        <ns1:KwotaB>0.00</ns1:KwotaB>
+        <ns2:C_1>
+            <ns1:KwotaA>0.00</ns1:KwotaA>
+            <ns1:KwotaB>0.00</ns1:KwotaB>
+        </ns2:C_1>
+    </ns2:C>
+    <ns2:D>
+        <ns1:KwotaA>1886.64</ns1:KwotaA>
+        <ns1:KwotaB>0.00</ns1:KwotaB>
+        <ns2:D_1>
+            <ns1:KwotaA>0.00</ns1:KwotaA>
+            <ns1:KwotaB>0.00</ns1:KwotaB>
+        </ns2:D_1>
+    </ns2:D>
+    <ns2:E>
+        <ns1:KwotaA>1223.00</ns1:KwotaA>
+        <ns1:KwotaB>0.00</ns1:KwotaB>
+    </ns2:E>
+
+    <ns2:F>
+        <ns1:KwotaA>12114.30</ns1:KwotaA>
+        <ns1:KwotaB>0.00</ns1:KwotaB>
+    </ns2:F>
+</tns:RZiSJednostkaMikro>
+    
+    
+    
+                        <tns:InformacjeUzupelniajaceDoBilansuJednostkaMikro>
+                                    <tns:InformacjeUzupelniajaceDoBilansu>
+                        <ns1:Opis>Informacje uzupełniające do bilansu</ns1:Opis>
+                        <ns1:Plik>
+                            <ns1:Nazwa>dodinfo.pdf</ns1:Nazwa>
+                            <ns1:Zawartosc>UEsDBA==</ns1:Zawartosc>
+                        </ns1:Plik>
+                    </tns:InformacjeUzupelniajaceDoBilansu>
+                            </tns:InformacjeUzupelniajaceDoBilansuJednostkaMikro>
+            </tns:JednostkaMikro>
