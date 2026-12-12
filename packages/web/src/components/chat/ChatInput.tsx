@@ -163,6 +163,12 @@ export function ChatInput({
 
   const hasAttach = Boolean(onReceiptPhoto || onStatementFile);
   const hasAttachMenu = Boolean(onStatementFile);
+  // Reserve room for the absolutely positioned right-hand buttons so typed text and the
+  // placeholder never run underneath them: 36px per round button, ~32px for the
+  // dictation-language toggle, 4px gaps, plus 8px inset and 8px breathing room.
+  const rightButtons = 1 + (hasAttach ? 1 : 0) + (isVoiceSupported ? 1 : 0);
+  const rightControlsWidth =
+    rightButtons * 36 + (isVoiceSupported ? 32 : 0) + (rightButtons + (isVoiceSupported ? 1 : 0) - 1) * 4 + 16;
 
   return (
     <div className="border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 sm:px-4 py-3 safe-area-bottom">
@@ -197,7 +203,7 @@ export function ChatInput({
             rows={1}
             className={`
               w-full py-3
-              ${onShortcutsClick ? 'pl-12' : 'pl-4'} ${hasAttach ? 'pr-32' : 'pr-24'}
+              ${onShortcutsClick ? 'pl-12' : 'pl-4'}
               bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-2xl
               resize-none overflow-hidden
               focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent
@@ -205,7 +211,7 @@ export function ChatInput({
               text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500
               placeholder:truncate
             `}
-            style={{ minHeight: '48px', maxHeight: '200px' }}
+            style={{ minHeight: '48px', maxHeight: '200px', paddingRight: rightControlsWidth }}
           />
 
           <div className="absolute right-2 bottom-1.5 flex items-center gap-1">
