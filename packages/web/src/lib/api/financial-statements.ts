@@ -23,8 +23,10 @@ export const uploadFinancialStatement = async (
   locale: string
 ): Promise<StatementSummary> => {
   const form = new FormData();
-  form.append('file', file);
+  // locale first: multer parses fields in order and stops at a rejected file,
+  // so file errors (invalid_file, file_too_large) still see the UI language.
   form.append('locale', locale);
+  form.append('file', file);
   const response = await axios.post(`${API_URL}/api/financial-statements/upload`, form, {
     headers: getAuthHeaders(),
   });

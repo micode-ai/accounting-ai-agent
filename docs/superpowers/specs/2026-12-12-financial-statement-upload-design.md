@@ -1,7 +1,7 @@
 # Financial statement (e-sprawozdanie XML) upload — design
 
 Date: 2026-12-12
-Status: draft, awaiting approval
+Status: implemented (AIA-137, #183)
 
 ## Intent
 
