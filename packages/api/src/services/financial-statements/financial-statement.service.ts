@@ -82,10 +82,11 @@ function toSummary(row: any, warnings: StatementWarning[], replaced = false): St
   };
 }
 
-const storedWarnings = (row: any): StatementWarning[] =>
-  (((row.parsed as ParsedStatement | null)?.warnings ?? []) as string[]).map(code => ({
-    code: code as StatementWarningCode,
-  }));
+const storedWarnings = (row: any): StatementWarning[] => {
+  const parsed = row.parsed as (ParsedStatement & { warningDetails?: StatementWarning[] }) | null;
+  if (parsed?.warningDetails) return parsed.warningDetails;
+  return (parsed?.warnings ?? []).map(code => ({ code: code as StatementWarningCode }));
+};
 
 export class FinancialStatementService {
   private readonly prisma: PrismaClient;
@@ -106,12 +107,10 @@ export class FinancialStatementService {
     const fiscalYear = periodTo.getUTCFullYear();
 
     const key = { scopeType: scope.type, scopeId: scope.id, nipKey, periodFrom, periodTo };
-    const existing = await (this.prisma as any).financialStatement.findUnique({
-      where: { scopeType_scopeId_nipKey_periodFrom_periodTo: key },
-    });
-    if (existing && existing.uploadedById !== userId && !scope.isOrgAdmin) {
-      throw new StatementAccessError('not_allowed');
-    }
+    const where = { scopeType_scopeId_nipKey_periodFrom_periodTo: key };
+    const db = (this.prisma as any).financialStatement;
+    const existing = await db.findUnique({ where });
+    if (existing && !this.canModify(existing, userId, scope)) throw new StatementAccessError('not_allowed');
 
     const warnings: StatementWarning[] = parsed.warnings.map(code => ({ code: code as StatementWarningCode }));
 
@@ -119,7 +118,8 @@ export class FinancialStatementService {
     if (companyNip && nipKey && companyNip !== nipKey) {
       warnings.push({ code: 'nip_mismatch', details: { statement: nipKey, company: companyNip } });
     }
-    warnings.push(...(await this.priorYearWarnings(scope, nipKey, periodFrom, periodTo, parsed)));
+    const prior = await this.priorYearWarnings(scope, nipKey, periodFrom, periodTo, parsed);
+    warnings.push(...prior.own, ...prior.forNextRow);
 
     const data = {
       fiscalYear,
@@ -136,18 +136,63 @@ export class FinancialStatementService {
       netResult: metrics.netResult,
       totalAssets: metrics.totalAssets,
       equity: metrics.equity,
-      parsed: { ...parsed, warnings: warnings.map(w => w.code) } as any,
+      parsed: { ...parsed, warnings: warnings.map(w => w.code), warningDetails: warnings } as any,
       rawXml: xml,
       fileName,
-      uploadedById: userId,
     };
 
-    const row = await (this.prisma as any).financialStatement.upsert({
-      where: { scopeType_scopeId_nipKey_periodFrom_periodTo: key },
-      create: { ...key, ...data },
-      update: data,
+    // Replace keeps the original uploader; the write itself re-checks ownership atomically.
+    const replace = async (current: any) => {
+      const res = await db.updateMany({
+        where: { id: current.id, ...(scope.isOrgAdmin ? {} : { uploadedById: userId }) },
+        data,
+      });
+      if (res.count === 0) throw new StatementAccessError('not_allowed');
+      return { ...current, ...data };
+    };
+
+    let row: any;
+    let replaced = !!existing;
+    if (existing) {
+      row = await replace(existing);
+    } else {
+      try {
+        row = await db.create({ data: { ...key, ...data, uploadedById: userId } });
+      } catch (error) {
+        if ((error as { code?: string }).code !== 'P2002') throw error;
+        // A concurrent upload created the row first: apply the same permission rule to it.
+        const winner = await db.findUnique({ where });
+        if (!winner || !this.canModify(winner, userId, scope)) throw new StatementAccessError('not_allowed');
+        row = await replace(winner);
+        replaced = true;
+      }
+    }
+
+    if (prior.forNextRow.length > 0 && prior.next) await this.appendWarnings(prior.next, prior.forNextRow);
+    return toSummary(row, warnings, replaced);
+  }
+
+  private canModify(row: any, userId: string, scope: DataScope): boolean {
+    return row.uploadedById === userId || scope.isOrgAdmin;
+  }
+
+  /** Adds warnings to an already stored row's parsed blob, deduped by code + field. */
+  private async appendWarnings(row: any, add: StatementWarning[]): Promise<void> {
+    const parsed = (row.parsed ?? {}) as any;
+    const details: StatementWarning[] = [...(parsed.warningDetails ?? storedWarnings(row))];
+    const sig = (w: StatementWarning) => `${w.code}:${w.details?.field ?? ''}`;
+    const seen = new Set(details.map(sig));
+    for (const w of add) {
+      if (!seen.has(sig(w))) {
+        details.push(w);
+        seen.add(sig(w));
+      }
+    }
+    if (details.length === (parsed.warningDetails ?? storedWarnings(row)).length) return;
+    await (this.prisma as any).financialStatement.update({
+      where: { id: row.id },
+      data: { parsed: { ...parsed, warnings: details.map(w => w.code), warningDetails: details } },
     });
-    return toSummary(row ?? { ...key, ...data }, warnings, !!existing);
   }
 
   async list(userId: string): Promise<StatementSummary[]> {
@@ -196,25 +241,24 @@ export class FinancialStatementService {
     await (this.prisma as any).financialStatement.delete({ where: { id } });
   }
 
-  /** Checks the new file against the stored previous year, and against a stored next year (either upload order). */
+  /**
+   * Checks the new file against the stored previous year (own warnings) and against a stored
+   * next year (warnings that belong on that newer row too), so either upload order is covered.
+   */
   private async priorYearWarnings(
     scope: DataScope,
     nipKey: string,
     periodFrom: Date,
     periodTo: Date,
     parsed: ParsedStatement
-  ): Promise<StatementWarning[]> {
+  ): Promise<{ own: StatementWarning[]; forNextRow: StatementWarning[]; next: any | null }> {
     const base = { scopeType: scope.type, scopeId: scope.id, nipKey };
-    const out: StatementWarning[] = [];
-    const prev = await (this.prisma as any).financialStatement.findFirst({
-      where: { ...base, periodTo: shiftDays(periodFrom, -1) },
-    });
-    if (prev) out.push(...comparePriorYear(rowMetrics(prev), parsed.previousYearMetrics));
-    const next = await (this.prisma as any).financialStatement.findFirst({
-      where: { ...base, periodFrom: shiftDays(periodTo, 1) },
-    });
+    const db = (this.prisma as any).financialStatement;
+    const prev = await db.findFirst({ where: { ...base, periodTo: shiftDays(periodFrom, -1) } });
+    const own = prev ? comparePriorYear(rowMetrics(prev), parsed.previousYearMetrics) : [];
+    const next = await db.findFirst({ where: { ...base, periodFrom: shiftDays(periodTo, 1) } });
     const nextPrev = (next?.parsed as ParsedStatement | undefined)?.previousYearMetrics;
-    if (nextPrev) out.push(...comparePriorYear(parsed.metrics, nextPrev));
-    return out;
+    const forNextRow = nextPrev ? comparePriorYear(parsed.metrics, nextPrev) : [];
+    return { own, forNextRow, next: next ?? null };
   }
 }

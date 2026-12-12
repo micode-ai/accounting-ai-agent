@@ -6,6 +6,14 @@ const fx = (n: string) => fs.readFileSync(path.join(__dirname, 'fixtures', n), '
 const xml2025 = fx('mikro-2025-new.xml');
 const xml2024 = fx('mikro-2024-old.xml');
 
+const row = (o: any) => ({
+  periodFrom: new Date('2025-01-01T00:00:00.000Z'),
+  periodTo: new Date('2025-12-31T00:00:00.000Z'),
+  fiscalYear: 2025,
+  variant: 'mikro',
+  ...o,
+});
+
 const KEY = 'scopeType_scopeId_nipKey_periodFrom_periodTo';
 
 function setup(opts: { user?: any; existing?: any; prior?: any; next?: any; nip?: string | null } = {}) {
@@ -16,7 +24,9 @@ function setup(opts: { user?: any; existing?: any; prior?: any; next?: any; nip?
       if (where.periodFrom) return opts.next ?? null;
       return null;
     }),
-    upsert: jest.fn().mockImplementation(async ({ create }: any) => ({ id: 'new-id', ...create })),
+    create: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'new-id', ...data })),
+    updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    update: jest.fn().mockResolvedValue({}),
     findMany: jest.fn().mockResolvedValue([]),
     delete: jest.fn().mockResolvedValue({}),
   };
@@ -36,7 +46,7 @@ describe('FinancialStatementService', () => {
   it('upload stores under org scope with nipKey and metrics', async () => {
     const { svc, fs_ } = setup();
     const res = await svc.upload('u1', xml2025, 'a.xml');
-    const arg = fs_.upsert.mock.calls[0][0];
+    const arg = { where: { [KEY]: fs_.findUnique.mock.calls[0][0].where[KEY] }, create: fs_.create.mock.calls[0][0].data };
     expect(arg.where[KEY]).toEqual({
       scopeType: 'organization',
       scopeId: 'org-1',
@@ -52,25 +62,29 @@ describe('FinancialStatementService', () => {
   });
 
   it('re-upload by uploader replaces', async () => {
-    const { svc } = setup({ existing: { id: 'x', uploadedById: 'u1' } });
+    const { svc } = setup({ existing: row({ id: 'x', uploadedById: 'u1' }) });
     expect((await svc.upload('u1', xml2025, null)).replaced).toBe(true);
   });
 
   it('replace by non-uploader member is rejected', async () => {
-    const { svc, fs_ } = setup({ existing: { id: 'x', uploadedById: 'admin' } });
+    const { svc, fs_ } = setup({ existing: row({ id: 'x', uploadedById: 'admin' }) });
     await expect(svc.upload('u1', xml2025, null)).rejects.toMatchObject({ code: 'not_allowed' });
     await expect(svc.upload('u1', xml2025, null)).rejects.toBeInstanceOf(StatementAccessError);
-    expect(fs_.upsert).not.toHaveBeenCalled();
+    expect(fs_.create).not.toHaveBeenCalled();
+    expect(fs_.updateMany).not.toHaveBeenCalled();
   });
 
   it('replace by org admin allowed', async () => {
     const { svc, fs_ } = setup({
       user: { organizationId: 'org-1', orgMembershipStatus: 'active', orgRole: 'admin' },
-      existing: { id: 'x', uploadedById: 'other' },
+      existing: row({ id: 'x', uploadedById: 'other' }),
     });
     const res = await svc.upload('boss', xml2025, null);
     expect(res.replaced).toBe(true);
-    expect(fs_.upsert).toHaveBeenCalled();
+    expect(fs_.updateMany).toHaveBeenCalled();
+    const call = fs_.updateMany.mock.calls[0][0];
+    expect(call.where).toEqual({ id: 'x' });
+    expect(call.data).not.toHaveProperty('uploadedById');
   });
 
   it('nip_mismatch warning when wFirma NIP differs; none when null', async () => {
@@ -94,17 +108,24 @@ describe('FinancialStatementService', () => {
       nipKey: '1234563218',
       periodTo: new Date('2024-12-31T00:00:00.000Z'),
     });
-    expect(fs_.upsert.mock.calls[0][0].create.parsed.warnings).toContain('prior_year_mismatch');
+    expect(fs_.create.mock.calls[0][0].data.parsed.warnings).toContain('prior_year_mismatch');
   });
 
   it('prior_year_mismatch detected when older year uploaded second', async () => {
-    const next = { parsed: { previousYearMetrics: { netResult: 11188.46, equity: 16188.46, revenue: 119433.5, totalAssets: 22550.09 } } };
+    const next = { id: 'n1', parsed: { previousYearMetrics: { netResult: 11188.46, equity: 16188.46, revenue: 119433.5, totalAssets: 22550.09 } } };
     const { svc, fs_ } = setup({ next });
     const res = await svc.upload('u1', xml2024, null);
     const w = res.warnings.filter(x => x.code === 'prior_year_mismatch');
     expect(w).toContainEqual({ code: 'prior_year_mismatch', details: { field: 'netResult', stored: 12114.3, reported: 11188.46 } });
     expect(w).toContainEqual({ code: 'prior_year_mismatch', details: { field: 'equity', stored: 17114.3, reported: 16188.46 } });
     expect(fs_.findFirst.mock.calls.some(c => c[0].where.periodFrom?.getTime() === Date.UTC(2025, 0, 1))).toBe(true);
+    // the stored newer row gets the same warnings appended
+    const upd = fs_.update.mock.calls[0][0];
+    expect(upd.where).toEqual({ id: 'n1' });
+    expect(upd.data.parsed.warningDetails).toContainEqual({
+      code: 'prior_year_mismatch',
+      details: { field: 'netResult', stored: 12114.3, reported: 11188.46 },
+    });
   });
 
   it('no prior_year_mismatch when figures agree', async () => {
@@ -139,5 +160,50 @@ describe('FinancialStatementService', () => {
     const d = setup({ existing: { id: 'x', scopeType: 'organization', scopeId: 'org-1', uploadedById: 'u1' } });
     await d.svc.delete('u1', 'x');
     expect(d.fs_.delete).toHaveBeenCalledWith({ where: { id: 'x' } });
+  });
+
+  it('owner replace uses an ownership-guarded updateMany; non-admin filter includes uploadedById', async () => {
+    const { svc, fs_ } = setup({ existing: row({ id: 'x', uploadedById: 'u1' }) });
+    await svc.upload('u1', xml2025, null);
+    expect(fs_.updateMany.mock.calls[0][0].where).toEqual({ id: 'x', uploadedById: 'u1' });
+    expect(fs_.create).not.toHaveBeenCalled();
+  });
+
+  it('updateMany count 0 (lost race) -> not_allowed', async () => {
+    const { svc, fs_ } = setup({ existing: row({ id: 'x', uploadedById: 'u1' }) });
+    fs_.updateMany.mockResolvedValue({ count: 0 });
+    await expect(svc.upload('u1', xml2025, null)).rejects.toMatchObject({ code: 'not_allowed' });
+    expect(fs_.create).not.toHaveBeenCalled();
+    expect(fs_.update).not.toHaveBeenCalled();
+  });
+
+  it('P2002 on create by a non-owner -> not_allowed, no overwrite', async () => {
+    const { svc, fs_ } = setup();
+    fs_.create.mockRejectedValue({ code: 'P2002' });
+    fs_.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(row({ id: 'w', uploadedById: 'someone' }));
+    await expect(svc.upload('u1', xml2025, null)).rejects.toMatchObject({ code: 'not_allowed' });
+    expect(fs_.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('P2002 on create by the owner falls back to replace', async () => {
+    const { svc, fs_ } = setup();
+    fs_.create.mockRejectedValue({ code: 'P2002' });
+    fs_.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(row({ id: 'w', uploadedById: 'u1' }));
+    const res = await svc.upload('u1', xml2025, null);
+    expect(res.replaced).toBe(true);
+    expect(fs_.updateMany).toHaveBeenCalled();
+  });
+
+  it('list returns stored warnings with details', async () => {
+    const { svc, fs_ } = setup();
+    const w = { code: 'prior_year_mismatch', details: { field: 'netResult', stored: 1, reported: 2 } };
+    fs_.findMany.mockResolvedValue([
+      {
+        id: 'r1', periodFrom: new Date('2025-01-01'), periodTo: new Date('2025-12-31'), fiscalYear: 2025,
+        variant: 'mikro', parsed: { warnings: ['prior_year_mismatch'], warningDetails: [w] },
+      },
+    ]);
+    const res = await svc.list('u1');
+    expect(res[0].warnings).toEqual([w]);
   });
 });
