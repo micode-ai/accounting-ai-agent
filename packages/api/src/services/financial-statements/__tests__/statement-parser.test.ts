@@ -79,7 +79,7 @@ describe('parseStatement', () => {
   });
 
   test('parses file with BOM and CRLF', async () => {
-    const xml = '﻿' + read('mikro-2024-old.xml').replace(/\r?\n/g, '\r\n');
+    const xml = '\uFEFF' + read('mikro-2024-old.xml').replace(/\r?\n/g, '\r\n');
     const p = await parseStatement(xml);
     expect(p.metrics.netResult).toBe(12114.3);
   });

@@ -192,7 +192,7 @@ function isValidPeriod(from: string, to: string): boolean {
 }
 
 export async function parseStatement(xml: string): Promise<ParsedStatement> {
-  const source = xml.replace(/^﻿/, '');
+  const source = xml.replace(/^\uFEFF/, '');
   if (/<!DOCTYPE/i.test(source)) throw new StatementParseError('invalid_xml', 'DOCTYPE is not allowed');
 
   let parsed: XmlNode;
