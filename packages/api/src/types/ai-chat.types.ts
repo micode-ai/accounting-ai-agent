@@ -63,6 +63,16 @@ export interface MessageMetadata {
     completion: number;
   };
   processingTimeMs?: number;
+  /** Assistant answer used a reminder tool: the web chat renders the live reminder list under it. */
+  reminders?: boolean;
+  /** Receipt-photo card state (web chat receipt OCR -> expense flow). */
+  receipt?: {
+    ocrId: string;
+    ownerId: string;
+    status: 'pending' | 'added' | 'cancelled' | 'expired';
+  };
+  /** Set on the user message that carries an uploaded receipt photo (not a typed prompt). */
+  receiptUpload?: boolean;
 }
 
 // ============================================
@@ -79,6 +89,8 @@ export interface AIConversationData {
   isShared?: boolean;
   organizationId?: string;
   ownerName?: string;
+  /** The thread holds private or other-business AI Budget data (the share dialog warns). */
+  containsPrivateAiBudgetData?: boolean;
   createdAt: Date;
   updatedAt: Date;
   deletedAt?: Date;
@@ -122,6 +134,7 @@ export interface ConversationListItem {
   messageCount: number;
   isShared?: boolean;
   ownerName?: string;
+  containsPrivateAiBudgetData?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

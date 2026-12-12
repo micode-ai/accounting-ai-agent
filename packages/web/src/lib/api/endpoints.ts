@@ -69,10 +69,35 @@ export const API_ENDPOINTS = {
   // Dashboard
   DASHBOARD: {
     SUMMARY: '/api/dashboard/summary',
+    AI_BUDGET: '/api/dashboard/ai-budget',
+    PERSONAL: '/api/dashboard/personal',
+  },
+
+  // AI Budget integration
+  AI_BUDGET: {
+    STATUS: '/api/integrations/ai-budget/status',
+    CONNECT: '/api/integrations/ai-budget/connect',
+    COMPLETE: '/api/integrations/ai-budget/complete',
+    DISCONNECT: '/api/integrations/ai-budget/disconnect',
+    LABEL: (id: string) => `/api/integrations/ai-budget/accounts/${id}/label`,
+    SYNC: '/api/integrations/ai-budget/sync',
+    DISMISS: '/api/integrations/ai-budget/reconciliation/dismissals',
   },
 
   // Tax Calendar
   TAX_CALENDAR: {
     UPCOMING: '/api/tax-calendar/upcoming',
+  },
+
+  // Reminders
+  REMINDERS: {
+    LIST: '/api/reminders',
+    ITEM_STATUS: (key: string) => `/api/reminders/items/${encodeURIComponent(key)}/status`,
+    ITEM_SUGGESTION: (key: string) => `/api/reminders/items/${encodeURIComponent(key)}/suggestion`,
+    RULE_OPT_OUT: (ruleGroup: string) =>
+      `/api/reminders/rules/${encodeURIComponent(ruleGroup)}/opt-out`,
+    HINT_DISMISS: (hintKey: string) => `/api/reminders/hints/${encodeURIComponent(hintKey)}/dismiss`,
+    CUSTOM: '/api/reminders/custom',
+    CUSTOM_ITEM: (id: string) => `/api/reminders/custom/${encodeURIComponent(id)}`,
   },
 } as const;

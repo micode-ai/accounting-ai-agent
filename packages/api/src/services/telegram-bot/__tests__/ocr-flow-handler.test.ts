@@ -8,6 +8,7 @@ import { OcrFlowHandler } from '../ocr-flow-handler';
 jest.mock('../../../lib/redis', () => ({
   redis: {
     get: jest.fn(),
+    getDel: jest.fn(),
     setEx: jest.fn().mockResolvedValue('OK'),
     del: jest.fn().mockResolvedValue(1),
   },
@@ -196,7 +197,7 @@ describe('OcrFlowHandler.handleAdd', () => {
 
   it('replies with expenseExpired when cache key is missing', async () => {
     (mockPrisma.telegramLink.findUnique as jest.Mock).mockResolvedValue(FAKE_LINK);
-    (mockRedis.get as jest.Mock).mockResolvedValue(null);
+    (mockRedis.getDel as jest.Mock).mockResolvedValue(null);
     const ctx = makeCtx();
 
     await handler.handleAdd(ctx, 'some-ocr-id');
@@ -206,12 +207,88 @@ describe('OcrFlowHandler.handleAdd', () => {
 
   it('replies with error when wfirmaFactory is not configured', async () => {
     (mockPrisma.telegramLink.findUnique as jest.Mock).mockResolvedValue(FAKE_LINK);
-    (mockRedis.get as jest.Mock).mockResolvedValue(JSON.stringify(PARSED_RECEIPT));
+    (mockRedis.getDel as jest.Mock).mockResolvedValue(JSON.stringify(PARSED_RECEIPT));
     const ctx = makeCtx();
 
     await handler.handleAdd(ctx, 'some-ocr-id');
 
     expect(ctx.reply).toHaveBeenCalledWith(expect.stringContaining('wFirma not configured'));
+  });
+});
+
+describe('OcrFlowHandler.handleAdd with receiptExpenseService', () => {
+  const makeSvc = () => ({
+    claim: jest.fn(),
+    release: jest.fn().mockResolvedValue(undefined),
+    createExpense: jest.fn(),
+    cancel: jest.fn(),
+    recognize: jest.fn(),
+  });
+  const KEY = 'telegram:ocr:42:oid';
+  let svc: ReturnType<typeof makeSvc>;
+  let handler: OcrFlowHandler;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (mockPrisma.telegramLink.findUnique as jest.Mock).mockResolvedValue(FAKE_LINK);
+    svc = makeSvc();
+    handler = new OcrFlowHandler({ wfirmaFactory: {} as any, receiptExpenseService: svc as any });
+  });
+
+  it('releases the receipt and reports the error when createExpense fails', async () => {
+    svc.claim.mockResolvedValue(PARSED_RECEIPT);
+    svc.createExpense.mockRejectedValue(new Error('wFirma down'));
+    const ctx = makeCtx();
+
+    await handler.handleAdd(ctx, 'oid');
+
+    expect(svc.release).toHaveBeenCalledWith(KEY, PARSED_RECEIPT);
+    expect(ctx.reply).toHaveBeenCalledWith(expect.stringContaining('Failed: wFirma down'));
+  });
+
+  it('still replies with the failure when release itself throws', async () => {
+    svc.claim.mockResolvedValue(PARSED_RECEIPT);
+    svc.createExpense.mockRejectedValue(new Error('wFirma down'));
+    svc.release.mockRejectedValue(new Error('redis down'));
+    const ctx = makeCtx();
+
+    await handler.handleAdd(ctx, 'oid');
+
+    expect(ctx.reply).toHaveBeenCalledWith(expect.stringContaining('Failed: wFirma down'));
+  });
+
+  it('releases the receipt when wfirmaFactory is not configured', async () => {
+    svc.claim.mockResolvedValue(PARSED_RECEIPT);
+    const h = new OcrFlowHandler({ receiptExpenseService: svc as any });
+    const ctx = makeCtx();
+
+    await h.handleAdd(ctx, 'oid');
+
+    expect(svc.release).toHaveBeenCalledWith(KEY, PARSED_RECEIPT);
+    expect(svc.createExpense).not.toHaveBeenCalled();
+  });
+
+  it('second tap (claim -> null) replies expired and does not create', async () => {
+    svc.claim.mockResolvedValueOnce(PARSED_RECEIPT).mockResolvedValueOnce(null);
+    svc.createExpense.mockResolvedValue({ markdown: 'ok' });
+
+    await handler.handleAdd(makeCtx(), 'oid');
+    const ctx2 = makeCtx();
+    await handler.handleAdd(ctx2, 'oid');
+
+    expect(svc.createExpense).toHaveBeenCalledTimes(1);
+    expect(ctx2.reply).toHaveBeenCalledWith(expect.stringContaining('Expense expired.'));
+  });
+
+  it('does not release when a reply throws after a successful create', async () => {
+    svc.claim.mockResolvedValue(PARSED_RECEIPT);
+    svc.createExpense.mockResolvedValue({ markdown: 'ok' });
+    const ctx = makeCtx();
+    ctx.reply.mockRejectedValue(new Error('telegram down'));
+
+    await expect(handler.handleAdd(ctx, 'oid')).rejects.toThrow('telegram down');
+
+    expect(svc.release).not.toHaveBeenCalled();
   });
 });
 

@@ -32,9 +32,11 @@ interface TTSTranslations {
 
 interface TTSSettingsButtonProps {
   translations: TTSTranslations;
+  /** Show the settings label next to the icon (used in the mobile menu, where an icon alone is unclear). */
+  showLabel?: boolean;
 }
 
-export function TTSSettingsButton({ translations }: TTSSettingsButtonProps) {
+export function TTSSettingsButton({ translations, showLabel = false }: TTSSettingsButtonProps) {
   const {
     isSupported,
     isAIAvailable,
@@ -99,6 +101,7 @@ export function TTSSettingsButton({ translations }: TTSSettingsButtonProps) {
         {useAI && isAIAvailable && ttsEnabled && (
           <Sparkles className="w-3 h-3 text-purple-500" />
         )}
+        {showLabel && <span className="text-sm">{translations.settings}</span>}
       </Button>
 
       {/* Settings Popover */}

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Globe, User, LogOut, Shield, MoreVertical, HelpCircle } from 'lucide-react';
+import { Globe, User, LogOut, Shield, MoreVertical, HelpCircle, Plug, Download } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
@@ -11,11 +11,22 @@ import {
   ApiCredentialsModal,
   type ApiCredentialsTranslations,
   type TelegramLinkTranslations,
+  type PushNotificationsTranslations,
 } from '@/components/profile';
 import { HelpButton, HelpPanel, type HelpPanelTranslations } from '@/components/help';
 import { useAuth } from '@/contexts/AuthContext';
+import { useInstallPrompt } from '@/hooks/useInstallPrompt';
+import enTranslations from '@/i18n/locales/en.json';
+import plTranslations from '@/i18n/locales/pl.json';
+import ruTranslations from '@/i18n/locales/ru.json';
 
 type Locale = 'en' | 'pl' | 'ru';
+
+const pwaTranslations = {
+  en: enTranslations.pwa,
+  pl: plTranslations.pwa,
+  ru: ruTranslations.pwa,
+};
 
 const localeLabels: Record<Locale, string> = {
   en: 'EN',
@@ -31,6 +42,7 @@ export interface HeaderUserMenuProps {
   apiCredentialsTranslations: ApiCredentialsTranslations;
   helpTranslations: HelpPanelTranslations;
   telegramTranslations?: TelegramLinkTranslations;
+  pushTranslations?: PushNotificationsTranslations;
   /** Extra controls rendered inline on desktop, before the shared controls (e.g. plan badge, TTS). */
   desktopExtras?: React.ReactNode;
   /** Extra controls rendered inside the mobile "more" menu (e.g. TTS). */
@@ -52,6 +64,7 @@ export function HeaderUserMenu({
   apiCredentialsTranslations,
   helpTranslations,
   telegramTranslations,
+  pushTranslations,
   desktopExtras,
   mobileExtras,
 }: HeaderUserMenuProps) {
@@ -61,6 +74,9 @@ export function HeaderUserMenu({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   const { logout, isAdmin } = useAuth();
+  const { canPrompt, isIosSafari, isStandalone, promptInstall } = useInstallPrompt();
+  const pwaT = pwaTranslations[locale];
+  const showInstall = !isStandalone && (canPrompt || isIosSafari);
 
   // Close mobile menu on outside click
   useEffect(() => {
@@ -105,6 +121,19 @@ export function HeaderUserMenu({
         <Globe className="w-4 h-4" />
         {languageSelect}
       </div>
+
+      {showInstall && canPrompt && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => void promptInstall()}
+          className="hidden sm:flex items-center gap-1 text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100 px-3"
+          title={pwaT.install}
+          aria-label={pwaT.install}
+        >
+          <Download className="w-4 h-4" />
+        </Button>
+      )}
 
       <Button
         variant="ghost"
@@ -160,6 +189,35 @@ export function HeaderUserMenu({
               <User className="w-4 h-4" />
               {profileTranslations.title}
             </button>
+
+            {/* Integrations */}
+            <Link
+              href="/settings/integrations"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+            >
+              <Plug className="w-4 h-4" />
+              {profileTranslations.integrations || 'Integrations'}
+            </Link>
+
+            {/* Install app: native prompt where available, inline hint on iOS Safari */}
+            {showInstall && (canPrompt ? (
+              <button
+                onClick={() => { void promptInstall(); setIsMobileMenuOpen(false); }}
+                className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+              >
+                <Download className="w-4 h-4" />
+                {pwaT.install}
+              </button>
+            ) : (
+              <div className="flex items-start gap-3 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300">
+                <Download className="w-4 h-4 mt-0.5 shrink-0" />
+                <div>
+                  <div>{pwaT.install}</div>
+                  <div className="text-xs text-gray-500 dark:text-gray-400">{pwaT.iosHint}</div>
+                </div>
+              </div>
+            ))}
 
             {/* Language */}
             <div className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300">
@@ -237,6 +295,7 @@ export function HeaderUserMenu({
         onOpenChange={setIsApiCredentialsModalOpen}
         translations={apiCredentialsTranslations}
         telegramTranslations={telegramTranslations}
+        pushTranslations={pushTranslations}
       />
 
       {/* Help Panel */}

@@ -85,6 +85,8 @@ import {
   createGetTaxRegistersTool,
 } from './taxregister.tools';
 import { createGetTaxDeadlinesTool } from './tax-calendar.tools';
+import { createReminderTools } from './reminder.tools';
+import { remindersService } from '../../reminders/reminders.instance';
 import {
   createGetDocumentsTool,
   createGetDocumentDetailsTool,
@@ -203,6 +205,7 @@ export {
   createGetTaxRegistersTool,
 } from './taxregister.tools';
 export { createGetTaxDeadlinesTool } from './tax-calendar.tools';
+export { createReminderTools } from './reminder.tools';
 export {
   createGetDocumentsTool,
   createGetDocumentDetailsTool,
@@ -342,6 +345,9 @@ export function createAllTools(
 
     // Tax Calendar tool (no wFirma dependency — always available)
     createGetTaxDeadlinesTool(taxCalendarService, locale),
+
+    // Reminders tools (no wFirma dependency — always available)
+    ...createReminderTools(remindersService, userId, locale),
 
     // Biała Lista MF tool (no wFirma dependency — always available)
     createVerifyBankAccountTool(enrichmentService, userId, locale),

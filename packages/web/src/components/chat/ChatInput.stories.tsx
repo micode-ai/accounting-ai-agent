@@ -87,6 +87,17 @@ export const Default: Story = {
 };
 
 /**
+ * With the receipt photo (camera) button, enabled by passing onReceiptPhoto.
+ */
+export const WithReceiptPhoto: Story = {
+  args: {
+    translations: { ...defaultTranslations, receiptPhoto: 'Photo of a receipt' },
+    locale: 'en',
+    onReceiptPhoto: fn(),
+  },
+};
+
+/**
  * Disabled state - typically shown while the AI is processing a response.
  * The input field and buttons are not interactive.
  */

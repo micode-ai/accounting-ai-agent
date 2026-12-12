@@ -182,6 +182,10 @@ model User {
   // wFirma integration config
   wfirmaConfig Json?    @db.JsonB
 
+  // Web Push reminder preferences
+  pushRemindersEnabled Boolean @default(true)
+  pushReminderLeadDays Int     @default(3)
+
   // Timestamps
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -206,9 +210,12 @@ model User {
   referredBy        Referral?  @relation("referred_by")
   promptShortcuts      UserPromptShortcut[]
   createdOrgShortcuts  OrgPromptShortcut[] @relation("OrgShortcutCreator")
-  edoreczeniaConfig    EDoreczeniaConfig?
-  edoreczeniaLetters   EDoreczeniaLetter[]
-  edoreczeniaDeadlines EDoreczeniaDeadline[]
+  edoreczeniaConfig    EDoreczeniaConfig?
+  edoreczeniaLetters   EDoreczeniaLetter[]
+  edoreczeniaDeadlines EDoreczeniaDeadline[]
+  aiBudgetConnection   AiBudgetConnection?
+  pushSubscriptions    PushSubscription[]
+  customReminders      CustomReminder[]
 
   @@index([email])
   @@index([googleId])
@@ -300,6 +307,9 @@ model AIConversation {
   isShared       Boolean  @default(false)
   sharedAt       DateTime?
 
+  // True once a private / other-business AI Budget answer entered the thread
+  containsPrivateAiBudgetData Boolean @default(false)
+
   // Timestamps
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -337,6 +347,22 @@ model TelegramLink {
 
   @@index([telegramUserId])
   @@map("telegram_links")
+}
+
+model PushSubscription {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
 }
 
 // ============================================
@@ -909,4 +935,190 @@ model AIToolUsage {
   @@index([userId, toolName])
   @@index([userId, createdAt])
   @@map("ai_tool_usage")
+}
+
+// ============================================
+// AI BUDGET INTEGRATION
+// ============================================
+
+enum AiBudgetConnectionStatus {
+  active
+  needs_reconnect
+  revoked
+}
+
+enum AiBudgetLabel {
+  company
+  other_business
+  private
+}
+
+enum AiBudgetLabelSource {
+  auto
+  manual
+}
+
+model AiBudgetConnection {
+  id                   String                   @id @default(uuid()) @db.Uuid
+  userId               String                   @unique @db.Uuid
+  accessTokenEnc       String?                  @db.Text
+  refreshTokenEnc      String?                  @db.Text
+  accessTokenExpiresAt DateTime?
+  scope                String?
+  status               AiBudgetConnectionStatus @default(active)
+  statusChangedAt      DateTime                 @default(now())
+  needsCompanyChoice   Boolean                  @default(false)
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
+
+  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accounts AiBudgetAccount[]
+
+  @@map("ai_budget_connections")
+}
+
+model AiBudgetAccount {
+  id             String              @id @default(uuid()) @db.Uuid
+  connectionId   String              @db.Uuid
+  userId         String              @db.Uuid
+  externalId     String
+  name           String
+  type           String
+  currency       String              @db.VarChar(3)
+  access         String
+  active         Boolean             @default(true)
+  inactiveReason String?
+  label          AiBudgetLabel
+  labelSource    AiBudgetLabelSource @default(auto)
+  syncCursor     String?             @db.Text
+  syncGeneration Int                 @default(0)
+  lastSyncedAt   DateTime?
+  lastSyncError  String?
+  fullResyncAt   DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  connection AiBudgetConnection                  @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  expenses   AiBudgetExpense[]
+  dismissals AiBudgetReconciliationDismissal[]
+
+  @@unique([connectionId, externalId])
+  @@index([userId])
+  @@map("ai_budget_accounts")
+}
+
+// Company account mirror only; private and other-business data is never stored here.
+model AiBudgetExpense {
+  id                String   @id @default(uuid()) @db.Uuid
+  accountId         String   @db.Uuid
+  externalId        String
+  amount            Decimal  @db.Decimal(14, 2)
+  currency          String   @db.VarChar(3)
+  date              DateTime @db.Date
+  categoryId        String?
+  categorySplits    Json     @default("[]") @db.JsonB
+  merchant          String?
+  description       String?
+  isDebt            Boolean  @default(false)
+  isSplitReceivable Boolean  @default(false)
+  remoteUpdatedAt   DateTime
+  syncGeneration    Int      @default(0)
+
+  account AiBudgetAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, externalId])
+  @@index([accountId, date])
+  @@map("ai_budget_expenses")
+}
+
+model AiBudgetReconciliationDismissal {
+  id                String   @id @default(uuid()) @db.Uuid
+  accountId         String   @db.Uuid
+  externalExpenseId String
+  reason            String?
+  createdAt         DateTime @default(now())
+
+  account AiBudgetAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, externalExpenseId])
+  @@map("ai_budget_reconciliation_dismissals")
+}
+
+enum ReminderScopeType {
+  user
+  organization
+}
+
+enum ReminderStatusValue {
+  done
+  paid
+  suggested
+  open
+}
+
+enum ReminderStatusSource {
+  manual
+  ai_budget
+}
+
+enum ReminderRepeat {
+  none
+  monthly
+}
+
+model ReminderStatus {
+  id                  String               @id @default(uuid()) @db.Uuid
+  scopeType           ReminderScopeType
+  scopeId             String               @db.Uuid
+  itemKey             String
+  status              ReminderStatusValue
+  source              ReminderStatusSource
+  evidence            Json?
+  dismissedExpenseIds String[]             @default([])
+  setByUserId         String?              @db.Uuid
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  @@unique([scopeType, scopeId, itemKey])
+  @@index([scopeType, scopeId])
+  @@map("reminder_statuses")
+}
+
+model ReminderRuleOptOut {
+  id          String            @id @default(uuid()) @db.Uuid
+  scopeType   ReminderScopeType
+  scopeId     String            @db.Uuid
+  ruleGroup   String
+  setByUserId String            @db.Uuid
+  createdAt   DateTime          @default(now())
+
+  @@unique([scopeType, scopeId, ruleGroup])
+  @@map("reminder_rule_opt_outs")
+}
+
+model ReminderHint {
+  id          String            @id @default(uuid()) @db.Uuid
+  scopeType   ReminderScopeType
+  scopeId     String            @db.Uuid
+  hintKey     String
+  dismissedAt DateTime          @default(now())
+
+  @@unique([scopeType, scopeId, hintKey])
+  @@map("reminder_hints")
+}
+
+model CustomReminder {
+  id        String         @id @default(uuid()) @db.Uuid
+  userId    String         @db.Uuid
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String         @db.VarChar(120)
+  note      String?        @db.VarChar(500)
+  date      DateTime       @db.Date
+  repeat    ReminderRepeat @default(none)
+  deletedAt DateTime?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@index([userId, deletedAt])
+  @@map("custom_reminders")
 }

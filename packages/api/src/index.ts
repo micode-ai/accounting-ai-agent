@@ -5,6 +5,10 @@ import './config/env';
 import { initSentry, Sentry } from './lib/sentry';
 initSentry();
 
+// LangSmith traces never carry AI Budget data: install the redacting client before any chat runs.
+import { installTraceRedaction } from './services/ai-chat/trace-redaction';
+installTraceRedaction();
+
 import express, { Application, Request, Response } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -20,6 +24,8 @@ import adminRoutes from './routes/admin.routes';
 import subscriptionRoutes from './routes/subscription.routes';
 import webhookRoutes from './routes/webhook.routes';
 import ttsRoutes from './routes/tts.routes';
+import pushRoutes from './routes/push.routes';
+import ocrRoutes from './routes/ocr.routes';
 import hrRoutes from './routes/hr.routes';
 import ksefRoutes from './routes/ksef.routes';
 import dashboardRoutes from './routes/dashboard.routes';
@@ -28,11 +34,18 @@ import organizationRoutes from './routes/organization.routes';
 import referralRoutes from './routes/referral.routes';
 import telegramBotRoutes from './routes/telegram-bot.routes';
 import taxCalendarRoutes from './routes/tax-calendar.routes';
+import remindersRoutes from './routes/reminders.routes';
 import promptShortcutRoutes from './routes/prompt-shortcut.routes';
 import orgPromptShortcutRoutes from './routes/org-prompt-shortcut.routes';
 import edoreczeniaRoutes from './routes/edoreczenia.routes';
-import { telegramBotService, taxDeadlineReminderService } from './services/telegram-bot';
 import { mailboxPoller, edoreczeniaReminderService } from './services/edoreczenia';
+import aiBudgetRoutes from './routes/ai-budget.routes';
+import { aiBudget } from './services/ai-budget/ai-budget.instance';
+import { AiBudgetSyncJob } from './services/ai-budget/ai-budget-sync.job';
+import { reminderPaymentSync } from './services/reminders/reminder-payment-sync.instance';
+import { redis } from './lib/redis';
+import { telegramBotService } from './services/telegram-bot';
+import { taxDeadlineReminderService } from './services/notifications';
 import { globalRateLimiter } from './middleware/rate-limiter.middleware';
 import { auditLogMiddleware } from './middleware/audit-log.middleware';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.middleware';
@@ -40,6 +53,8 @@ import { logger } from './utils/logger';
 import { seedHelpTopicsIfEmpty } from './services/help-seed.service';
 import { ksefStatusPoller } from './services/ksef';
 import { healthMonitorService } from './services/health';
+
+const aiBudgetSyncJob = aiBudget ? new AiBudgetSyncJob({ repo: aiBudget.repo, accounts: aiBudget.accounts, sync: aiBudget.sync, redis, afterCompanySync: async (userId) => { await reminderPaymentSync?.runForUser(userId); } }) : null;
 
 const app: Application = express();
 const PORT = process.env.PORT || 3011;
@@ -121,6 +136,12 @@ app.use('/api/subscription', subscriptionRoutes);
 // TTS routes (text-to-speech)
 app.use('/api/tts', ttsRoutes);
 
+// Web Push routes (subscriptions, preferences)
+app.use('/api/push', pushRoutes);
+
+// Receipt photo -> expense (web chat)
+app.use('/api/ocr', ocrRoutes);
+
 // HR routes (employees, contracts, payroll, absences)
 app.use('/api/hr', hrRoutes);
 
@@ -144,6 +165,7 @@ app.use('/api/telegram', telegramBotRoutes);
 
 // Tax calendar routes (upcoming deadlines widget)
 app.use('/api/tax-calendar', taxCalendarRoutes);
+app.use('/api/reminders', remindersRoutes);
 
 // Prompt shortcut routes (saved AI prompt shortcuts)
 app.use('/api/ai/shortcuts', promptShortcutRoutes);
@@ -151,8 +173,10 @@ app.use('/api/ai/shortcuts', promptShortcutRoutes);
 // Org shared prompt shortcuts (org admin manages, all members read)
 app.use('/api/organization/shortcuts', orgPromptShortcutRoutes);
 
-// E-Doręczenia (government e-Delivery mailbox: letters, deadlines, onboarding)
-app.use('/api/edoreczenia', edoreczeniaRoutes);
+// E-Doręczenia (government e-Delivery mailbox: letters, deadlines, onboarding)
+app.use('/api/edoreczenia', edoreczeniaRoutes);
+// AI Budget integration (OAuth connect/callback, status, labels, sync)
+app.use('/api/integrations/ai-budget', aiBudgetRoutes);
 
 // 404 handler
 app.use(notFoundHandler);
@@ -178,12 +202,14 @@ const server = app.listen(PORT, async () => {
   // Start health monitor (periodic dependency snapshot + alerting)
   healthMonitorService.start();
 
-  // Start tax deadline reminder service (proactive Telegram notifications)
+  // Start tax deadline reminder service (proactive Telegram + Web Push notifications)
   taxDeadlineReminderService.start();
 
-  // Start e-Doręczenia mailbox poller + escalating deadline reminders
-  mailboxPoller.start();
-  edoreczeniaReminderService.start();
+  // Start e-Doręczenia mailbox poller + escalating deadline reminders
+  mailboxPoller.start();
+  edoreczeniaReminderService.start();
+  // AI Budget: 15-minute mirror sync + 30-day reconnect cleanup (only when the integration is configured)
+  aiBudgetSyncJob?.start();
 
   // Start Telegram chatbot
   if (telegramBotService.isInitialized()) {
@@ -212,8 +238,9 @@ const shutdown = () => {
   ksefStatusPoller.stop();
   healthMonitorService.stop();
   taxDeadlineReminderService.stop();
-  mailboxPoller.stop();
-  edoreczeniaReminderService.stop();
+  mailboxPoller.stop();
+  edoreczeniaReminderService.stop();
+  aiBudgetSyncJob?.stop();
   telegramBotService.stop();
   server.close(() => {
     logger.info('Server closed');

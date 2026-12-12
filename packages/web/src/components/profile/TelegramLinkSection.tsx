@@ -116,8 +116,8 @@ export function TelegramLinkSection({ translations: t }: TelegramLinkSectionProp
       {status?.linked ? (
         /* Linked state */
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
               <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
                 <Check className="h-3 w-3" />
                 {t.linked}
@@ -131,7 +131,7 @@ export function TelegramLinkSection({ translations: t }: TelegramLinkSectionProp
               size="sm"
               onClick={() => unlinkMutation.mutate()}
               disabled={unlinkMutation.isPending}
-              className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
+              className="shrink-0 whitespace-nowrap text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
             >
               <Unlink className="h-4 w-4 mr-1" />
               {unlinkMutation.isPending ? '...' : t.unlinkButton}

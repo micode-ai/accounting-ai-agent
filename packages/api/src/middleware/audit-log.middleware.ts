@@ -11,6 +11,8 @@ const SKIP_PATH_PREFIXES = [
   '/api/auth/logout',
   '/api/webhooks',
   '/api/tts',
+  // Body carries push subscription secrets (endpoint capability URL + keys).
+  '/api/push/subscriptions',
   '/health',
 ];
 
@@ -51,7 +53,10 @@ export const auditLogMiddleware = (
     return next();
   }
 
-  if (SKIP_PATH_PREFIXES.some((prefix) => req.path.startsWith(prefix))) {
+  // Mounted at '/api', where req.path is relative to the mount point: match on the full path,
+  // lower-cased because Express routing is case-insensitive.
+  const fullPath = `${req.baseUrl}${req.path}`.toLowerCase();
+  if (SKIP_PATH_PREFIXES.some((prefix) => fullPath.startsWith(prefix))) {
     return next();
   }
 

@@ -4,6 +4,8 @@ import React, { useRef, useEffect } from 'react';
 import { Loader2, Bot } from 'lucide-react';
 import { MessageBubble } from './MessageBubble';
 import { ChatMessage } from '@/hooks/useChat';
+import type { ReceiptTranslations } from './ReceiptActions';
+import type { OcrLocale } from '@/lib/api/ocr';
 
 interface MessagesTranslations {
   emptyTitle: string;
@@ -46,6 +48,16 @@ interface MessageListProps {
   suggestionsTranslations: SuggestionsTranslations;
   ttsTranslations: TTSTranslations;
   onSuggestionClick?: (text: string) => void;
+  /** Receipt-card context (current user, conversation, locale, strings). */
+  receiptContext?: {
+    currentUserId?: string;
+    conversationId: string | null;
+    locale: OcrLocale;
+    translations: ReceiptTranslations;
+  };
+  /** True while a receipt photo is being uploaded/recognized. */
+  isRecognizingReceipt?: boolean;
+  recognizingText?: string;
 }
 
 export function MessageList({
@@ -57,6 +69,9 @@ export function MessageList({
   suggestionsTranslations,
   ttsTranslations,
   onSuggestionClick,
+  receiptContext,
+  isRecognizingReceipt,
+  recognizingText,
 }: MessageListProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -82,7 +97,7 @@ export function MessageList({
     suggestionsTranslations.taxDeadlines,
   ];
 
-  if (messages.length === 0) {
+  if (messages.length === 0 && !isRecognizingReceipt) {
     return (
       <div className="flex flex-col items-center justify-center h-full px-4 text-center">
         <div className="w-16 h-16 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center mb-4">
@@ -110,6 +125,11 @@ export function MessageList({
     );
   }
 
+  // Only the latest reminder answer shows the live list; older answers stay plain text.
+  const lastRemindersMessageId = [...messages]
+    .reverse()
+    .find(m => m.role === 'assistant' && m.metadata?.reminders === true)?.id;
+
   return (
     <div className="h-full overflow-y-auto px-4 py-4">
       <div className="max-w-3xl mx-auto space-y-4">
@@ -120,11 +140,13 @@ export function MessageList({
             translations={{ toolsUsed: translations.toolsUsed }}
             toolsTranslations={toolsTranslations}
             ttsTranslations={ttsTranslations}
+            receiptContext={receiptContext}
+            showReminders={message.id === lastRemindersMessageId}
           />
         ))}
 
         {/* Loading indicator */}
-        {isLoading && (
+        {(isLoading || isRecognizingReceipt) && (
           <div className="flex items-start gap-3">
             <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center flex-shrink-0">
               <Bot className="w-5 h-5 text-blue-600 dark:text-blue-400" />
@@ -132,7 +154,7 @@ export function MessageList({
             <div className="bg-white dark:bg-gray-800 rounded-2xl rounded-tl-none px-4 py-3 shadow-sm border border-gray-100 dark:border-gray-700">
               <div className="flex items-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin text-gray-400" />
-                <span className="text-gray-500 dark:text-gray-400 text-sm">{translations.thinking}</span>
+                <span className="text-gray-500 dark:text-gray-400 text-sm">{isRecognizingReceipt && recognizingText ? recognizingText : translations.thinking}</span>
               </div>
             </div>
           </div>

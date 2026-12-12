@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axios, { AxiosError } from 'axios';
 import { API_URL } from '@/lib/config';
@@ -23,6 +23,41 @@ function extractErrorMessage(error: unknown): string {
     return error.message;
   }
   return 'UNKNOWN_ERROR';
+}
+
+// True when the request never got an HTTP response (connection dropped,
+// app backgrounded on mobile, timeout). The server may still have processed it.
+export function isConnectionDrop(error: unknown): boolean {
+  return axios.isAxiosError(error) && !error.response;
+}
+
+/** How long to keep looking for a reply that was saved after the connection dropped. */
+export const RECOVERY_TIMEOUT_MS = 90_000;
+export const RECOVERY_POLL_MS = 3_000;
+
+/**
+ * Did the server save the reply to `content` after the connection dropped?
+ * Looks for the user message at or after `baseline` followed by an assistant reply.
+ */
+export function findRecoveredReply(
+  messages: ChatMessage[],
+  baseline: number,
+  content: string
+): boolean {
+  for (let i = baseline; i < messages.length; i++) {
+    const m = messages[i];
+    if (m.role === 'user' && m.content.trim() === content.trim()) {
+      return messages.slice(i + 1).some((next) => next.role === 'assistant');
+    }
+  }
+  return false;
+}
+
+interface PendingRecovery {
+  conversationId: string;
+  content: string;
+  baseline: number;
+  startedAt: number;
 }
 
 // ============================================
@@ -48,6 +83,13 @@ export interface ChatMessage {
       prompt: number;
       completion: number;
     };
+    receipt?: {
+      ocrId: string;
+      ownerId: string;
+      status: 'pending' | 'added' | 'cancelled' | 'expired';
+    };
+    /** Answer used a reminder tool: the live reminder list is shown under it. */
+    reminders?: boolean;
   };
 }
 
@@ -67,6 +109,7 @@ export interface Conversation {
   createdAt: string;
   updatedAt: string;
   isShared?: boolean;
+  containsPrivateAiBudgetData?: boolean;
   ownerName?: string;
 }
 
@@ -79,6 +122,7 @@ export interface ConversationDetail {
   createdAt: string;
   updatedAt: string;
   isShared?: boolean;
+  containsPrivateAiBudgetData?: boolean;
   organizationId?: string;
   ownerName?: string;
 }
@@ -171,6 +215,11 @@ export function useChat() {
   const [pendingMessage, setPendingMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [latestTTS, setLatestTTS] = useState<TTSMetadata | null>(null);
+  // Set when a send lost its connection: we keep the message on screen and poll
+  // the conversation until the server-saved reply shows up (no duplicate resend).
+  const [recovery, setRecovery] = useState<PendingRecovery | null>(null);
+  const recoveryRef = useRef<PendingRecovery | null>(null);
+  recoveryRef.current = recovery;
 
   // Fetch conversations list
   const {
@@ -219,10 +268,12 @@ export function useChat() {
       provider?: 'openai' | 'google';
       ttsEnabled?: boolean;
     }) => sendMessage(conversationId, content, provider, ttsEnabled),
-    onMutate: async ({ content }) => {
+    onMutate: async ({ conversationId, content }) => {
       // Optimistic update: show user message immediately
       setPendingMessage(content);
       setErrorMessage(null);
+      const cached = queryClient.getQueryData<ConversationDetail>(['conversation', conversationId]);
+      return { baseline: cached?.messages?.length ?? 0 };
     },
     onSuccess: (data) => {
       setPendingMessage(null);
@@ -235,8 +286,24 @@ export function useChat() {
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
       // Refresh usage data (wFirma/AI message counters may have changed)
       queryClient.invalidateQueries({ queryKey: ['subscription-usage'] });
+      // The AI may have changed reminders: refresh the in-chat list and the sidebar
+      if (data.assistantMessage?.metadata?.reminders) {
+        queryClient.invalidateQueries({ queryKey: ['reminders'] });
+        queryClient.invalidateQueries({ queryKey: ['tax-deadlines-upcoming'] });
+      }
     },
-    onError: (error) => {
+    onError: (error, { conversationId, content }, context) => {
+      if (isConnectionDrop(error)) {
+        // The server keeps working after the client disconnects and saves the reply.
+        // Keep the message visible and wait for that reply instead of inviting a resend.
+        setRecovery({
+          conversationId,
+          content,
+          baseline: context?.baseline ?? 0,
+          startedAt: Date.now(),
+        });
+        return;
+      }
       setPendingMessage(null);
       setErrorMessage(extractErrorMessage(error));
     },
@@ -284,6 +351,50 @@ export function useChat() {
     },
   });
 
+  // Poll for the reply of a send whose connection dropped
+  useEffect(() => {
+    if (!recovery) return;
+    let cancelled = false;
+
+    const finish = (error: string | null) => {
+      if (cancelled || recoveryRef.current !== recovery) return;
+      setRecovery(null);
+      setPendingMessage(null);
+      setErrorMessage(error);
+    };
+
+    const check = async () => {
+      try {
+        const detail = await fetchConversation(recovery.conversationId);
+        if (cancelled) return;
+        if (findRecoveredReply(detail.messages || [], recovery.baseline, recovery.content)) {
+          queryClient.setQueryData(['conversation', recovery.conversationId], detail);
+          queryClient.invalidateQueries({ queryKey: ['conversations'] });
+          queryClient.invalidateQueries({ queryKey: ['subscription-usage'] });
+          finish(null);
+          return;
+        }
+      } catch {
+        // Still offline: keep trying until the deadline
+      }
+      if (Date.now() - recovery.startedAt >= RECOVERY_TIMEOUT_MS) {
+        finish('NETWORK_ERROR');
+      }
+    };
+
+    const interval = setInterval(check, RECOVERY_POLL_MS);
+    // Check right away when the app comes back to the foreground
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') check();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [recovery, queryClient]);
+
   // Auto-select first conversation or create new one
   useEffect(() => {
     if (!currentConversationId && conversations.length > 0 && !isLoadingConversations) {
@@ -318,8 +429,9 @@ export function useChat() {
   );
 
   // Create new conversation handler
-  const handleCreateConversation = useCallback(async () => {
-    await createConversationMutation.mutateAsync(undefined);
+  const handleCreateConversation = useCallback(async (): Promise<string> => {
+    const created = await createConversationMutation.mutateAsync(undefined);
+    return created.id;
   }, [createConversationMutation]);
 
   // Select conversation handler
@@ -374,7 +486,8 @@ export function useChat() {
     sharedConversations,
 
     // Loading states
-    isLoading: sendMessageMutation.isPending,
+    isLoading: sendMessageMutation.isPending || recovery !== null,
+    isRecovering: recovery !== null,
     isLoadingConversations,
     isLoadingConversation,
     isCreatingConversation: createConversationMutation.isPending,

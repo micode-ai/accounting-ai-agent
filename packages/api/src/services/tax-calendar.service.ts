@@ -7,6 +7,7 @@ import {
   TaxDeadline,
   TaxDeadlineFilters,
   TaxDeadlineRule,
+  TaxPeriod,
 } from '../types/tax-calendar.types';
 import { getTaxCalendarTranslations, Locale } from '../i18n';
 
@@ -125,6 +126,45 @@ function shiftToBusinessDay(date: Date, holidays: Set<string>): Date {
 }
 
 // ============================================
+// RULE KEY / GROUP / TAX PERIOD HELPERS
+// ============================================
+
+const RULE_GROUP_MAP: Record<string, string> = {
+  'vat-7': 'vat-7',
+  'vat-ue': 'vat-ue',
+  'zus': 'zus',
+  'pit-4': 'pit-4',
+  'pit-4r': 'pit-4',
+  'pit-8ar': 'pit-8ar',
+  'pit-11': 'pit-11',
+  'cit': 'cit',
+  'cit-8': 'cit',
+};
+
+/** Opt-out groups in display order */
+export const RULE_GROUPS: readonly string[] = ['vat-7', 'vat-ue', 'zus', 'pit-4', 'pit-8ar', 'pit-11', 'cit'];
+
+/** Map a rule key (slug in the deadline id) to its opt-out group; unknown keys map to themselves */
+export function ruleGroupOf(ruleKey: string): string {
+  return RULE_GROUP_MAP[ruleKey] ?? ruleKey;
+}
+
+/**
+ * Tax period a deadline settles: monthly rules cover the previous month of the
+ * rule month, annual rules the previous year. The year is read from the id
+ * (`<slug>-YYYY-MM-DD`, parsed from the end as the slug may contain dashes).
+ */
+export function taxPeriodOf(d: Pick<TaxDeadline, 'frequency' | 'ruleMonth'> & { id: string }): TaxPeriod {
+  const match = /-(\d{4})-\d{2}-\d{2}$/.exec(d.id);
+  if (!match) throw new Error(`Invalid tax deadline id: ${d.id}`);
+  const year = parseInt(match[1], 10);
+  if (d.frequency === 'annual') return { kind: 'year', year: year - 1 };
+  return d.ruleMonth === 1
+    ? { kind: 'month', year: year - 1, month: 12 }
+    : { kind: 'month', year, month: d.ruleMonth - 1 };
+}
+
+// ============================================
 // SERVICE
 // ============================================
 
@@ -157,11 +197,14 @@ export class TaxCalendarService {
         const rawDate = new Date(year, m - 1, rule.day);
         const date = shiftToBusinessDay(rawDate, holidays);
 
+        const ruleKey = rule.name.toLowerCase().replace(/[^a-z0-9]/g, '-');
         deadlines.push({
           // Day is part of the id so distinct obligations that share a name and
           // month (e.g. monthly PIT-8AR on the 20th vs annual PIT-8AR on the
           // 31st of January) get unique ids.
-          id: `${rule.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${year}-${String(m).padStart(2, '0')}-${String(rule.day).padStart(2, '0')}`,
+          id: `${ruleKey}-${year}-${String(m).padStart(2, '0')}-${String(rule.day).padStart(2, '0')}`,
+          ruleKey,
+          ruleMonth: m,
           name: rule.name,
           description: descriptions[rule.descriptionKey] || rule.name,
           date,

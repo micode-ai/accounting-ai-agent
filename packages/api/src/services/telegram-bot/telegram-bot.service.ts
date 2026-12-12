@@ -20,6 +20,8 @@ import { WFirmaCacheService } from '../wfirma-cache.service';
 import { TelegramRateLimiter } from './rate-limiter';
 import { OcrFlowHandler } from './ocr-flow-handler';
 import { AIChatRouter } from './ai-chat-router';
+import { ReminderActionsHandler } from './reminder-actions';
+import { remindersService } from '../reminders/reminders.instance';
 
 const RATE_LIMIT_WINDOW_SECONDS = 60;
 const RATE_LIMIT_MAX_MESSAGES = 10;
@@ -30,6 +32,7 @@ export class TelegramBotService {
   private readonly rateLimiter: TelegramRateLimiter;
   private readonly ocrFlowHandler: OcrFlowHandler;
   private readonly aiChatRouter: AIChatRouter;
+  private readonly reminderActions: ReminderActionsHandler;
   private initialized = false;
 
   constructor(
@@ -40,7 +43,8 @@ export class TelegramBotService {
   ) {
     this.rateLimiter = new TelegramRateLimiter(redis, RATE_LIMIT_WINDOW_SECONDS, RATE_LIMIT_MAX_MESSAGES);
     this.ocrFlowHandler = new OcrFlowHandler({ wfirmaFactory, enrichmentService, cacheService });
-    this.aiChatRouter = new AIChatRouter(aiChatService);
+    this.reminderActions = new ReminderActionsHandler({ remindersService, redis });
+    this.aiChatRouter = new AIChatRouter(aiChatService, this.reminderActions);
 
     const token = process.env.TELEGRAM_CHATBOT_TOKEN;
     if (!token) {
@@ -287,6 +291,11 @@ export class TelegramBotService {
       }
       if (data.startsWith('ocr:cancel:')) {
         await this.ocrFlowHandler.handleCancel(ctx, data.substring('ocr:cancel:'.length));
+        return;
+      }
+
+      if (data.startsWith('rem:')) {
+        await this.reminderActions.handleCallback(ctx, data);
         return;
       }
 

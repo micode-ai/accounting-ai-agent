@@ -19,12 +19,12 @@ interface StatCardProps {
 
 function StatCard({ label, value, icon, color }: StatCardProps) {
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 flex items-center gap-4">
-      <div className={`p-3 rounded-lg ${color}`}>
+    <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-3 sm:p-4 flex items-center gap-3 sm:gap-4">
+      <div className={`p-2 sm:p-3 rounded-lg shrink-0 ${color}`}>
         {icon}
       </div>
-      <div>
-        <p className="text-sm text-gray-500 dark:text-gray-400">{label}</p>
+      <div className="min-w-0">
+        <p className="text-sm text-gray-500 truncate dark:text-gray-400">{label}</p>
         <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">{value}</p>
       </div>
     </div>
@@ -38,7 +38,7 @@ export function KSeFDashboard() {
 
   if (isLoadingStatistics) {
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         {Array.from({ length: 6 }).map((_, i) => (
           <div key={i} className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 h-20 animate-pulse" />
         ))}
@@ -50,7 +50,7 @@ export function KSeFDashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         <StatCard
           label={t.sent}
           value={statistics.totalSent}
