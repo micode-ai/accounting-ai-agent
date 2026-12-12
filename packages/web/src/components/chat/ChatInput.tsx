@@ -137,6 +137,23 @@ export function ChatInput({
     receipt: translations.receiptPhoto ?? 'Receipt photo',
     statement: 'Financial statement (XML)',
   };
+  const attachMenuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!attachMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAttachMenuOpen(false);
+    };
+    const onPointerDown = (e: MouseEvent) => {
+      if (!attachMenuRef.current?.contains(e.target as Node)) setAttachMenuOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onPointerDown);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onPointerDown);
+    };
+  }, [attachMenuOpen]);
+
   const hasAttach = Boolean(onReceiptPhoto || onStatementFile);
   const hasAttachMenu = Boolean(onStatementFile);
 
@@ -225,7 +242,7 @@ export function ChatInput({
               </button>
             )}
             {hasAttachMenu && (
-              <div className="relative">
+              <div className="relative" ref={attachMenuRef}>
                 <button
                   type="button"
                   onClick={() => setAttachMenuOpen((open) => !open)}
