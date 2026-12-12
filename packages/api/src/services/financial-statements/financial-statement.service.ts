@@ -217,6 +217,15 @@ export class FinancialStatementService {
     return rows.map((r: any) => ({ ...toSummary(r, storedWarnings(r)), parsed: r.parsed as ParsedStatement }));
   }
 
+  async getById(userId: string, id: string): Promise<StatementSummary & { parsed: ParsedStatement }> {
+    const scope = await resolveDataScope(this.prisma, userId);
+    const row = await (this.prisma as any).financialStatement.findUnique({ where: { id } });
+    if (!row || row.scopeType !== scope.type || row.scopeId !== scope.id) {
+      throw new StatementAccessError('not_found');
+    }
+    return { ...toSummary(row, storedWarnings(row)), parsed: row.parsed as ParsedStatement };
+  }
+
   async compare(userId: string, years: number[], nip?: string): Promise<StatementSummary[]> {
     const scope = await resolveDataScope(this.prisma, userId);
     const rows = await (this.prisma as any).financialStatement.findMany({

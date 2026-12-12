@@ -45,6 +45,28 @@
     "notes": "Uwagi",
     "confirmHint": "Sprawdź kwoty — jeśli wszystko się zgadza, kliknij przycisk poniżej, aby dodać do wFirma."
   },
+  "financialStatements": {
+    "invalidFile": "Prześlij plik XML ze sprawozdaniem finansowym (e-Sprawozdanie).",
+    "fileTooLarge": "Plik jest za duży (maks. 5 MB).",
+    "invalidXml": "Nie udało się odczytać pliku XML. Sprawdź, czy plik nie jest uszkodzony.",
+    "unsupportedFormat": "To nie jest obsługiwane sprawozdanie finansowe (e-Sprawozdanie).",
+    "missingPeriod": "W pliku brakuje okresu sprawozdawczego.",
+    "notAllowed": "Nie masz uprawnień do tej operacji na sprawozdaniu.",
+    "notFound": "Nie znaleziono sprawozdania.",
+    "warnBalanceMismatch": "Suma aktywów nie zgadza się z sumą pasywów.",
+    "warnNetResultNotFound": "Nie znaleziono wyniku netto w sprawozdaniu.",
+    "warnNipMismatch": "NIP ze sprawozdania różni się od NIP firmy w wFirma.",
+    "warnPriorYearMismatch": "Dane za rok poprzedni różnią się od wcześniej przesłanego sprawozdania.",
+    "colItem": "Pozycja",
+    "colCurrent": "Rok bieżący",
+    "colPrevious": "Rok poprzedni",
+    "colChange": "Zmiana",
+    "headingRzis": "Rachunek zysków i strat",
+    "headingBilans": "Bilans",
+    "noStatements": "Brak przesłanych sprawozdań finansowych.",
+    "chooseCompany": "Sprawozdania dotyczą kilku firm. Wskaż, o którą chodzi (NIP).",
+    "errorFetch": "Nie udało się pobrać sprawozdań finansowych."
+  },
   "contractor": {
     "notFound": "Nie znaleziono kontrahentów.",
     "contractorsTitle": "Kontrahenci",

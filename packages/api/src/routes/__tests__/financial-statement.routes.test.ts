@@ -1,0 +1,155 @@
+import express from 'express';
+import request from 'supertest';
+
+const mockSvc = { upload: jest.fn(), list: jest.fn(), getById: jest.fn(), delete: jest.fn() };
+const mockUserFind = jest.fn();
+let authed = true;
+
+jest.mock('../../services/financial-statements/financial-statement.instance', () => ({
+  financialStatementService: mockSvc,
+}));
+jest.mock('../../lib/prisma', () => ({
+  prisma: { user: { findUnique: (...a: unknown[]) => mockUserFind(...a) } },
+}));
+jest.mock('../../middleware/rate-limiter.middleware', () => ({
+  rateLimiter: () => (_q: unknown, _s: unknown, n: () => void) => n(),
+}));
+jest.mock('../../middleware/auth.middleware', () => ({
+  authenticate: (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (!authed) {
+      res.status(401).json({ success: false, error: 'unauthorized' });
+      return;
+    }
+    req.user = { userId: 'u1', email: 'x@y.z', role: 'user' };
+    next();
+  },
+}));
+jest.mock('../../utils/logger', () => ({
+  logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
+}));
+
+import financialStatementRoutes from '../financial-statement.routes';
+import { StatementParseError } from '../../services/financial-statements/statement.types';
+import { StatementAccessError } from '../../services/financial-statements/financial-statement.service';
+
+const app = express();
+app.use(express.json());
+app.use('/api/financial-statements', financialStatementRoutes);
+
+const ID = '11111111-1111-4111-8111-111111111111';
+const xml = Buffer.from('<?xml version="1.0" encoding="UTF-8"?><JednostkaMikro/>', 'utf8');
+
+beforeEach(() => {
+  authed = true;
+  Object.values(mockSvc).forEach((m) => m.mockReset());
+  mockUserFind.mockReset();
+  mockUserFind.mockResolvedValue({ locale: 'pl' });
+});
+
+describe('financial-statement routes', () => {
+  it('upload .xml with text/xml -> 200 and service gets text + file name', async () => {
+    mockSvc.upload.mockResolvedValue({ id: ID });
+    const res = await request(app)
+      .post('/api/financial-statements/upload')
+      .attach('file', xml, { filename: 'sprawozdanie.xml', contentType: 'text/xml' });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ success: true, data: { id: ID } });
+    expect(mockSvc.upload).toHaveBeenCalledWith('u1', xml.toString('utf8'), 'sprawozdanie.xml');
+  });
+
+  it('upload non-xml file -> 400 invalid_file', async () => {
+    const res = await request(app)
+      .post('/api/financial-statements/upload')
+      .attach('file', Buffer.from('89504e47', 'hex'), { filename: 'a.png', contentType: 'image/png' });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('invalid_file');
+    expect(mockSvc.upload).not.toHaveBeenCalled();
+  });
+
+  it('upload without file -> 400 invalid_file', async () => {
+    const res = await request(app).post('/api/financial-statements/upload');
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('invalid_file');
+  });
+
+  it('upload 6 MB -> 413 file_too_large', async () => {
+    const res = await request(app)
+      .post('/api/financial-statements/upload')
+      .attach('file', Buffer.alloc(6 * 1024 * 1024, 'a'), { filename: 'big.xml', contentType: 'text/xml' });
+    expect(res.status).toBe(413);
+    expect(res.body.error).toBe('file_too_large');
+    expect(mockSvc.upload).not.toHaveBeenCalled();
+  });
+
+  it('unsupported_format from service -> 422 with localized message', async () => {
+    mockSvc.upload.mockRejectedValue(new StatementParseError('unsupported_format'));
+    const res = await request(app)
+      .post('/api/financial-statements/upload')
+      .attach('file', xml, { filename: 'a.xml', contentType: 'application/xml' });
+    expect(res.status).toBe(422);
+    expect(res.body.error).toBe('unsupported_format');
+    expect(res.body.message).toBe('To nie jest obsługiwane sprawozdanie finansowe (e-Sprawozdanie).');
+  });
+
+  it('message follows the user locale', async () => {
+    mockUserFind.mockResolvedValue({ locale: 'en' });
+    mockSvc.upload.mockRejectedValue(new StatementParseError('invalid_xml'));
+    const res = await request(app)
+      .post('/api/financial-statements/upload')
+      .attach('file', xml, { filename: 'a.xml', contentType: 'text/xml' });
+    expect(res.status).toBe(422);
+    expect(res.body.message).toMatch(/Could not read/);
+  });
+
+  it('not_allowed from service -> 403', async () => {
+    mockSvc.upload.mockRejectedValue(new StatementAccessError('not_allowed'));
+    const res = await request(app)
+      .post('/api/financial-statements/upload')
+      .attach('file', xml, { filename: 'a.xml', contentType: 'text/xml' });
+    expect(res.status).toBe(403);
+    expect(res.body.error).toBe('not_allowed');
+  });
+
+  it('unauthenticated -> 401', async () => {
+    authed = false;
+    const res = await request(app).get('/api/financial-statements');
+    expect(res.status).toBe(401);
+  });
+
+  it('GET / returns list', async () => {
+    mockSvc.list.mockResolvedValue([{ id: ID }]);
+    const res = await request(app).get('/api/financial-statements');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ success: true, data: [{ id: ID }] });
+    expect(mockSvc.list).toHaveBeenCalledWith('u1');
+  });
+
+  it('GET /:id returns row; not_found -> 404; non-uuid -> 400', async () => {
+    mockSvc.getById.mockResolvedValueOnce({ id: ID });
+    const ok = await request(app).get(`/api/financial-statements/${ID}`);
+    expect(ok.status).toBe(200);
+    expect(ok.body.data).toEqual({ id: ID });
+
+    mockSvc.getById.mockRejectedValueOnce(new StatementAccessError('not_found'));
+    const nf = await request(app).get(`/api/financial-statements/${ID}`);
+    expect(nf.status).toBe(404);
+    expect(nf.body.error).toBe('not_found');
+
+    const bad = await request(app).get('/api/financial-statements/abc');
+    expect(bad.status).toBe(400);
+  });
+
+  it('DELETE /:id -> 204; non-uuid -> 400; not_allowed -> 403', async () => {
+    mockSvc.delete.mockResolvedValueOnce(undefined);
+    const ok = await request(app).delete(`/api/financial-statements/${ID}`);
+    expect(ok.status).toBe(204);
+    expect(mockSvc.delete).toHaveBeenCalledWith('u1', ID);
+
+    const bad = await request(app).delete('/api/financial-statements/not-a-uuid');
+    expect(bad.status).toBe(400);
+
+    mockSvc.delete.mockRejectedValueOnce(new StatementAccessError('not_allowed'));
+    const forbidden = await request(app).delete(`/api/financial-statements/${ID}`);
+    expect(forbidden.status).toBe(403);
+  });
+});

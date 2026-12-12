@@ -206,4 +206,17 @@ describe('FinancialStatementService', () => {
     const res = await svc.list('u1');
     expect(res[0].warnings).toEqual([w]);
   });
+
+  it('getById returns own-scope row with parsed; other scope / missing -> not_found', async () => {
+    const { svc, fs_ } = setup();
+    const r = row({ id: 'r1', scopeType: 'organization', scopeId: 'org-1', parsed: { warnings: [] } });
+    fs_.findUnique.mockResolvedValueOnce(r);
+    const res = await svc.getById('u1', 'r1');
+    expect(res.id).toBe('r1');
+    expect(res.parsed).toEqual({ warnings: [] });
+    fs_.findUnique.mockResolvedValueOnce({ ...r, scopeId: 'org-2' });
+    await expect(svc.getById('u1', 'r1')).rejects.toMatchObject({ code: 'not_found' });
+    fs_.findUnique.mockResolvedValueOnce(null);
+    await expect(svc.getById('u1', 'zz')).rejects.toMatchObject({ code: 'not_found' });
+  });
 });
