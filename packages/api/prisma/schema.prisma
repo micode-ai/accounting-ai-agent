@@ -1000,3 +1000,47 @@ model CustomReminder {
   @@index([userId, deletedAt])
   @@map("custom_reminders")
 }
+
+enum FinancialStatementVariant {
+  inna
+  mala
+  mikro
+}
+
+enum RzisForm {
+  porownawczy
+  kalkulacyjny
+}
+
+model FinancialStatement {
+  id              String                    @id @default(uuid()) @db.Uuid
+  scopeType       ReminderScopeType
+  scopeId         String                    @db.Uuid
+  fiscalYear      Int
+  periodFrom      DateTime                  @db.Date
+  periodTo        DateTime                  @db.Date
+  variant         FinancialStatementVariant
+  rzisForm        RzisForm?
+  unitMultiplier  Int
+  schemaVersion   String?
+  companyName     String?
+  nip             String?
+  nipKey          String
+  krs             String?
+  revenue         Decimal?                  @db.Decimal(18, 2)
+  operatingResult Decimal?                  @db.Decimal(18, 2)
+  grossResult     Decimal?                  @db.Decimal(18, 2)
+  netResult       Decimal?                  @db.Decimal(18, 2)
+  totalAssets     Decimal?                  @db.Decimal(18, 2)
+  equity          Decimal?                  @db.Decimal(18, 2)
+  parsed          Json
+  rawXml          String                    @db.Text
+  fileName        String?                   @db.VarChar(255)
+  uploadedById    String                    @db.Uuid
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
+
+  @@unique([scopeType, scopeId, nipKey, periodFrom, periodTo])
+  @@index([scopeType, scopeId, fiscalYear])
+  @@map("financial_statements")
+}
