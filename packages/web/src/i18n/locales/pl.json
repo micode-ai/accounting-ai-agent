@@ -221,7 +221,7 @@
     "attach": {
       "label": "Załącz",
       "receipt": "Zdjęcie paragonu",
-      "statement": "Sprawozdanie finansowe (XML)"
+      "statement": "Sprawozdanie / RZiS (XML, XLSX)"
     },
     "receipt": {
       "addExpense": "Dodaj jako wydatek",
@@ -1953,6 +1953,8 @@
     "showGroup": "Pokaż przypomnienia {group}"
   },
   "financialStatement": {
+    "autoMessageInterim": "Wgrałem RZiS śródroczny na {date}. Jaki mam wynik od początku roku?",
+    "autoMessageInterimPeriod": "Wgrałem RZiS śródroczny za okres {from} – {to}. Omów wynik.",
     "autoMessage": "Wgrałem sprawozdanie finansowe za {year}. Wyjaśnij, jak zamknął się rok.",
     "error": "Nie udało się wgrać sprawozdania finansowego. Spróbuj ponownie."
   }

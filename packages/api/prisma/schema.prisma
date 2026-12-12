@@ -1012,6 +1012,11 @@ enum RzisForm {
   kalkulacyjny
 }
 
+enum FinancialStatementKind {
+  annual
+  interim
+}
+
 model FinancialStatement {
   id              String                    @id @default(uuid()) @db.Uuid
   scopeType       ReminderScopeType
@@ -1019,6 +1024,7 @@ model FinancialStatement {
   fiscalYear      Int
   periodFrom      DateTime                  @db.Date
   periodTo        DateTime                  @db.Date
+  kind            FinancialStatementKind    @default(annual)
   variant         FinancialStatementVariant
   rzisForm        RzisForm?
   unitMultiplier  Int
@@ -1034,7 +1040,8 @@ model FinancialStatement {
   totalAssets     Decimal?                  @db.Decimal(18, 2)
   equity          Decimal?                  @db.Decimal(18, 2)
   parsed          Json
-  rawXml          String                    @db.Text
+  rawXml          String?                   @db.Text
+  rawFile         Bytes?
   fileName        String?                   @db.VarChar(255)
   uploadedById    String                    @db.Uuid
   createdAt       DateTime                  @default(now())

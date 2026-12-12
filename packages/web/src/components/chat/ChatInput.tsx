@@ -135,7 +135,7 @@ export function ChatInput({
   const attachLabels = translations.attach ?? {
     label: 'Attach',
     receipt: translations.receiptPhoto ?? 'Receipt photo',
-    statement: 'Financial statement (XML)',
+    statement: 'Financial statement / RZiS (XML, XLSX)',
   };
   const attachMenuRef = useRef<HTMLDivElement>(null);
   const attachTriggerRef = useRef<HTMLButtonElement>(null);
@@ -224,7 +224,7 @@ export function ChatInput({
               <input
                 ref={statementInputRef}
                 type="file"
-                accept=".xml,text/xml,application/xml"
+                accept=".xml,.xlsx,text/xml,application/xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 data-testid="statement-file-input"
                 className="hidden"
                 onChange={handleStatementChange}

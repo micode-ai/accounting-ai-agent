@@ -1,6 +1,6 @@
 /**
  * Financial statement routes
- * Upload (e-Sprawozdanie XML), list, get and delete stored financial statements.
+ * Upload (e-Sprawozdanie XML or wFirma interim RZiS XLSX), list, get and delete stored financial statements.
  */
 
 import { Router, Request, Response, NextFunction } from 'express';
@@ -17,17 +17,23 @@ import { logger } from '../utils/logger';
 
 const router = Router();
 
-const MAX_XML_BYTES = 5 * 1024 * 1024;
-const ACCEPTED_MIMETYPES = ['text/xml', 'application/xml', 'application/octet-stream'];
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const XML_MIMETYPES = ['text/xml', 'application/xml', 'application/octet-stream'];
+const XLSX_MIMETYPES = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/octet-stream'];
+
+const isXlsxName = (name: string) => name.toLowerCase().endsWith('.xlsx');
 
 class InvalidFileError extends Error {}
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_XML_BYTES, files: 1 },
+  limits: { fileSize: MAX_FILE_BYTES, files: 1 },
   fileFilter: (_req, file, cb) => {
-    const isXml = file.originalname.toLowerCase().endsWith('.xml') && ACCEPTED_MIMETYPES.includes(file.mimetype.split(';')[0].trim().toLowerCase());
-    if (isXml) cb(null, true);
+    const name = file.originalname.toLowerCase();
+    const mimetype = file.mimetype.split(';')[0].trim().toLowerCase();
+    const isXml = name.endsWith('.xml') && XML_MIMETYPES.includes(mimetype);
+    const isXlsx = isXlsxName(name) && XLSX_MIMETYPES.includes(mimetype);
+    if (isXml || isXlsx) cb(null, true);
     else cb(new InvalidFileError('invalid_file'));
   },
 });
@@ -42,6 +48,7 @@ type ErrorCode =
   | 'invalid_xml'
   | 'unsupported_format'
   | 'missing_period'
+  | 'period_in_future'
   | 'not_allowed'
   | 'not_found';
 
@@ -51,6 +58,7 @@ const STATUS: Record<ErrorCode, number> = {
   invalid_xml: 422,
   unsupported_format: 422,
   missing_period: 422,
+  period_in_future: 422,
   not_allowed: 403,
   not_found: 404,
 };
@@ -62,6 +70,7 @@ type MessageKey =
   | 'unsupportedFormat'
   | 'unsupportedVariant'
   | 'missingPeriod'
+  | 'periodInFuture'
   | 'notAllowed'
   | 'notFound';
 
@@ -71,6 +80,7 @@ const MESSAGE_KEY: Record<ErrorCode, MessageKey> = {
   invalid_xml: 'invalidXml',
   unsupported_format: 'unsupportedFormat',
   missing_period: 'missingPeriod',
+  period_in_future: 'periodInFuture',
   not_allowed: 'notAllowed',
   not_found: 'notFound',
 };
@@ -127,8 +137,10 @@ router.post('/upload', handleUpload, async (req: Request, res: Response) => {
   const userId = req.user!.userId;
   try {
     if (!req.file) return await sendError(req, res, userId, 'invalid_file');
-    const xml = req.file.buffer.toString('utf8');
-    const data = await financialStatementService.upload(userId, xml, req.file.originalname?.slice(0, MAX_FILE_NAME_LENGTH) || null);
+    const name = req.file.originalname?.slice(0, MAX_FILE_NAME_LENGTH) || null;
+    const data = isXlsxName(req.file.originalname ?? '')
+      ? await financialStatementService.uploadInterim(userId, req.file.buffer, name)
+      : await financialStatementService.upload(userId, req.file.buffer.toString('utf8'), name);
     return res.json({ success: true, data });
   } catch (error) {
     if (await respondKnownError(req, res, userId, error)) return;

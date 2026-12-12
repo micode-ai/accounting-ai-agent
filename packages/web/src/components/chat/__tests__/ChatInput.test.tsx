@@ -57,7 +57,7 @@ describe('ChatInput attach menu', () => {
     const onStatementFile = jest.fn();
     renderMenu({ onStatementFile });
     const input = screen.getByTestId('statement-file-input');
-    expect(input).toHaveAttribute('accept', '.xml,text/xml,application/xml');
+    expect(input).toHaveAttribute('accept', '.xml,.xlsx,text/xml,application/xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     const file = new File(['<x/>'], 's.xml', { type: 'text/xml' });
     fireEvent.change(input, { target: { files: [file] } });
     expect(onStatementFile).toHaveBeenCalledWith(file);

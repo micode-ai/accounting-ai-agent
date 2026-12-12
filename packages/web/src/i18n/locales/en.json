@@ -221,7 +221,7 @@
     "attach": {
       "label": "Attach",
       "receipt": "Receipt photo",
-      "statement": "Financial statement (XML)"
+      "statement": "Financial statement / RZiS (XML, XLSX)"
     },
     "receipt": {
       "addExpense": "Add as expense",
@@ -1953,6 +1953,8 @@
     "showGroup": "Show {group} reminders"
   },
   "financialStatement": {
+    "autoMessageInterim": "I uploaded the interim RZiS as of {date}. What is my result year to date?",
+    "autoMessageInterimPeriod": "I uploaded an interim RZiS for {from} – {to}. Explain the result.",
     "autoMessage": "I uploaded the financial statement for {year}. Explain how the year closed.",
     "error": "Could not upload the financial statement. Please try again."
   }

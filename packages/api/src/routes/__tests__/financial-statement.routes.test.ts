@@ -1,7 +1,7 @@
 import express from 'express';
 import request from 'supertest';
 
-const mockSvc = { upload: jest.fn(), list: jest.fn(), getById: jest.fn(), delete: jest.fn() };
+const mockSvc = { upload: jest.fn(), uploadInterim: jest.fn(), list: jest.fn(), getById: jest.fn(), delete: jest.fn() };
 const mockUserFind = jest.fn();
 let authed = true;
 
@@ -31,12 +31,15 @@ jest.mock('../../utils/logger', () => ({
 import financialStatementRoutes from '../financial-statement.routes';
 import { StatementParseError } from '../../services/financial-statements/statement.types';
 import { StatementAccessError } from '../../services/financial-statements/financial-statement.service';
+import { parseInterimRzis } from '../../services/financial-statements/interim-rzis-parser';
+import { buildInterimXlsx } from '../../services/financial-statements/__tests__/xlsx-fixture';
 
 const app = express();
 app.use(express.json());
 app.use('/api/financial-statements', financialStatementRoutes);
 
 const ID = '11111111-1111-4111-8111-111111111111';
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const xml = Buffer.from('<?xml version="1.0" encoding="UTF-8"?><JednostkaMikro/>', 'utf8');
 
 beforeEach(() => {
@@ -88,7 +91,7 @@ describe('financial-statement routes', () => {
       .attach('file', xml, { filename: 'a.xml', contentType: 'application/xml' });
     expect(res.status).toBe(422);
     expect(res.body.error).toBe('unsupported_format');
-    expect(res.body.message).toBe('To nie jest obsługiwane sprawozdanie finansowe (e-Sprawozdanie).');
+    expect(res.body.message).toBe('To nie jest obsługiwane sprawozdanie finansowe (e-Sprawozdanie) ani śródroczny RZiS z wFirma.');
   });
 
   it('message follows the user locale', async () => {
@@ -192,5 +195,81 @@ describe('financial-statement routes', () => {
     mockSvc.delete.mockRejectedValueOnce(new StatementAccessError('not_allowed'));
     const forbidden = await request(app).delete(`/api/financial-statements/${ID}`);
     expect(forbidden.status).toBe(403);
+  });
+  it('accepts .xlsx with spreadsheet mimetype and calls uploadInterim', async () => {
+    mockSvc.uploadInterim.mockResolvedValue({ id: ID, kind: 'interim' });
+    const file = await buildInterimXlsx();
+    const res = await request(app)
+      .post('/api/financial-statements/upload')
+      .attach('file', file, { filename: 'RZiS.XLSX', contentType: XLSX_MIME });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ success: true, data: { id: ID, kind: 'interim' } });
+    expect(mockSvc.upload).not.toHaveBeenCalled();
+    const [userId, buf, name] = mockSvc.uploadInterim.mock.calls[0];
+    expect(userId).toBe('u1');
+    expect(Buffer.isBuffer(buf) && buf.equals(file)).toBe(true);
+    expect(name).toBe('RZiS.XLSX');
+  });
+
+  it('accepts .xlsx with application/octet-stream', async () => {
+    mockSvc.uploadInterim.mockResolvedValue({ id: ID });
+    const res = await request(app)
+      .post('/api/financial-statements/upload')
+      .attach('file', await buildInterimXlsx(), { filename: 'rzis.xlsx', contentType: 'application/octet-stream' });
+    expect(res.status).toBe(200);
+    expect(mockSvc.uploadInterim).toHaveBeenCalled();
+  });
+
+  it('rejects .xlsx with image/png mimetype -> 400 invalid_file', async () => {
+    const res = await request(app)
+      .post('/api/financial-statements/upload')
+      .attach('file', Buffer.from('89504e47', 'hex'), { filename: 'rzis.xlsx', contentType: 'image/png' });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('invalid_file');
+    expect(res.body.message).toMatch(/XLSX/);
+    expect(mockSvc.uploadInterim).not.toHaveBeenCalled();
+  });
+
+  it('rejects .xml with the spreadsheet mimetype -> 400 invalid_file', async () => {
+    const res = await request(app)
+      .post('/api/financial-statements/upload')
+      .attach('file', xml, { filename: 'a.xml', contentType: XLSX_MIME });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('invalid_file');
+  });
+
+  it('interim parse error unsupported_format -> 422 localized', async () => {
+    mockUserFind.mockResolvedValue({ locale: 'en' });
+    mockSvc.uploadInterim.mockRejectedValue(new StatementParseError('unsupported_format'));
+    const res = await request(app)
+      .post('/api/financial-statements/upload')
+      .attach('file', await buildInterimXlsx(), { filename: 'rzis.xlsx', contentType: XLSX_MIME });
+    expect(res.status).toBe(422);
+    expect(res.body.error).toBe('unsupported_format');
+    expect(res.body.message).toBe('This is not a supported financial statement (e-Sprawozdanie) or wFirma interim RZiS.');
+  });
+
+  it('interim period_in_future -> 422 localized in pl/en/ru', async () => {
+    mockSvc.uploadInterim.mockRejectedValue(new StatementParseError('period_in_future'));
+    const send = (locale: string) =>
+      request(app)
+        .post('/api/financial-statements/upload')
+        .field('locale', locale)
+        .attach('file', Buffer.from('x'), { filename: 'rzis.xlsx', contentType: XLSX_MIME });
+    const pl = await send('pl');
+    expect(pl.status).toBe(422);
+    expect(pl.body.error).toBe('period_in_future');
+    expect(pl.body.message).toMatch(/dzisiejszą lub wcześniejszą/);
+    expect((await send('en')).body.message).toMatch(/today or earlier/);
+    expect((await send('ru')).body.message).toMatch(/сегодня или раньше/);
+  });
+
+  it('xlsx extension with garbage bytes -> 422 invalid_xml', async () => {
+    mockSvc.uploadInterim.mockImplementation((_u: string, buf: Buffer) => parseInterimRzis(buf));
+    const res = await request(app)
+      .post('/api/financial-statements/upload')
+      .attach('file', Buffer.from('definitely not a zip'), { filename: 'rzis.xlsx', contentType: XLSX_MIME });
+    expect(res.status).toBe(422);
+    expect(res.body.error).toBe('invalid_xml');
   });
 });

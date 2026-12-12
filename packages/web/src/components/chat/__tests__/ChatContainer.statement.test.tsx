@@ -85,6 +85,53 @@ describe('ChatContainer financial statement upload', () => {
     );
   });
 
+  test('annual auto message unchanged for kind annual', async () => {
+    uploadFinancialStatement.mockResolvedValue({ kind: 'annual', fiscalYear: 2025, periodTo: '2025-12-31' });
+    render(<ChatContainer />);
+    chooseXml();
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+    expect(sendMessage.mock.calls[0][0]).toBe(
+      'Wgrałem sprawozdanie finansowe za 2025. Wyjaśnij, jak zamknął się rok.'
+    );
+  });
+
+  test('sends the year-to-date interim auto message when the period starts on 1 January', async () => {
+    uploadFinancialStatement.mockResolvedValue({
+      kind: 'interim',
+      periodFrom: '2026-01-01',
+      periodTo: '2026-12-12',
+      fiscalYear: 2026,
+    });
+    render(<ChatContainer />);
+    chooseXml();
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+    expect(sendMessage.mock.calls[0][0]).toBe(
+      'Wgrałem RZiS śródroczny na 12.12.2026. Jaki mam wynik od początku roku?'
+    );
+  });
+
+  test('sends the period interim auto message when the period does not start on 1 January', async () => {
+    uploadFinancialStatement.mockResolvedValue({
+      kind: 'interim',
+      periodFrom: '2026-11-01',
+      periodTo: '2026-11-30',
+      fiscalYear: 2026,
+    });
+    render(<ChatContainer />);
+    chooseXml();
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+    expect(sendMessage.mock.calls[0][0]).toBe(
+      'Wgrałem RZiS śródroczny za okres 01.11.2026 – 30.11.2026. Omów wynik.'
+    );
+  });
+
+  test('statement input accepts xml and xlsx', () => {
+    render(<ChatContainer />);
+    const accept = screen.getByTestId('statement-file-input').getAttribute('accept') ?? '';
+    expect(accept).toContain('.xml');
+    expect(accept).toContain('.xlsx');
+  });
+
   test('shows the server message and does not send when the upload fails', async () => {
     uploadFinancialStatement.mockRejectedValue({
       isAxiosError: true,

@@ -8,7 +8,7 @@ module.exports = {
     '**/?(*.)+(spec|test).ts'
   ],
   // Shared test doubles live in __tests__ but are not suites.
-  testPathIgnorePatterns: ['/node_modules/', '/__tests__/fakes\\.ts$'],
+  testPathIgnorePatterns: ['/node_modules/', '/__tests__/fakes\\.ts$', '/__tests__/xlsx-fixture\\.ts$'],
   transform: {
     '^.+\\.ts$': 'ts-jest',
   },

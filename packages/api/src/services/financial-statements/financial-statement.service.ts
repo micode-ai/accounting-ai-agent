@@ -2,9 +2,18 @@ import type { PrismaClient } from '@prisma/client';
 import { resolveDataScope, type DataScope } from '../scope';
 import { logger } from '../../utils/logger';
 import { parseStatement, normalizeNip } from './statement-parser';
-import type { KeyMetrics, ParsedStatement, StatementVariant } from './statement.types';
+import { parseInterimRzis } from './interim-rzis-parser';
+import { warsawToday } from '../ai-budget/ai-budget.domain';
+import { StatementParseError, type KeyMetrics, type ParsedStatement, type StatementVariant } from './statement.types';
 
-export type StatementWarningCode = 'balance_mismatch' | 'net_result_not_found' | 'nip_mismatch' | 'prior_year_mismatch';
+export type StatementWarningCode =
+  | 'balance_mismatch'
+  | 'net_result_not_found'
+  | 'nip_mismatch'
+  | 'prior_year_mismatch'
+  | 'result_mismatch';
+
+export type StatementKind = 'annual' | 'interim';
 
 export interface StatementWarning {
   code: StatementWarningCode;
@@ -13,6 +22,7 @@ export interface StatementWarning {
 
 export interface StatementSummary {
   id: string;
+  kind: StatementKind;
   periodFrom: string;
   periodTo: string;
   fiscalYear: number;
@@ -34,11 +44,14 @@ export class StatementAccessError extends Error {
 export interface FinancialStatementDeps {
   prisma: PrismaClient;
   getCompanyNip: (userId: string) => Promise<string | null>;
+  /** Clock for the "period ends in the future" check; defaults to the system clock. */
+  now?: () => Date;
 }
 
-/** Every column except the (large) rawXml, which must never be loaded by read paths. */
+/** Every column except the (large) rawXml / rawFile, which must never be loaded by read paths. */
 const STATEMENT_SELECT = {
   id: true,
+  kind: true,
   scopeType: true,
   scopeId: true,
   fiscalYear: true,
@@ -100,6 +113,7 @@ function comparePriorYear(earlier: KeyMetrics, reported: KeyMetrics): StatementW
 function toSummary(row: any, warnings: StatementWarning[], replaced = false): StatementSummary {
   return {
     id: row.id,
+    kind: row.kind ?? 'annual',
     periodFrom: ymd(row.periodFrom),
     periodTo: ymd(row.periodTo),
     fiscalYear: row.fiscalYear,
@@ -112,37 +126,63 @@ function toSummary(row: any, warnings: StatementWarning[], replaced = false): St
   };
 }
 
+const toWarnings = (codes: string[]): StatementWarning[] => codes.map(code => ({ code: code as StatementWarningCode }));
+
 const storedWarnings = (row: any): StatementWarning[] => {
   const parsed = row.parsed as (ParsedStatement & { warningDetails?: StatementWarning[] }) | null;
   if (parsed?.warningDetails) return parsed.warningDetails;
-  return (parsed?.warnings ?? []).map(code => ({ code: code as StatementWarningCode }));
+  return toWarnings(parsed?.warnings ?? []);
 };
+
+const uniqueWhere = (key: object) => ({ scopeType_scopeId_nipKey_periodFrom_periodTo: key });
+
+/** Columns shared by annual and interim rows (kind, NIP and raw content are set by the caller). */
+function statementData(parsed: ParsedStatement, warnings: StatementWarning[], fiscalYear: number, fileName: string | null) {
+  const { header, metrics } = parsed;
+  return {
+    fiscalYear,
+    variant: header.variant,
+    rzisForm: header.rzisForm,
+    unitMultiplier: header.unitMultiplier,
+    schemaVersion: header.schemaVersion,
+    companyName: header.companyName,
+    krs: header.krs,
+    revenue: metrics.revenue,
+    operatingResult: metrics.operatingResult,
+    grossResult: metrics.grossResult,
+    netResult: metrics.netResult,
+    totalAssets: metrics.totalAssets,
+    equity: metrics.equity,
+    parsed: { ...parsed, warnings: warnings.map(w => w.code), warningDetails: warnings } as any,
+    fileName,
+  };
+}
 
 export class FinancialStatementService {
   private readonly prisma: PrismaClient;
   private readonly getCompanyNip: (userId: string) => Promise<string | null>;
+  private readonly now: () => Date;
 
   constructor(deps: FinancialStatementDeps) {
     this.prisma = deps.prisma;
     this.getCompanyNip = deps.getCompanyNip;
+    this.now = deps.now ?? (() => new Date());
   }
 
   async upload(userId: string, xml: string, fileName: string | null): Promise<StatementSummary> {
     const parsed = await parseStatement(xml);
     const scope = await resolveDataScope(this.prisma, userId);
-    const { header, metrics } = parsed;
+    const { header } = parsed;
     const nipKey = normalizeNip(header.nip);
     const periodFrom = toDate(header.periodFrom);
     const periodTo = toDate(header.periodTo);
     const fiscalYear = periodTo.getUTCFullYear();
 
     const key = { scopeType: scope.type, scopeId: scope.id, nipKey, periodFrom, periodTo };
-    const where = { scopeType_scopeId_nipKey_periodFrom_periodTo: key };
-    const db = (this.prisma as any).financialStatement;
-    const existing = await db.findUnique({ where, select: STATEMENT_SELECT });
+    const existing = await this.db.findUnique({ where: uniqueWhere(key), select: STATEMENT_SELECT });
     if (existing && !this.canModify(existing, userId, scope)) throw new StatementAccessError('not_allowed');
 
-    const warnings: StatementWarning[] = parsed.warnings.map(code => ({ code: code as StatementWarningCode }));
+    const warnings = toWarnings(parsed.warnings);
 
     const companyNip = normalizeNip(await this.getCompanyNip(userId));
     if (companyNip && nipKey && companyNip !== nipKey) {
@@ -152,51 +192,13 @@ export class FinancialStatementService {
     warnings.push(...prior.own, ...prior.forNextRow);
 
     const data = {
-      fiscalYear,
-      variant: header.variant,
-      rzisForm: header.rzisForm,
-      unitMultiplier: header.unitMultiplier,
-      schemaVersion: header.schemaVersion,
-      companyName: header.companyName,
+      ...statementData(parsed, warnings, fiscalYear, fileName),
+      kind: 'annual' as const,
       nip: header.nip,
-      krs: header.krs,
-      revenue: metrics.revenue,
-      operatingResult: metrics.operatingResult,
-      grossResult: metrics.grossResult,
-      netResult: metrics.netResult,
-      totalAssets: metrics.totalAssets,
-      equity: metrics.equity,
-      parsed: { ...parsed, warnings: warnings.map(w => w.code), warningDetails: warnings } as any,
       rawXml: xml,
-      fileName,
+      rawFile: null,
     };
-
-    // Replace keeps the original uploader; the write itself re-checks ownership atomically.
-    const replace = async (current: any) => {
-      const res = await db.updateMany({
-        where: { id: current.id, ...(scope.isOrgAdmin ? {} : { uploadedById: userId }) },
-        data,
-      });
-      if (res.count === 0) throw new StatementAccessError('not_allowed');
-      return { ...current, ...data };
-    };
-
-    let row: any;
-    let replaced = !!existing;
-    if (existing) {
-      row = await replace(existing);
-    } else {
-      try {
-        row = await db.create({ data: { ...key, ...data, uploadedById: userId } });
-      } catch (error) {
-        if ((error as { code?: string }).code !== 'P2002') throw error;
-        // A concurrent upload created the row first: apply the same permission rule to it.
-        const winner = await db.findUnique({ where, select: STATEMENT_SELECT });
-        if (!winner || !this.canModify(winner, userId, scope)) throw new StatementAccessError('not_allowed');
-        row = await replace(winner);
-        replaced = true;
-      }
-    }
+    const { row, replaced } = await this.store(userId, scope, key, data, existing);
 
     if (prior.forNextRow.length > 0 && prior.next) {
       // The upload already succeeded; a failed bookkeeping update must not fail it.
@@ -207,6 +209,124 @@ export class FinancialStatementService {
       }
     }
     return toSummary(row, warnings, replaced);
+  }
+
+  /**
+   * Stores a wFirma interim RZiS (XLSX). The file carries no NIP, so the company NIP from wFirma is
+   * used ('' when unknown). A same-period interim row stored before the NIP was known is replaced and
+   * takes over the NIP; with the NIP unknown, the only same-period row of the scope (any NIP) is
+   * replaced and keeps its NIP. A period ending after today (Europe/Warsaw) is rejected
+   * ('period_in_future'): wFirma would report figures that do not exist yet. No prior-year or
+   * NIP-mismatch checks: interim periods are not years.
+   */
+  async uploadInterim(userId: string, file: Buffer, fileName: string | null): Promise<StatementSummary> {
+    const parsed = await parseInterimRzis(file);
+    if (parsed.header.periodTo > warsawToday(this.now())) {
+      throw new StatementParseError('period_in_future', 'Interim period ends after today');
+    }
+    const scope = await resolveDataScope(this.prisma, userId);
+    const periodFrom = toDate(parsed.header.periodFrom);
+    const periodTo = toDate(parsed.header.periodTo);
+    const fiscalYear = periodTo.getUTCFullYear();
+    const companyNip = normalizeNip(await this.getCompanyNip(userId));
+
+    const candidates: any[] = await this.db.findMany({
+      where: {
+        scopeType: scope.type,
+        scopeId: scope.id,
+        kind: 'interim',
+        periodFrom,
+        periodTo,
+        ...(companyNip ? { nipKey: { in: [companyNip, ''] } } : {}),
+      },
+      select: STATEMENT_SELECT,
+    });
+    const existing = companyNip
+      ? (candidates.find(c => c.nipKey === companyNip) ?? candidates[0] ?? null)
+      : candidates.length === 1
+        ? candidates[0]
+        : (candidates.find(c => c.nipKey === '') ?? null);
+    if (existing && !this.canModify(existing, userId, scope)) throw new StatementAccessError('not_allowed');
+
+    // With the company NIP unknown, a replaced row keeps the NIP it already has.
+    const nipKey: string = companyNip || existing?.nipKey || '';
+    const warnings = toWarnings(parsed.warnings);
+    const key = { scopeType: scope.type, scopeId: scope.id, nipKey, periodFrom, periodTo };
+    const data = {
+      ...statementData(parsed, warnings, fiscalYear, fileName),
+      kind: 'interim' as const,
+      // Written on replace too, so a row stored with nipKey '' takes over the now known NIP.
+      nip: companyNip || existing?.nip || null,
+      nipKey,
+      rawXml: null,
+      rawFile: file,
+    };
+    const { row, replaced } = await this.store(userId, scope, key, data, existing, 'interim');
+    return toSummary(row, warnings, replaced);
+  }
+
+  /** Newest year-to-date interim statement (periodFrom = 1 January of `year`) of the scope. */
+  async getLatestInterim(
+    userId: string,
+    year: number,
+    nip?: string
+  ): Promise<(StatementSummary & { parsed: ParsedStatement }) | null> {
+    const scope = await resolveDataScope(this.prisma, userId);
+    const rows = await this.db.findMany({
+      where: {
+        scopeType: scope.type,
+        scopeId: scope.id,
+        kind: 'interim',
+        fiscalYear: year,
+        periodFrom: toDate(`${year}-01-01`),
+        ...(nip ? { nipKey: normalizeNip(nip) } : {}),
+      },
+      orderBy: [{ periodTo: 'desc' }, { updatedAt: 'desc' }],
+      take: 1,
+      select: STATEMENT_SELECT,
+    });
+    const row = rows[0];
+    return row ? { ...toSummary(row, storedWarnings(row)), parsed: row.parsed as ParsedStatement } : null;
+  }
+
+  private get db(): any {
+    return (this.prisma as any).financialStatement;
+  }
+
+  /**
+   * Creates the row, or replaces `existing` (the caller already checked its permission). Replace keeps
+   * the original uploader; the write itself re-checks ownership atomically. A concurrent create (P2002)
+   * falls back to replacing the winner under the same permission rule; with `onlyKind`, a winner of
+   * another kind (sharing the unique key) is never overwritten.
+   */
+  private async store(
+    userId: string,
+    scope: DataScope,
+    key: { scopeType: string; scopeId: string; nipKey: string; periodFrom: Date; periodTo: Date },
+    data: Record<string, unknown>,
+    existing: any | null,
+    onlyKind?: StatementKind
+  ): Promise<{ row: any; replaced: boolean }> {
+    const replace = async (current: any) => {
+      const res = await this.db.updateMany({
+        where: { id: current.id, ...(scope.isOrgAdmin ? {} : { uploadedById: userId }) },
+        data,
+      });
+      if (res.count === 0) throw new StatementAccessError('not_allowed');
+      return { ...current, ...data };
+    };
+
+    if (existing) return { row: await replace(existing), replaced: true };
+    try {
+      return { row: await this.db.create({ data: { ...key, ...data, uploadedById: userId } }), replaced: false };
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'P2002') throw error;
+      // A concurrent upload created the row first: apply the same permission rule to it.
+      const winner = await this.db.findUnique({ where: uniqueWhere(key), select: STATEMENT_SELECT });
+      if (!winner || !this.canModify(winner, userId, scope)) throw new StatementAccessError('not_allowed');
+      if (onlyKind && (winner.kind ?? 'annual') !== onlyKind) throw new StatementAccessError('not_allowed');
+      return { row: await replace(winner), replaced: true };
+    }
   }
 
   private canModify(row: any, userId: string, scope: DataScope): boolean {
@@ -249,7 +369,13 @@ export class FinancialStatementService {
   ): Promise<Array<StatementSummary & { parsed: ParsedStatement }>> {
     const scope = await resolveDataScope(this.prisma, userId);
     const rows = await (this.prisma as any).financialStatement.findMany({
-      where: { scopeType: scope.type, scopeId: scope.id, fiscalYear: year, ...(nip ? { nipKey: normalizeNip(nip) } : {}) },
+      where: {
+        scopeType: scope.type,
+        scopeId: scope.id,
+        fiscalYear: year,
+        kind: 'annual',
+        ...(nip ? { nipKey: normalizeNip(nip) } : {}),
+      },
       orderBy: { periodTo: 'desc' },
       select: STATEMENT_SELECT,
     });
@@ -272,6 +398,7 @@ export class FinancialStatementService {
         scopeType: scope.type,
         scopeId: scope.id,
         fiscalYear: { in: years },
+        kind: 'annual',
         ...(nip ? { nipKey: normalizeNip(nip) } : {}),
       },
       orderBy: { periodTo: 'asc' },
@@ -301,7 +428,8 @@ export class FinancialStatementService {
     periodTo: Date,
     parsed: ParsedStatement
   ): Promise<{ own: StatementWarning[]; forNextRow: StatementWarning[]; next: any | null }> {
-    const base = { scopeType: scope.type, scopeId: scope.id, nipKey };
+    // Interim rows cover partial periods, so they never take part in the year-to-year check.
+    const base = { scopeType: scope.type, scopeId: scope.id, nipKey, kind: 'annual' };
     const db = (this.prisma as any).financialStatement;
     const prev = await db.findFirst({ where: { ...base, periodTo: shiftDays(periodFrom, -1) }, select: STATEMENT_SELECT });
     const own = prev ? comparePriorYear(rowMetrics(prev), parsed.previousYearMetrics) : [];

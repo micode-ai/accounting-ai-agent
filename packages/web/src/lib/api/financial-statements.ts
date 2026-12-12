@@ -7,6 +7,7 @@ const getAuthHeaders = () => ({
 
 export interface StatementSummary {
   id: string;
+  kind: 'annual' | 'interim';
   fiscalYear: number;
   periodFrom: string;
   periodTo: string;

@@ -2,6 +2,9 @@ import fs from 'fs';
 import path from 'path';
 import { createFinancialStatementTools, FINANCIAL_STATEMENT_TOOL_NAMES } from '../tools/financial-statement.tools';
 import { parseStatement } from '../../financial-statements/statement-parser';
+import { parseInterimRzis } from '../../financial-statements/interim-rzis-parser';
+import { buildInterimXlsx } from '../../financial-statements/__tests__/xlsx-fixture';
+import { getFinancialStatementTranslations } from '../../../i18n';
 import type { StatementSummary } from '../../financial-statements/financial-statement.service';
 
 const xml = fs.readFileSync(path.join(__dirname, '../../financial-statements/__tests__/fixtures/mikro-2025-new.xml'), 'utf8');
@@ -10,6 +13,7 @@ const norm = (s: unknown) => String(s).replace(/[\u00a0\u202f]/g, ' ');
 
 const summary = (parsed: Awaited<ReturnType<typeof parseStatement>>, over: Partial<StatementSummary> = {}): StatementSummary => ({
   id: 's1',
+  kind: 'annual',
   periodFrom: parsed.header.periodFrom,
   periodTo: parsed.header.periodTo,
   fiscalYear: 2025,
@@ -22,11 +26,33 @@ const summary = (parsed: Awaited<ReturnType<typeof parseStatement>>, over: Parti
   ...over,
 });
 
-let svc: { list: jest.Mock; getByYear: jest.Mock; compare: jest.Mock };
+let svc: { list: jest.Mock; getByYear: jest.Mock; compare: jest.Mock; getLatestInterim: jest.Mock };
 let parsed: Awaited<ReturnType<typeof parseStatement>>;
+let interimDec: Awaited<ReturnType<typeof parseInterimRzis>>;
+let interimNov: Awaited<ReturnType<typeof parseInterimRzis>>;
 
 beforeAll(async () => {
   parsed = await parseStatement(xml);
+  interimDec = await parseInterimRzis(await buildInterimXlsx());
+  interimNov = await parseInterimRzis(
+    await buildInterimXlsx({ current: ['2026-01-01', '2026-11-30'], previous: ['2025-01-01', '2025-11-30'] }),
+  );
+});
+
+const interim = (p: Awaited<ReturnType<typeof parseInterimRzis>>, over: Partial<StatementSummary> = {}) => ({
+  id: 'i1',
+  kind: 'interim' as const,
+  periodFrom: p.header.periodFrom,
+  periodTo: p.header.periodTo,
+  fiscalYear: 2026,
+  variant: p.header.variant,
+  companyName: null,
+  nip: null,
+  metrics: p.metrics,
+  warnings: [],
+  replaced: false,
+  parsed: p,
+  ...over,
 });
 
 beforeEach(() => {
@@ -34,11 +60,18 @@ beforeEach(() => {
     list: jest.fn().mockResolvedValue([]),
     getByYear: jest.fn().mockResolvedValue([]),
     compare: jest.fn().mockResolvedValue([]),
+    getLatestInterim: jest.fn().mockResolvedValue(null),
   };
 });
 
-const tools = (locale: 'pl' | 'en' | 'ru' = 'pl') =>
-  Object.fromEntries(createFinancialStatementTools(svc as never, 'u1', locale).map((t: any) => [t.name, t])) as Record<string, any>;
+const tools = (locale: 'pl' | 'en' | 'ru' = 'pl', now?: string) =>
+  Object.fromEntries(
+    createFinancialStatementTools(svc as never, 'u1', locale, now ? () => new Date(now) : undefined).map((t: any) => [t.name, t]),
+  ) as Record<string, any>;
+
+const pl = getFinancialStatementTranslations('pl');
+const en = getFinancialStatementTranslations('en');
+const howToStart = (t: typeof pl) => t.interimHowTo.slice(0, 30);
 
 test('tool names', () => {
   expect(Object.keys(tools())).toEqual([...FINANCIAL_STATEMENT_TOOL_NAMES]);
@@ -126,4 +159,100 @@ test('same company with differently formatted nip does not trigger a company cho
   ]);
   const out = String(await tools('en').get_financial_statement.invoke({ year: 2025 }));
   expect(out).not.toContain('several companies');
+});
+
+test('FINANCIAL_STATEMENT_TOOL_NAMES has 4 entries', () => {
+  expect(FINANCIAL_STATEMENT_TOOL_NAMES).toHaveLength(4);
+  expect(FINANCIAL_STATEMENT_TOOL_NAMES).toContain('get_current_result');
+});
+
+describe('get_current_result', () => {
+  test('returns result with as-of date and caveat', async () => {
+    svc.getLatestInterim.mockResolvedValue(interim(interimDec));
+    const out = norm(await tools('pl', '2026-12-12T10:00:00Z').get_current_result.invoke({}));
+    expect(svc.getLatestInterim).toHaveBeenCalledWith('u1', 2026, undefined);
+    expect(out).toContain('12.12.2026');
+    expect(out).toContain(pl.interimTitle.replace('{date}', '12.12.2026'));
+    expect(out).toContain('18 800,00');
+    expect(out).toContain('9400,00'); // previous-period F (pl grouping starts at 5 digits)
+    expect(out).toContain(pl.interimCaveat);
+    expect(out).not.toContain(pl.interimStale.split('{days}')[0]);
+    expect(out).not.toContain(howToStart(pl));
+    for (const label of ['A.', 'B.', 'C.', 'D.', 'E.', 'F.']) expect(out).toMatch(new RegExp(`\\| ${label.replace('.', '\\.')}`));
+  });
+
+  test('stale when more than 30 days', async () => {
+    svc.getLatestInterim.mockResolvedValue(interim(interimDec));
+    const out = norm(await tools('en', '2027-01-20T10:00:00Z').get_current_result.invoke({ year: 2026 }));
+    expect(svc.getLatestInterim).toHaveBeenCalledWith('u1', 2026, undefined);
+    expect(out).toContain(en.interimStale.replace('{days}', '39'));
+    expect(out).toContain(en.interimHowTo);
+    expect(out).toContain(en.interimCaveat);
+  });
+
+  test('none uploaded', async () => {
+    const out = norm(await tools('pl', '2026-12-12T10:00:00Z').get_current_result.invoke({}));
+    expect(out).toContain(pl.interimNone.replace('{year}', '2026'));
+    expect(out).toContain(pl.interimHowTo);
+  });
+
+  test('default year follows Warsaw time', async () => {
+    await tools('pl', '2026-12-31T23:30:00Z').get_current_result.invoke({});
+    expect(svc.getLatestInterim).toHaveBeenCalledWith('u1', 2027, undefined);
+  });
+
+  test('passes nip when given', async () => {
+    await tools('pl', '2026-12-12T10:00:00Z').get_current_result.invoke({ year: 2026, nip: '1234567890' });
+    expect(svc.getLatestInterim).toHaveBeenCalledWith('u1', 2026, '1234567890');
+  });
+
+  test('currentMonthCovered false adds the caveat even when not stale', async () => {
+    svc.getLatestInterim.mockResolvedValue(interim(interimNov));
+    const out = norm(await tools('pl', '2026-12-05T10:00:00Z').get_current_result.invoke({}));
+    expect(out).toContain('30.11.2026');
+    expect(out).toContain(pl.interimCaveat);
+    expect(out).not.toContain(pl.interimStale.split('{days}')[0]);
+  });
+
+  test('shows the payroll estimate line mid-month and omits it at month end', async () => {
+    svc.getLatestInterim.mockResolvedValue(interim(interimDec));
+    const mid = norm(await tools('pl', '2026-12-12T10:00:00Z').get_current_result.invoke({}));
+    // B_III 70 000 over 11 full months = 6363,64; 18 800 - 6363,64 = 12 436,36
+    expect(mid).toContain('Wynagrodzenia za grudzień');
+    expect(mid).toContain('6363,64');
+    expect(mid).toContain('12 436,36');
+
+    svc.getLatestInterim.mockResolvedValue(interim(interimNov));
+    const end = norm(await tools('pl', '2026-12-05T10:00:00Z').get_current_result.invoke({}));
+    expect(end).not.toContain(pl.interimPayrollEstimate.split('{month}')[0]);
+  });
+
+  test('result_mismatch warning is localized', async () => {
+    svc.getLatestInterim.mockResolvedValue(interim(interimDec, { warnings: [{ code: 'result_mismatch' }] }));
+    const out = norm(await tools('en', '2026-12-12T10:00:00Z').get_current_result.invoke({}));
+    expect(out).toContain(en.warnResultMismatch);
+    expect(out).not.toContain('result_mismatch');
+  });
+
+  test('service error returns Error: errorFetch', async () => {
+    svc.getLatestInterim.mockRejectedValue(new Error('db down'));
+    expect(String(await tools('en').get_current_result.invoke({}))).toBe('Error: Failed to fetch financial statements.');
+  });
+});
+
+test('list shows interim rows with interimLabel and no balance metrics', async () => {
+  svc.list.mockResolvedValue([summary(parsed), interim(interimDec)]);
+  const out = norm(await tools('pl').list_financial_statements.invoke({}));
+  expect(out).toContain(pl.interimLabel.replace('{date}', '12.12.2026'));
+  expect(out).toContain('18 800,00');
+  expect(out).not.toContain(pl.metricTotalAssets);
+  expect(out).not.toContain(pl.metricEquity);
+});
+
+test('get_financial_statement and compare never call getLatestInterim', async () => {
+  svc.getByYear.mockResolvedValue([{ ...summary(parsed), parsed }]);
+  svc.compare.mockResolvedValue([summary(parsed, { fiscalYear: 2024 }), summary(parsed)]);
+  await tools().get_financial_statement.invoke({ year: 2025 });
+  await tools().compare_financial_statements.invoke({ years: [2024, 2025] });
+  expect(svc.getLatestInterim).not.toHaveBeenCalled();
 });
