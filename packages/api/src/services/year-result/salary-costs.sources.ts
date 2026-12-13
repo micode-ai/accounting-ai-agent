@@ -15,7 +15,7 @@ export interface SalaryCostsSourceDeps {
   wfirmaFor(userId: string): Promise<Pick<WFirmaIntegrationService, 'getTaxRegisters'>>;
   prisma: { payrollRecord: Pick<PrismaClient['payrollRecord'], 'findMany'> };
   /** HR access of the caller: payroll totals count only employees its aggregate filter allows. */
-  hrAccessFor(userId: string): Promise<{ aggregateWhere: Prisma.EmployeeWhereInput }>;
+  hrAccessFor(userId: string): Promise<{ historyWhere: Prisma.EmployeeWhereInput }>;
   /** False when the user's plan has no wFirma requests left. */
   canCallWFirma?(userId: string): Promise<boolean>;
   onWFirmaCall?(userId: string): Promise<void>;
@@ -38,7 +38,7 @@ export function createSalaryCostsSources(deps: SalaryCostsSourceDeps): SalaryCos
     async hr(userId, year) {
       const access = await deps.hrAccessFor(userId);
       const rows = await deps.prisma.payrollRecord.findMany({
-        where: { employee: access.aggregateWhere, period: { startsWith: `${year}-` } },
+        where: { employee: access.historyWhere, period: { startsWith: `${year}-` } },
         select: { grossAmount: true, bonuses: true, totalEmployerCost: true, contract: { select: { type: true } } },
       });
       const byType: HrTotals['byType'] = {};

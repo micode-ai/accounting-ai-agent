@@ -124,6 +124,38 @@ describe('linkEmployee', () => {
   });
 });
 
+describe('link validation before writing', () => {
+  const solo = buildHrAccess('u1', { type: 'user', id: 'u1', isOrgAdmin: false });
+  const personalCard = { id: 'e3', userId: 'u1', organizationId: null, linkedUserId: null };
+
+  it('linkedUserId null on a card without a link is a no-op (personal card, solo user)', async () => {
+    const prisma = makePrisma();
+    prisma.employee.findFirst.mockResolvedValue(personalCard);
+    await new EmployeeService(prisma).updateEmployee(solo, 'e3', { phone: '1', linkedUserId: null });
+    expect(prisma.employee.update).toHaveBeenCalledTimes(1);
+    expect(prisma.employee.update.mock.calls[0][0].data).toEqual({ phone: '1' });
+  });
+
+  it('a taken link writes nothing, not even the other fields', async () => {
+    const prisma = makePrisma();
+    prisma.employee.findFirst.mockImplementation(({ where }: any) =>
+      Promise.resolve(where.linkedUserId ? { id: 'e7' } : orgCard));
+    prisma.user.findFirst.mockResolvedValue({ id: 'u5' });
+    await expect(new EmployeeService(prisma).updateEmployee(admin, 'e1', { phone: '1', linkedUserId: 'u5' }))
+      .rejects.toMatchObject({ code: 'hr_link_taken' });
+    expect(prisma.employee.update).not.toHaveBeenCalled();
+  });
+
+  it('fields and a valid link are saved in one update', async () => {
+    const prisma = makePrisma();
+    prisma.employee.findFirst.mockImplementation(({ where }: any) => Promise.resolve(where.linkedUserId ? null : orgCard));
+    prisma.user.findFirst.mockResolvedValue({ id: 'u5' });
+    await new EmployeeService(prisma).updateEmployee(admin, 'e1', { phone: '1', linkedUserId: 'u5' });
+    expect(prisma.employee.update).toHaveBeenCalledTimes(1);
+    expect(prisma.employee.update.mock.calls[0][0].data).toEqual({ phone: '1', linkedUserId: 'u5' });
+  });
+});
+
 describe('getLinkSuggestion', () => {
   it('matches an active member by email, case-insensitive', async () => {
     const prisma = makePrisma();

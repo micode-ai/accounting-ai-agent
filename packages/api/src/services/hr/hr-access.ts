@@ -20,6 +20,8 @@ export interface HrAccess {
   isOrgAdmin: boolean;
   employeeWhere: Prisma.EmployeeWhereInput;
   aggregateWhere: Prisma.EmployeeWhereInput;
+  /** Like aggregateWhere but keeps deleted employees: past payroll still counts in yearly totals. */
+  historyWhere: Prisma.EmployeeWhereInput;
   canCreate: boolean;
   createData: { userId: string; organizationId: string | null };
   canWrite(employee: { userId: string | null; organizationId: string | null }): boolean;
@@ -54,6 +56,7 @@ export function buildHrAccess(userId: string, scope: DataScope): HrAccess {
       isOrgAdmin: false,
       employeeWhere: { deletedAt: null, ...personal },
       aggregateWhere: { deletedAt: null, ...personal },
+      historyWhere: { ...personal },
       canCreate: true,
       createData: { userId, organizationId: null },
       canWrite: ownsPersonal,
@@ -68,6 +71,7 @@ export function buildHrAccess(userId: string, scope: DataScope): HrAccess {
       isOrgAdmin: true,
       employeeWhere: { deletedAt: null, OR: [{ organizationId: orgId }, personal] },
       aggregateWhere: { deletedAt: null, organizationId: orgId },
+      historyWhere: { organizationId: orgId },
       canCreate: true,
       createData: { userId, organizationId: orgId },
       canWrite: (e) => e.organizationId === orgId || ownsPersonal(e),
@@ -80,6 +84,7 @@ export function buildHrAccess(userId: string, scope: DataScope): HrAccess {
     isOrgAdmin: false,
     employeeWhere: { deletedAt: null, OR: [{ organizationId: orgId, linkedUserId: userId }, personal] },
     aggregateWhere: { deletedAt: null, organizationId: orgId, linkedUserId: userId },
+    historyWhere: { organizationId: orgId, linkedUserId: userId },
     canCreate: false,
     createData: { userId, organizationId: orgId },
     canWrite: ownsPersonal,

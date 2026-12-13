@@ -81,19 +81,17 @@ export class EmployeeService {
     if (!existing) return null;
     if (!access.canWrite(existing)) throw new HrAdminOnlyError();
 
-    const fields = { ...data };
-    const hasLink = 'linkedUserId' in fields;
-    const linkedUserId = fields.linkedUserId ?? null;
-    delete fields.linkedUserId;
+    const fields: Prisma.EmployeeUpdateInput = { ...data };
+    const linkedUserId = data.linkedUserId ?? null;
+    delete (fields as { linkedUserId?: unknown }).linkedUserId;
+    // A link change is validated before anything is written, so a rejected link saves nothing.
+    if (data.linkedUserId !== undefined && !(linkedUserId === null && existing.linkedUserId === null)) {
+      await this.assertLinkable(access, existing, id, linkedUserId);
+      (fields as Prisma.EmployeeUncheckedUpdateInput).linkedUserId = linkedUserId;
+    }
 
-    let updated = existing;
-    if (Object.keys(fields).length > 0) {
-      updated = await this.prisma.employee.update({ where: { id }, data: fields });
-    }
-    if (hasLink) {
-      updated = (await this.linkEmployee(access, id, linkedUserId)) ?? updated;
-    }
-    return updated;
+    if (Object.keys(fields).length === 0) return existing;
+    return this.prisma.employee.update({ where: { id }, data: fields });
   }
 
   async deleteEmployee(access: HrAccess, id: string) {
@@ -118,6 +116,17 @@ export class EmployeeService {
 
     const existing = await this.findVisible(access, employeeId);
     if (!existing) return null;
+    if (linkedUserId === null && existing.linkedUserId === null) return existing;
+    await this.assertLinkable(access, existing, employeeId, linkedUserId);
+    return this.prisma.employee.update({ where: { id: employeeId }, data: { linkedUserId } });
+  }
+
+  private async assertLinkable(
+    access: HrAccess,
+    existing: { userId: string | null; organizationId: string | null },
+    employeeId: string,
+    linkedUserId: string | null,
+  ): Promise<void> {
     if (!access.canWrite(existing)) throw new HrAdminOnlyError();
     if (existing.organizationId === null) throw new HrLinkError('hr_link_invalid');
 
@@ -144,8 +153,6 @@ export class EmployeeService {
       });
       if (taken) throw new HrLinkError('hr_link_taken');
     }
-
-    return this.prisma.employee.update({ where: { id: employeeId }, data: { linkedUserId } });
   }
 
   /** Active organization member whose email equals the employee's email (admin only). */

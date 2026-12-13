@@ -8,6 +8,7 @@ describe('buildHrAccess', () => {
     expect(a.isOrgAdmin).toBe(false);
     expect(a.employeeWhere).toEqual({ deletedAt: null, userId: 'u1', organizationId: null });
     expect(a.aggregateWhere).toEqual({ deletedAt: null, userId: 'u1', organizationId: null });
+    expect(a.historyWhere).toEqual({ userId: 'u1', organizationId: null });
     expect(a.canCreate).toBe(true);
     expect(a.createData).toEqual({ userId: 'u1', organizationId: null });
     expect(a.canWrite({ userId: 'u1', organizationId: null })).toBe(true);
@@ -22,6 +23,8 @@ describe('buildHrAccess', () => {
       OR: [{ organizationId: 'o1' }, { userId: 'u1', organizationId: null }],
     });
     expect(a.aggregateWhere).toEqual({ deletedAt: null, organizationId: 'o1' });
+    // payroll history keeps employees deleted later in the year
+    expect(a.historyWhere).toEqual({ organizationId: 'o1' });
     expect(a.canCreate).toBe(true);
     expect(a.createData).toEqual({ userId: 'u1', organizationId: 'o1' });
     expect(a.canWrite({ userId: 'u9', organizationId: 'o1' })).toBe(true);
@@ -36,6 +39,7 @@ describe('buildHrAccess', () => {
       OR: [{ organizationId: 'o1', linkedUserId: 'u1' }, { userId: 'u1', organizationId: null }],
     });
     expect(a.aggregateWhere).toEqual({ deletedAt: null, organizationId: 'o1', linkedUserId: 'u1' });
+    expect(a.historyWhere).toEqual({ organizationId: 'o1', linkedUserId: 'u1' });
     expect(a.canCreate).toBe(false);
     expect(a.canWrite({ userId: 'u1', organizationId: 'o1' })).toBe(false);
     expect(a.canWrite({ userId: 'u1', organizationId: null })).toBe(true);

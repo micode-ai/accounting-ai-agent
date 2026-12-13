@@ -241,8 +241,8 @@ export function createUpdateEmployeeTool(
         const updateData: Record<string, unknown> = {};
         let linkedEmail: string | null | undefined;
 
-        if (linkedUserEmail !== undefined) {
-          if (linkedUserEmail === null || linkedUserEmail.trim() === '') {
+        if (linkedUserEmail !== undefined && linkedUserEmail !== null) {
+          if (linkedUserEmail.trim() === '') {
             updateData.linkedUserId = null;
             linkedEmail = null;
           } else {
@@ -316,7 +316,7 @@ export function createUpdateEmployeeTool(
         position: z.string().nullable().optional().describe('New job position/title'),
         hiredAt: z.string().nullable().optional().describe('New hire date (YYYY-MM-DD format)'),
         isActive: z.boolean().nullable().optional().describe('Set active/inactive status'),
-        linkedUserEmail: z.string().nullable().optional().describe('Organization admins: email of the organization member this employee card belongs to (they will see their own card and payrolls). null or empty string unlinks.'),
+        linkedUserEmail: z.string().nullable().optional().describe('Organization admins: email of the organization member this employee card belongs to (they will see their own card and payrolls). Empty string unlinks; omit (or null) to leave the link unchanged.'),
       }),
     }
   );

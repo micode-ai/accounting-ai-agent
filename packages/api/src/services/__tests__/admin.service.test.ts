@@ -151,6 +151,35 @@ describe('AdminService.hardDeleteUser', () => {
       .toBeLessThan(userDelete.mock.invocationCallOrder[userDelete.mock.invocationCallOrder.length - 1]);
   });
 
+  it('deletes organization HR records when the deleted user was its last active member', async () => {
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: TARGET_ID, email: 't@x', deletedAt: null, createdAt: new Date(), organizationId: 'o1',
+    });
+    (mockPrisma.user.count as jest.Mock).mockResolvedValue(0);
+    (mockPrisma.user.delete as jest.Mock).mockResolvedValue({});
+    (mockPrisma.employee.deleteMany as jest.Mock).mockClear();
+
+    await new AdminService(mockPrisma, mockAuditLogService as any).hardDeleteUser({ actorId: ACTOR_ID, targetUserId: TARGET_ID });
+
+    expect(mockPrisma.employee.deleteMany).toHaveBeenCalledWith({ where: { organizationId: 'o1' } });
+    expect(mockPrisma.user.count).toHaveBeenCalledWith({
+      where: { organizationId: 'o1', orgMembershipStatus: 'active', deletedAt: null, id: { not: TARGET_ID } },
+    });
+  });
+
+  it('keeps organization HR records when other active members remain', async () => {
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: TARGET_ID, email: 't@x', deletedAt: null, createdAt: new Date(), organizationId: 'o1',
+    });
+    (mockPrisma.user.count as jest.Mock).mockResolvedValue(2);
+    (mockPrisma.user.delete as jest.Mock).mockResolvedValue({});
+    (mockPrisma.employee.deleteMany as jest.Mock).mockClear();
+
+    await new AdminService(mockPrisma, mockAuditLogService as any).hardDeleteUser({ actorId: ACTOR_ID, targetUserId: TARGET_ID });
+
+    expect(mockPrisma.employee.deleteMany).not.toHaveBeenCalledWith({ where: { organizationId: 'o1' } });
+  });
+
   it('works on non-soft-deleted users too', async () => {
     (mockPrisma.user.findUnique as jest.Mock).mockResolvedValue({
       id: TARGET_ID, email: 't@x', deletedAt: null, createdAt: new Date(),

@@ -49,9 +49,15 @@ describe('update_employee linking', () => {
     expect(hr.updateEmployee).not.toHaveBeenCalled();
   });
 
-  it('null unlinks', async () => {
+  it('null linkedUserEmail is ignored (models send null for unused fields)', async () => {
+    const hr = { findOrgMemberByEmail: jest.fn(), updateEmployee: jest.fn().mockResolvedValue(employee) };
+    await createUpdateEmployeeTool(hr as any, 'u1', 'en').invoke({ id: 'e1', phone: '123', linkedUserEmail: null });
+    expect(hr.updateEmployee).toHaveBeenCalledWith('u1', 'e1', { phone: '123' });
+  });
+
+  it('an empty string unlinks', async () => {
     const hr = { findOrgMemberByEmail: jest.fn(), updateEmployee: jest.fn().mockResolvedValue({ ...employee, linkedUserId: null }) };
-    const out = String(await createUpdateEmployeeTool(hr as any, 'u1', 'en').invoke({ id: 'e1', linkedUserEmail: null }));
+    const out = String(await createUpdateEmployeeTool(hr as any, 'u1', 'en').invoke({ id: 'e1', linkedUserEmail: '' }));
     expect(hr.updateEmployee).toHaveBeenCalledWith('u1', 'e1', { linkedUserId: null });
     expect(out).toContain(t.unlinked);
   });
