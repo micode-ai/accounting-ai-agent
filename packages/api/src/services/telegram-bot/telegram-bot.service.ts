@@ -19,6 +19,9 @@ import { CompanyEnrichmentService } from '../company-enrichment.service';
 import { WFirmaCacheService } from '../wfirma-cache.service';
 import { TelegramRateLimiter } from './rate-limiter';
 import { OcrFlowHandler } from './ocr-flow-handler';
+import { DocumentHandler } from './document-handler';
+import { hrService } from '../hr/hr.instance';
+import { financialStatementService } from '../financial-statements/financial-statement.instance';
 import { AIChatRouter } from './ai-chat-router';
 import { ReminderActionsHandler } from './reminder-actions';
 import { remindersService } from '../reminders/reminders.instance';
@@ -31,6 +34,7 @@ export class TelegramBotService {
   private bot: Telegraf | null = null;
   private readonly rateLimiter: TelegramRateLimiter;
   private readonly ocrFlowHandler: OcrFlowHandler;
+  private readonly documentHandler: DocumentHandler;
   private readonly aiChatRouter: AIChatRouter;
   private readonly reminderActions: ReminderActionsHandler;
   private initialized = false;
@@ -43,6 +47,13 @@ export class TelegramBotService {
   ) {
     this.rateLimiter = new TelegramRateLimiter(redis, RATE_LIMIT_WINDOW_SECONDS, RATE_LIMIT_MAX_MESSAGES);
     this.ocrFlowHandler = new OcrFlowHandler({ wfirmaFactory, enrichmentService, cacheService });
+    this.documentHandler = new DocumentHandler({
+      importHrFile: (userId, buffer, fileName) => hrService.importHrFile(userId, buffer, fileName),
+      uploadStatement: (userId, buffer, fileName) =>
+        fileName.toLowerCase().endsWith('.xml')
+          ? financialStatementService.upload(userId, buffer.toString('utf8'), fileName)
+          : financialStatementService.uploadInterim(userId, buffer, fileName),
+    });
     this.reminderActions = new ReminderActionsHandler({ remindersService, redis });
     this.aiChatRouter = new AIChatRouter(aiChatService, this.reminderActions);
 
@@ -413,6 +424,33 @@ export class TelegramBotService {
           error: (error as Error).message,
         });
         await ctx.reply('Could not process the photo. Please try again.');
+      }
+    });
+
+    // wFirma HR exports and financial statements sent as files (private chats only)
+    this.bot.on('document', async (ctx) => {
+      try {
+        if (ctx.chat?.type !== 'private') return;
+        const telegramUserId = String(ctx.from?.id);
+
+        const allowed = await this.rateLimiter.isAllowed(telegramUserId);
+        if (!allowed) {
+          await ctx.reply('You are sending messages too fast. Please wait a moment and try again.');
+          return;
+        }
+
+        const link = await prisma.telegramLink.findUnique({ where: { telegramUserId } });
+        if (!link) {
+          await ctx.reply('Please link your account first with /link');
+          return;
+        }
+
+        await this.documentHandler.handleDocument(ctx, link);
+      } catch (error) {
+        logger.error('[TelegramBot] Unhandled error in document handler', {
+          error: (error as Error).message,
+        });
+        await ctx.reply('Could not process the file. Please try again.');
       }
     });
   }

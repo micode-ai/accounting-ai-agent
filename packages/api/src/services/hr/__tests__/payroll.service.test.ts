@@ -89,6 +89,23 @@ describe('PayrollService.calculatePayroll', () => {
     expect(result.incomeTax).toBe(1762);
   });
 
+  it('getYtd tax base counts a wfirma row without taxBase as gross minus employee ZUS total', async () => {
+    const contract = makeContract({ type: 'employment', baseSalaryGross: 15000 });
+    const prisma = makePrisma(contract);
+    (prisma.payrollRecord.aggregate as jest.Mock).mockImplementation(({ _sum }: { _sum: Record<string, boolean> }) =>
+      Promise.resolve(_sum.taxBase ? { _sum: { taxBase: 1000 } } : { _sum: { grossAmount: 100000 } }));
+    (prisma.payrollRecord.findMany as jest.Mock).mockResolvedValue([
+      { grossAmount: 6924.18, zusEmployeeTotal: 623.18, taxBase: null },
+    ]);
+    const svc = new PayrollService(prisma);
+
+    const result = await svc.calculatePayroll(personal, 'contract-1', '2026-09');
+
+    expect(result).toEqual(calculateEmploymentPayroll(15000, TAX_CONFIG_2026, 100000, { ytdTaxBase: 7301, pit2: true }));
+    const wfirmaQuery = (prisma.payrollRecord.findMany as jest.Mock).mock.calls[0][0];
+    expect(wfirmaQuery.where.source).toBe('wfirma');
+  });
+
   it('year-to-date sums count only the relevant contract types', async () => {
     const contract = makeContract({ type: 'employment', baseSalaryGross: 5000 });
     const prisma = makePrisma(contract);
@@ -248,6 +265,14 @@ describe('PayrollService.calculatePayroll', () => {
 // ---------------------------------------------------------------------------
 
 describe('PayrollService.savePayrollRecord', () => {
+  it('refuses when a wfirma record exists for the employee and period', async () => {
+    const prisma = makePrisma(makeContract(), { id: 'w1' });
+    const svc = new PayrollService(prisma);
+    await expect(svc.savePayrollRecord(personal, 'contract-1', '2026-12')).rejects.toMatchObject({ code: 'hr_wfirma_record' });
+    expect((prisma.payrollRecord.findFirst as jest.Mock).mock.calls[0][0].where).toEqual({ employeeId: 'employee-1', period: '2026-12', source: 'wfirma' });
+    expect(prisma.payrollRecord.create).not.toHaveBeenCalled();
+  });
+
   it('throws when contract not found', async () => {
     const prisma = makePrisma(null);
     const svc = new PayrollService(prisma);

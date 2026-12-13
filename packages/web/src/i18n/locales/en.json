@@ -1957,5 +1957,16 @@
     "autoMessageInterimPeriod": "I uploaded an interim RZiS for {from} – {to}. Explain the result.",
     "autoMessage": "I uploaded the financial statement for {year}. Explain how the year closed.",
     "error": "Could not upload the financial statement. Please try again."
+  },
+  "hrImport": {
+    "autoMessage": "I uploaded a file from wFirma ({kind}). Show what was imported and what waits for confirmation.",
+    "kinds": {
+      "employees": "employees",
+      "contracts": "contracts",
+      "payroll": "payroll"
+    },
+    "adminOnly": "Only the organization administrator can import HR data from wFirma.",
+    "notHrFile": "This is not a wFirma HR export (employees, Umowy or Listy płac → Pozycje).",
+    "error": "Could not import the wFirma file. Please try again."
   }
 }

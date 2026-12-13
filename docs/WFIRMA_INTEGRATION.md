@@ -41,6 +41,14 @@ Returns legal form, share capital, board members for limited companies (sp. z o.
 
 Photographs of paragony / faktury sent to the Telegram bot are processed by `ReceiptOCRService` (OpenAI GPT-4o vision; runs on the user's per-user OpenAI key from `UserApiCredentials.llmApiKey`, mirroring the AI chat) and replied with a structured markdown card. The card now carries an inline **"✅ Add as expense"** button: pressing it dispatches to `createExpenseFromParsedReceipt` (in `packages/api/src/services/ai-chat/tools/expense.tools.ts`), which resolves the seller via `WFirmaContractorService.getContractors({ nip })` (creating the contractor with GUS BIR1.1 enrichment when missing) and then calls `WFirmaExpenseService.createExpense`. The same path is exposed to the AI chat as the `create_expense_from_receipt` tool, so the user can also book a receipt by asking in text.
 
+## HR files (Kadry i płace)
+
+wFirma has no API for HR data, so employees, contracts and payroll arrive as exports the accountant downloads ("Eksport do Excela"); see `docs/wiki/hr.md` for the import rules. Observed headers (Dec 2026):
+
+- **Pracownicy** (scheme "Eksport danych pracowników", 32 columns): `Imię, Nazwisko, Drugie imię, PESEL, …, Ulica, Nr domu, Nr lokalu, Kod pocztowy, Miasto, Gmina, Poczta, Powiat, Województwo`. The same layout is used for our export back to wFirma ("Importuj z pliku").
+- **Umowy** (10 columns): `Lp., Numer umowy, Pracownik, Rodzaj, Umowa od, Umowa do, Czas trwania, Netto, Brutto, Koszt`.
+- **Listy płac → Pozycje** (12 columns by default): `Pracownik, Data wypłaty, Lista płac, Umowa, Zapłacono, Pozostało, Wypłata, Brutto, Koszt, Wyn. zasadnicze, Premia, Nadgodziny`; optional `Podatek, ZUS Pracownika, ZUS Płatnika, PPK płatnika, PPK pracownika` via "Ustawienia kolumn". No PESEL: rows are matched by name and contract number.
+
 ## Configuration
 
 ### Environment Variables

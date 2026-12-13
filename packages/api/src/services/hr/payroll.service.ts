@@ -10,7 +10,7 @@ import {
   PayrollCalculation,
 } from './payroll-calculator';
 import type { PayrollFilters } from '../../types/hr.types';
-import { HrAdminOnlyError, type HrAccess } from './hr-access';
+import { HrAdminOnlyError, HrWfirmaRecordError, type HrAccess } from './hr-access';
 
 export class PayrollService {
   constructor(private readonly prisma: PrismaClient) {}
@@ -77,6 +77,12 @@ export class PayrollService {
     }
 
     if (!access.canWrite(contract.employee)) throw new HrAdminOnlyError();
+
+    // wFirma wins: our calculator never adds a second record for a month imported from wFirma.
+    const imported = await this.prisma.payrollRecord.findFirst({
+      where: { employeeId: contract.employeeId, period, source: 'wfirma' },
+    });
+    if (imported) throw new HrWfirmaRecordError();
 
     const calculation = await this.calculatePayroll(access, contractId, period, bonuses, deductions);
 
@@ -185,6 +191,7 @@ export class PayrollService {
     });
     if (!existing) return null;
     if (!access.canWrite(existing.employee)) throw new HrAdminOnlyError();
+    if (existing.source === 'wfirma') throw new HrWfirmaRecordError();
 
     await this.prisma.payrollRecord.delete({ where: { id } });
     return { success: true, id };
@@ -199,17 +206,28 @@ export class PayrollService {
 
     // ZUS cap: bases of the titles that pay social contributions (employment, mandate).
     // 32% bracket: employment income at this payer only (art. 32).
-    const [zus, tax] = await Promise.all([
+    // Rows imported from wFirma carry no tax base: estimate it as gross minus the employee ZUS total.
+    const [zus, tax, imported] = await Promise.all([
       this.prisma.payrollRecord.aggregate({
         where: { ...earlier, contract: { type: { in: ['employment', 'mandate_contract'] } } },
         _sum: { grossAmount: true },
       }),
       this.prisma.payrollRecord.aggregate({
-        where: { ...earlier, contract: { type: { in: ['employment'] } } },
+        where: { ...earlier, source: 'calculated', contract: { type: { in: ['employment'] } } },
         _sum: { taxBase: true },
+      }),
+      this.prisma.payrollRecord.findMany({
+        where: { ...earlier, source: 'wfirma', contract: { type: { in: ['employment'] } } },
+        select: { grossAmount: true, zusEmployeeTotal: true, taxBase: true },
       }),
     ]);
 
-    return { income: Number(zus._sum.grossAmount ?? 0), taxBase: Number(tax._sum.taxBase ?? 0) };
+    const importedTaxBase = imported.reduce(
+      (sum, r) => sum + (r.taxBase != null ? Number(r.taxBase) : Number(r.grossAmount) - Number(r.zusEmployeeTotal ?? 0)),
+      0,
+    );
+    const taxBase = Math.round((Number(tax._sum.taxBase ?? 0) + importedTaxBase) * 100) / 100;
+
+    return { income: Number(zus._sum.grossAmount ?? 0), taxBase };
   }
 }

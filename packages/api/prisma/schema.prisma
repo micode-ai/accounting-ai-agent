@@ -31,6 +31,27 @@ enum SubscriptionStatus {
   trialing
 }
 
+enum RecordSource {
+  calculated
+  wfirma
+}
+
+enum ContractSource {
+  manual
+  wfirma
+}
+
+enum HrImportKind {
+  employees
+  contracts
+  payroll
+}
+
+enum HrImportStatus {
+  applied
+  needs_confirmation
+}
+
 enum PaymentType {
   board_resolution
   employment
@@ -121,6 +142,7 @@ model Organization {
   conversations      AIConversation[]
   orgPromptShortcuts OrgPromptShortcut[]
   employees          Employee[]
+  hrImports          HrImport[]
 
   @@index([nameNorm])
   @@map("organizations")
@@ -199,6 +221,7 @@ model User {
   apiCredentials  UserApiCredentials?
   employees       Employee[] @relation("EmployeeCreator")
   linkedEmployees Employee[] @relation("EmployeeLinkedUser")
+  hrImports       HrImport[]
   ksefConfig        KSeFConfig?
   ksefCertificates  KSeFCertificate[]
   ksefSessions      KSeFSession[]
@@ -419,6 +442,8 @@ model Employee {
   bankAccount   String?
   taxOffice     String?
   notes         String?
+  /// 'wfirma' when the card was created or updated by a wFirma import
+  externalSource String?
   isActive      Boolean   @default(true)
   hiredAt       DateTime?
   firedAt       DateTime?
@@ -455,6 +480,11 @@ model EmploymentContract {
   costDeductionRate Decimal?        @db.Decimal(5, 2)
   /// The employee filed PIT-2: the monthly tax reduction (kwota zmniejszajaca) is applied
   pit2Filed         Boolean         @default(true)
+  /// Contract number in wFirma (e.g. "OZ 21/2026")
+  externalNumber    String?
+  source            ContractSource  @default(manual)
+  /// Agreed net amount (wFirma Netto)
+  agreedNet         Decimal?        @db.Decimal(12, 2)
   notes             String?
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
@@ -465,6 +495,7 @@ model EmploymentContract {
 
   @@index([employeeId])
   @@index([employeeId, status])
+  @@index([employeeId, externalNumber])
   @@map("employment_contracts")
 }
 
@@ -480,27 +511,36 @@ model PayrollRecord {
   deductions      Decimal   @default(0) @db.Decimal(12, 2)
 
   // ZUS employee side
-  zusEmerytalne   Decimal   @default(0) @db.Decimal(12, 2)
-  zusRentowe      Decimal   @default(0) @db.Decimal(12, 2)
-  zusChorobowe    Decimal   @default(0) @db.Decimal(12, 2)
-  zusZdrowotne    Decimal   @default(0) @db.Decimal(12, 2)
+  zusEmerytalne   Decimal?   @default(0) @db.Decimal(12, 2)
+  zusRentowe      Decimal?   @default(0) @db.Decimal(12, 2)
+  zusChorobowe    Decimal?   @default(0) @db.Decimal(12, 2)
+  zusZdrowotne    Decimal?   @default(0) @db.Decimal(12, 2)
 
   // ZUS employer side
-  zusEmerytalneEmployer  Decimal @default(0) @db.Decimal(12, 2)
-  zusRentoweEmployer     Decimal @default(0) @db.Decimal(12, 2)
-  zusWypadkowe           Decimal @default(0) @db.Decimal(12, 2)
-  zusFP                  Decimal @default(0) @db.Decimal(12, 2)
-  zusFGSP                Decimal @default(0) @db.Decimal(12, 2)
+  zusEmerytalneEmployer  Decimal? @default(0) @db.Decimal(12, 2)
+  zusRentoweEmployer     Decimal? @default(0) @db.Decimal(12, 2)
+  zusWypadkowe           Decimal? @default(0) @db.Decimal(12, 2)
+  zusFP                  Decimal? @default(0) @db.Decimal(12, 2)
+  zusFGSP                Decimal? @default(0) @db.Decimal(12, 2)
 
   // Tax
-  taxBase         Decimal   @default(0) @db.Decimal(12, 2)
-  incomeTax       Decimal   @default(0) @db.Decimal(12, 2)
+  taxBase         Decimal?   @default(0) @db.Decimal(12, 2)
+  incomeTax       Decimal?   @default(0) @db.Decimal(12, 2)
 
   // Net
   netAmount       Decimal   @db.Decimal(12, 2)
 
   // Total employer cost
   totalEmployerCost Decimal @db.Decimal(12, 2)
+
+  // wFirma import: totals only (components stay null); null = not in the file
+  source           RecordSource @default(calculated)
+  /// wFirma payroll list ("1/12/2026"); empty for our calculated records
+  externalList     String    @default("")
+  zusEmployeeTotal Decimal?  @db.Decimal(12, 2)
+  zusEmployerTotal Decimal?  @db.Decimal(12, 2)
+  paidAmount       Decimal?  @db.Decimal(12, 2)
+  remainingAmount  Decimal?  @db.Decimal(12, 2)
 
   paidAt          DateTime?
   notes           String?
@@ -511,7 +551,7 @@ model PayrollRecord {
   employee        Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   contract        EmploymentContract @relation(fields: [contractId], references: [id])
 
-  @@unique([employeeId, contractId, period])
+  @@unique([employeeId, contractId, period, externalList])
   @@index([employeeId])
   @@index([period])
   @@map("payroll_records")
@@ -1060,4 +1100,24 @@ model FinancialStatement {
   @@unique([scopeType, scopeId, nipKey, periodFrom, periodTo])
   @@index([scopeType, scopeId, fiscalYear])
   @@map("financial_statements")
+}
+
+model HrImport {
+  id             String         @id @default(uuid()) @db.Uuid
+  userId         String?        @db.Uuid
+  organizationId String?        @db.Uuid
+  kind           HrImportKind
+  fileName       String?
+  status         HrImportStatus
+  summary        Json
+  pendingRows    Json?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  user           User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  organization   Organization?  @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([userId, createdAt])
+  @@map("hr_imports")
 }

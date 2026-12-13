@@ -35,6 +35,15 @@ export class HrAdminOnlyError extends Error {
   }
 }
 
+/** A record imported from wFirma is read-only, and our calculation cannot overwrite its month. */
+export class HrWfirmaRecordError extends Error {
+  readonly code = 'hr_wfirma_record';
+  constructor() {
+    super('This record comes from wFirma and cannot be changed here');
+    this.name = 'HrWfirmaRecordError';
+  }
+}
+
 export type HrLinkErrorCode = 'hr_link_taken' | 'hr_link_invalid';
 
 export class HrLinkError extends Error {

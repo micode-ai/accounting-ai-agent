@@ -1,7 +1,10 @@
 import { PrismaClient, Prisma } from '@prisma/client';
 import { logger } from '../../utils/logger';
 import type { CreateContractData, UpdateContractData, ContractFilters } from '../../types/hr.types';
-import { HrAdminOnlyError, type HrAccess } from './hr-access';
+import { HrAdminOnlyError, HrWfirmaRecordError, type HrAccess } from './hr-access';
+
+/** Fields an admin may still change on a contract imported from wFirma. */
+const WFIRMA_EDITABLE = new Set(['pit2Filed', 'notes']);
 
 export class ContractService {
   constructor(private readonly prisma: PrismaClient) {}
@@ -94,6 +97,9 @@ export class ContractService {
     });
     if (!existing) return null;
     if (!access.canWrite(existing.employee)) throw new HrAdminOnlyError();
+    if (existing.source === 'wfirma' && Object.keys(data).some((k) => !WFIRMA_EDITABLE.has(k))) {
+      throw new HrWfirmaRecordError();
+    }
 
     // A contract never moves to another employee (the target could belong to another account)
     const fields = { ...data };
@@ -114,6 +120,7 @@ export class ContractService {
     });
     if (!existing) return null;
     if (!access.canWrite(existing.employee)) throw new HrAdminOnlyError();
+    if (existing.source === 'wfirma') throw new HrWfirmaRecordError();
 
     return this.prisma.employmentContract.update({
       where: { id },

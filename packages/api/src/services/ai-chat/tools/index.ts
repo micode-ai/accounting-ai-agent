@@ -125,6 +125,8 @@ import {
   createMarkPayrollPaidTool,
   createUpdateAbsenceTool,
   createGetVacationBalanceTool,
+  createListHrImportsTool,
+  createConfirmHrImportTool,
 } from './hr.tools';
 import {
   createSendToKSeFTool,
@@ -243,6 +245,8 @@ export {
   createMarkPayrollPaidTool,
   createUpdateAbsenceTool,
   createGetVacationBalanceTool,
+  createListHrImportsTool,
+  createConfirmHrImportTool,
 } from './hr.tools';
 export {
   createSendToKSeFTool,
@@ -396,6 +400,8 @@ export function createAllTools(
       createMarkPayrollPaidTool(hrService, userId, locale),
       createUpdateAbsenceTool(hrService, userId, locale),
       createGetVacationBalanceTool(hrService, userId, locale),
+      createListHrImportsTool(hrService, userId, locale),
+      createConfirmHrImportTool(hrService, userId, locale),
     ] : []),
 
     // KSeF tools (if ksefService is available)
