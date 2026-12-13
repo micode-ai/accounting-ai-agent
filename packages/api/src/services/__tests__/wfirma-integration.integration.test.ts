@@ -308,7 +308,7 @@ describeIfConfigured('WFirma API Integration Tests', () => {
         expect(typeof financialData.revenue).toBe('number');
         expect(typeof financialData.expenses).toBe('number');
         expect(typeof financialData.profit).toBe('number');
-        expect(typeof financialData.taxPaid).toBe('number');
+        expect(typeof financialData.salesDocuments).toBe('number');
 
         console.log('✓ Financial Data Retrieved:', {
           year: financialData.year,
