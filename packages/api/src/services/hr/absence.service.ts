@@ -116,19 +116,20 @@ export class AbsenceService {
     return { success: true, id };
   }
 
-  /** @param entitlementDays - Annual entitlement (Labour Code: 20 days below 10 years of service, 26 from 10 years). Default 26. */
-  async getVacationBalance(access: HrAccess, employeeId: string, year: number, entitlementDays: number = 26) {
+  /**
+   * @param entitlementDays - Annual entitlement (Labour Code: 20 days below 10 years of service, 26 from 10 years).
+   * Default: the employee's stored entitlement, else 26. Null when the employee is not visible.
+   */
+  async getVacationBalance(access: HrAccess, employeeId: string, year: number, entitlementDays?: number) {
     logger.info('AbsenceService.getVacationBalance', { userId: access.userId, employeeId, year });
 
     const employee = await this.prisma.employee.findFirst({
       where: { id: employeeId, ...access.employeeWhere },
     });
 
-    if (!employee) {
-      throw new Error(`Employee ${employeeId} not found or does not belong to user`);
-    }
+    if (!employee) return null;
 
-    const totalEntitlement = entitlementDays;
+    const totalEntitlement = entitlementDays ?? employee.vacationEntitlementDays ?? 26;
     const yearStart = new Date(year, 0, 1);
     const yearEnd = new Date(year + 1, 0, 1);
 

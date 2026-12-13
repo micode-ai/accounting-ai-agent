@@ -54,6 +54,8 @@ export const CreateEmployeeSchema = z.object({
   isActive: z.boolean().default(true),
   hiredAt: z.coerce.date().optional(),
   firedAt: z.coerce.date().optional(),
+  /** Labour Code art. 154: 20 days below 10 years of service (incl. schooling), 26 from 10 years; null = 26. */
+  vacationEntitlementDays: z.union([z.literal(20), z.literal(26)]).nullable().optional(),
 });
 
 export const UpdateEmployeeSchema = CreateEmployeeSchema.partial().extend({

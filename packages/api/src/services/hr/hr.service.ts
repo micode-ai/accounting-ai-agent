@@ -25,6 +25,7 @@ import type {
 } from '../../types/hr.types';
 import type { PayrollCalculation } from './payroll-calculator';
 import { resolveHrAccess } from './hr-access';
+import { getAccessInfo, type HrAccessInfo } from './hr-access-info';
 import { HrImportService, type ConfirmPayload } from './wfirma-import/hr-import.service';
 import { exportEmployeesCsv } from './wfirma-import/export';
 
@@ -45,6 +46,11 @@ export class HRService {
 
   private access(userId: string) {
     return resolveHrAccess(this.prisma, userId);
+  }
+
+  /** Role and linked card of the caller, for the /hr screen. */
+  async getAccessInfo(userId: string): Promise<HrAccessInfo> {
+    return getAccessInfo(this.prisma, await this.access(userId));
   }
 
   // ------------------------------------------

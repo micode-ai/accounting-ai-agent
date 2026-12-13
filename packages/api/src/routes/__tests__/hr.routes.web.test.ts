@@ -1,0 +1,67 @@
+import express from 'express';
+import request from 'supertest';
+
+const mockHr = {
+  getAccessInfo: jest.fn(),
+  getVacationBalance: jest.fn(),
+  updateEmployee: jest.fn(),
+};
+
+jest.mock('../../services/hr/hr.instance', () => ({ hrService: mockHr }));
+jest.mock('../../middleware/auth.middleware', () => ({
+  authenticate: (req: express.Request, _res: express.Response, next: express.NextFunction) => {
+    req.user = { userId: 'u1', email: 'x@y.z', role: 'user' };
+    return next();
+  },
+}));
+jest.mock('../../middleware/rate-limiter.middleware', () => ({
+  rateLimiter: () => (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
+}));
+
+import hrRoutes from '../hr.routes';
+
+const app = express();
+app.use(express.json());
+app.use('/api/hr', hrRoutes);
+
+beforeEach(() => Object.values(mockHr).forEach((m) => m.mockReset()));
+
+describe('GET /api/hr/access', () => {
+  it('returns the caller role and linked card', async () => {
+    mockHr.getAccessInfo.mockResolvedValue({ role: 'admin', linkedEmployeeId: 'e1' });
+    const res = await request(app).get('/api/hr/access');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ role: 'admin', linkedEmployeeId: 'e1' });
+    expect(mockHr.getAccessInfo).toHaveBeenCalledWith('u1');
+  });
+});
+
+describe('GET /api/hr/vacation-balance', () => {
+  it('requires employeeId and year (400)', async () => {
+    expect((await request(app).get('/api/hr/vacation-balance?year=2026')).status).toBe(400);
+    expect((await request(app).get('/api/hr/vacation-balance?employeeId=00000000-0000-0000-0000-000000000001')).status).toBe(400);
+  });
+
+  it('maps a not-visible employee to 404', async () => {
+    mockHr.getVacationBalance.mockResolvedValue(null);
+    const res = await request(app).get('/api/hr/vacation-balance?employeeId=00000000-0000-0000-0000-000000000001&year=2026');
+    expect(res.status).toBe(404);
+  });
+
+  it('returns the balance from the stored entitlement', async () => {
+    const b = { employeeId: 'e1', year: 2026, totalEntitlement: 20, usedDays: 7, remaining: 13 };
+    mockHr.getVacationBalance.mockResolvedValue(b);
+    const res = await request(app).get('/api/hr/vacation-balance?employeeId=00000000-0000-0000-0000-000000000001&year=2026');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(b);
+    expect(mockHr.getVacationBalance).toHaveBeenCalledWith('u1', '00000000-0000-0000-0000-000000000001', 2026, undefined);
+  });
+});
+
+describe('PUT /api/hr/employees/:id vacation entitlement', () => {
+  it('rejects 25 days (400)', async () => {
+    const res = await request(app).put('/api/hr/employees/e1').send({ vacationEntitlementDays: 25 });
+    expect(res.status).toBe(400);
+    expect(mockHr.updateEmployee).not.toHaveBeenCalled();
+  });
+});

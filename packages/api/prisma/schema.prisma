@@ -445,6 +445,8 @@ model Employee {
   /// 'wfirma' when the card was created or updated by a wFirma import
   externalSource String?
   isActive      Boolean   @default(true)
+  /// Annual vacation entitlement in days (20 or 26); null = 26.
+  vacationEntitlementDays Int?
   hiredAt       DateTime?
   firedAt       DateTime?
   createdAt     DateTime  @default(now())

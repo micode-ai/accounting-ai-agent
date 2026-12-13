@@ -163,6 +163,43 @@ router.get('/employees/export/wfirma', async (req: Request, res: Response) => {
  * GET /api/hr/employees
  * List employees with optional filters
  */
+/**
+ * GET /api/hr/access
+ * Role of the caller in HR (admin | member | personal) and the card linked to them.
+ */
+router.get('/access', async (req: Request, res: Response) => {
+  try {
+    return res.status(200).json(await hrService.getAccessInfo(req.user!.userId));
+  } catch (error) {
+    logger.error('HR access info failed', { userId: req.user!.userId, error: errorKind(error) });
+    return res.status(500).json({ error: 'Failed to load HR access' });
+  }
+});
+
+const VacationBalanceQuery = z.object({
+  employeeId: z.string().uuid(),
+  year: z.coerce.number().int().min(2000).max(2100),
+});
+
+/**
+ * GET /api/hr/vacation-balance?employeeId&year
+ * Vacation balance from the employee's stored entitlement (20/26, default 26).
+ */
+router.get('/vacation-balance', async (req: Request, res: Response) => {
+  const parsed = VacationBalanceQuery.safeParse(req.query);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid request', details: parsed.error.errors });
+  try {
+    const balance = await hrService.getVacationBalance(req.user!.userId, parsed.data.employeeId, parsed.data.year, undefined);
+    if (!balance) return res.status(404).json({ error: 'Employee not found' });
+    return res.status(200).json(balance);
+  } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
+    logger.error('HR vacation balance failed', { userId: req.user!.userId, error: errorKind(error) });
+    return res.status(500).json({ error: 'Failed to load vacation balance' });
+  }
+});
+
 router.get('/employees', async (req: Request, res: Response) => {
   try {
     const userId = req.user?.userId;
