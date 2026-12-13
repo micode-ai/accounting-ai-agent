@@ -37,3 +37,5 @@ export {
   createGetVacationBalanceTool,
   createGetHRSummaryTool,
 } from './hr-absences.tools';
+
+export { createListHrImportsTool, createConfirmHrImportTool } from './hr-import.tools';
