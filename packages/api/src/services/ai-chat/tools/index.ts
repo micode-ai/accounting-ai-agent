@@ -90,6 +90,8 @@ import { remindersService } from '../../reminders/reminders.instance';
 import { createFinancialStatementTools } from './financial-statement.tools';
 import { createEstimateYearResultTool } from './year-result.tool';
 import { yearResultService } from '../../year-result/year-result.instance';
+import { createGetSalaryCostsTool } from './salary-costs.tool';
+import { salaryCostsService } from '../../year-result/salary-costs.instance';
 import { financialStatementService } from '../../financial-statements/financial-statement.instance';
 import {
   createGetDocumentsTool,
@@ -346,6 +348,9 @@ export function createAllTools(
 
     // Year result orchestrator (RZiS -> KPiR -> wFirma documents -> KSeF + AI Budget; always available)
     createEstimateYearResultTool(yearResultService, userId, locale),
+
+    // Salary costs and board remuneration under uchwała (HR module -> RZiS B.III -> KPiR; always available)
+    createGetSalaryCostsTool(salaryCostsService, userId),
 
     // Biała Lista MF tool (no wFirma dependency — always available)
     createVerifyBankAccountTool(enrichmentService, userId, locale),

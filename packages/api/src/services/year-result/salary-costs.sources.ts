@@ -1,0 +1,76 @@
+/**
+ * Real data sources for SalaryCostsService.
+ */
+
+import type { PrismaClient } from '@prisma/client';
+import type { CredentialsService } from '../credentials.service';
+import type { FinancialStatementService } from '../financial-statements/financial-statement.service';
+import type { StatementLine } from '../financial-statements/statement.types';
+import type { WFirmaIntegrationService } from '../wfirma';
+import type { HrTotals, SalaryCostsSources } from './salary-costs.service';
+
+export interface SalaryCostsSourceDeps {
+  statements: Pick<FinancialStatementService, 'getLatestInterim'>;
+  credentials: Pick<CredentialsService, 'getWFirmaCredentials'>;
+  wfirmaFor(userId: string): Promise<Pick<WFirmaIntegrationService, 'getTaxRegisters'>>;
+  prisma: { payrollRecord: Pick<PrismaClient['payrollRecord'], 'findMany'> };
+  /** False when the user's plan has no wFirma requests left. */
+  canCallWFirma?(userId: string): Promise<boolean>;
+  onWFirmaCall?(userId: string): Promise<void>;
+}
+
+const num = (v: unknown) => Number(v ?? 0) || 0;
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+function findLine(lines: StatementLine[] | undefined, code: string): StatementLine | undefined {
+  for (const line of lines ?? []) {
+    if (line.code === code) return line;
+    const nested = findLine(line.children, code);
+    if (nested) return nested;
+  }
+  return undefined;
+}
+
+export function createSalaryCostsSources(deps: SalaryCostsSourceDeps): SalaryCostsSources {
+  return {
+    async hr(userId, year) {
+      const rows = await deps.prisma.payrollRecord.findMany({
+        where: { employee: { userId }, period: { startsWith: `${year}-` } },
+        select: { grossAmount: true, bonuses: true, totalEmployerCost: true, contract: { select: { type: true } } },
+      });
+      const byType: HrTotals['byType'] = {};
+      for (const r of rows) {
+        const type = r.contract.type;
+        const t = byType[type] ?? { gross: 0, employerCost: 0, count: 0 };
+        t.gross = round2(t.gross + num(r.grossAmount) + num(r.bonuses));
+        t.employerCost = round2(t.employerCost + num(r.totalEmployerCost));
+        t.count++;
+        byType[type] = t;
+      }
+      return { byType };
+    },
+
+    async rzisPayroll(userId, year) {
+      const s = await deps.statements.getLatestInterim(userId, year);
+      if (!s) return null;
+      return { payrollYtd: findLine(s.parsed.incomeStatement?.children, 'B_III')?.current ?? null, periodTo: s.periodTo };
+    },
+
+    async wfirmaConnected(userId) {
+      // Not the presence of a service: the factory falls back to an env-configured default account.
+      return (await deps.credentials.getWFirmaCredentials(userId)) !== null;
+    },
+
+    async kpirSalaries(userId, year) {
+      if (deps.canCallWFirma && !(await deps.canCallWFirma(userId))) {
+        throw new Error('wFirma plan limit reached');
+      }
+      await deps.onWFirmaCall?.(userId);
+      const wf = await deps.wfirmaFor(userId);
+      const { sums, totalSums } = await wf.getTaxRegisters({ year });
+      const last = totalSums?.[totalSums.length - 1];
+      if (last) return num(last.expenseSalaries);
+      return sums.reduce((acc, s) => acc + num(s.expenseSalaries), 0);
+    },
+  };
+}
