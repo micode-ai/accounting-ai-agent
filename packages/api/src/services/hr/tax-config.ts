@@ -19,6 +19,8 @@
  *   kwota wolna   - Tax-free amount
  */
 
+import { logger } from '../../utils/logger';
+
 // ---------------------------------------------------------------------------
 // Interfaces
 // ---------------------------------------------------------------------------
@@ -155,14 +157,39 @@ export const TAX_CONFIG_2026: TaxConfig = {
 };
 
 // ---------------------------------------------------------------------------
-// Factory
+// 2027 Configuration
 // ---------------------------------------------------------------------------
 
 /**
- * Returns the default (current) tax configuration.
+ * Polish tax and ZUS configuration for fiscal year 2027.
  *
- * @returns The 2026 Polish payroll tax configuration
+ * Only the annual ZUS cap changes: 300,990 PLN (30 x projected average monthly
+ * salary 10,033 PLN, obwieszczenie MRPiPS of 3 Nov 2026). The PIT scale stays
+ * 12%/32% at 120,000 PLN: the amendment raising the thresholds was vetoed in
+ * Nov 2026. Rates, kwota wolna and KUP are unchanged.
  */
-export function getDefaultTaxConfig(): TaxConfig {
-  return TAX_CONFIG_2026;
+export const TAX_CONFIG_2027: TaxConfig = {
+  ...TAX_CONFIG_2026,
+  year: 2027,
+  zusAnnualLimit: 300_990, // PLN
+};
+
+// ---------------------------------------------------------------------------
+// Factory
+// ---------------------------------------------------------------------------
+
+/** Known configurations, oldest first. Add a new year here when its figures are published. */
+const TAX_CONFIGS: readonly TaxConfig[] = [TAX_CONFIG_2026, TAX_CONFIG_2027];
+
+/**
+ * Returns the tax configuration for a fiscal year. A year without its own
+ * configuration falls back to the closest known one (and logs a warning), so
+ * payroll keeps working until the new year's figures are added.
+ */
+export function getTaxConfig(year: number): TaxConfig {
+  const exact = TAX_CONFIGS.find((c) => c.year === year);
+  if (exact) return exact;
+  const fallback = year < TAX_CONFIGS[0].year ? TAX_CONFIGS[0] : TAX_CONFIGS[TAX_CONFIGS.length - 1];
+  logger.warn('No payroll tax configuration for year, using closest known', { year, used: fallback.year });
+  return fallback;
 }

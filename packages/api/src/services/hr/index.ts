@@ -4,7 +4,7 @@ export { EmployeeService } from './employee.service';
 export { ContractService } from './contract.service';
 export { PayrollService } from './payroll.service';
 export { AbsenceService } from './absence.service';
-export { TaxConfig, TAX_CONFIG_2026, getDefaultTaxConfig } from './tax-config';
+export { TaxConfig, TAX_CONFIG_2026, TAX_CONFIG_2027, getTaxConfig } from './tax-config';
 export {
   PayrollCalculation,
   calculateEmploymentPayroll,
