@@ -401,12 +401,13 @@ router.get('/contracts', async (req: Request, res: Response) => {
   try {
     const userId = req.user?.userId;
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
-    const { employeeId, status, type } = req.query;
+    const { employeeId, status, type, limit } = req.query;
 
     const contracts = await hrService.getContracts(userId, {
       employeeId: employeeId as string,
       status: status as ContractStatus,
       type: type as PaymentType,
+      limit: listLimit(limit),
     });
 
     return res.status(200).json(contracts);
@@ -535,6 +536,12 @@ router.patch('/contracts/:id/terminate', async (req: Request, res: Response) => 
  * GET /api/hr/payroll
  * List payroll records with optional filters
  */
+/** ?limit=N for list routes: 1..100, otherwise the service default. */
+function listLimit(raw: unknown): number | undefined {
+  const n = typeof raw === 'string' ? parseInt(raw, 10) : NaN;
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 100) : undefined;
+}
+
 const PeriodSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const MonthPreviewSchema = z.object({ period: PeriodSchema });
 const PayrollBatchSchema = z.object({
@@ -759,12 +766,13 @@ router.get('/absences', async (req: Request, res: Response) => {
   try {
     const userId = req.user?.userId;
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
-    const { employeeId, type, year } = req.query;
+    const { employeeId, type, year, limit } = req.query;
 
     const absences = await hrService.getAbsences(userId, {
       employeeId: employeeId as string,
       type: type as AbsenceType,
       year: year ? parseInt(year as string, 10) : undefined,
+      limit: listLimit(limit),
     });
 
     return res.status(200).json(absences);

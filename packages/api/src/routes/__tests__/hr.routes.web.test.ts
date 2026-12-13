@@ -142,3 +142,22 @@ describe('employees list with former and link by email', () => {
     expect(mockHr.updateEmployee).toHaveBeenCalledWith('u1', 'e1', expect.objectContaining({ linkedUserId: null }));
   });
 });
+
+describe('list limits for the web', () => {
+  beforeEach(() => {
+    (mockHr as any).getContracts = jest.fn().mockResolvedValue({ data: [], total: 0 });
+    (mockHr as any).getAbsences = jest.fn().mockResolvedValue({ data: [], total: 0 });
+  });
+
+  it('GET /contracts passes limit (capped at 100)', async () => {
+    await request(app).get('/api/hr/contracts?limit=100');
+    expect((mockHr as any).getContracts).toHaveBeenCalledWith('u1', expect.objectContaining({ limit: 100 }));
+    await request(app).get('/api/hr/contracts?limit=5000');
+    expect((mockHr as any).getContracts).toHaveBeenLastCalledWith('u1', expect.objectContaining({ limit: 100 }));
+  });
+
+  it('GET /absences passes limit', async () => {
+    await request(app).get('/api/hr/absences?limit=100&year=2026');
+    expect((mockHr as any).getAbsences).toHaveBeenCalledWith('u1', expect.objectContaining({ limit: 100, year: 2026 }));
+  });
+});
