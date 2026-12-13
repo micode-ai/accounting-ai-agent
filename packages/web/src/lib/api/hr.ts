@@ -5,7 +5,9 @@ import type {
   MonthPreview, Paged, VacationBalance,
 } from '@/types/hr.types';
 
-export { uploadHrImport, hrApiErrorCode } from './hr-import';
+import { uploadHrImport as uploadFile } from './hr-import';
+
+export { hrApiErrorCode } from './hr-import';
 
 const H = API_ENDPOINTS.HR;
 
@@ -47,6 +49,9 @@ export const updateAbsence = (id: string, data: Partial<HrAbsence>) => apiClient
 export const deleteAbsence = (id: string) => apiClient.delete<unknown>(H.ABSENCE(id));
 export const fetchVacationBalance = (employeeId: string, year: number) =>
   apiClient.get<VacationBalance>(`${H.VACATION}${qs({ employeeId, year })}`);
+
+/** Upload of a wFirma HR file; the server also returns the summary and the held rows. */
+export const uploadHrImport = (file: File, locale: string) => uploadFile(file, locale) as Promise<HrImportResult>;
 
 export const fetchHrImports = () => apiClient.get<HrImportItem[]>(H.IMPORTS);
 export const confirmHrImport = (id: string, payload: ConfirmImportPayload) =>

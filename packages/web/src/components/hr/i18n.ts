@@ -1,6 +1,7 @@
 'use client';
 
 import { useLocale } from '@/contexts/LocaleContext';
+import { hrApiErrorCode } from '@/lib/api/hr-import';
 import enTranslations from '@/i18n/locales/en.json';
 import plTranslations from '@/i18n/locales/pl.json';
 import ruTranslations from '@/i18n/locales/ru.json';
@@ -23,6 +24,6 @@ export function fill(text: string, vars: Record<string, string | number>): strin
 
 /** Localized message for an API error code (`ApiError.code` = the body's `error`). */
 export function errorText(t: HrT, error: unknown): string {
-  const code = (error as { code?: string })?.code;
+  const code = hrApiErrorCode(error) ?? (error as { code?: string })?.code;
   return (code && (t.errors as Record<string, string>)[code]) || t.errors.generic;
 }
