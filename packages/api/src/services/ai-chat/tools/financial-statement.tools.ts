@@ -145,7 +145,7 @@ export function createFinancialStatementTools(
     {
       name: FINANCIAL_STATEMENT_TOOL_NAMES[3],
       description:
-        'Year-to-date profit or loss from the newest interim RZiS (wFirma XLSX export) the user uploaded: net result and main lines, the same period last year, and the as-of date. THE tool for "am I in profit or loss now", "how much did I earn this year", "jaki mam wynik w tym roku", "ile zarobiłem", "я в плюсе или в минусе", "сколько я заработал". It uses only the uploaded wFirma interim RZiS; never estimate the result from invoices or expenses. Always repeat the as-of date and the caveat about unposted documents; if the result says the data is old or missing, pass on the export steps.',
+        'Year-to-date profit or loss from the newest interim RZiS (wFirma XLSX export) the user uploaded: net result and main lines, the same period last year, and the as-of date. Use for explicit questions about the uploaded interim RZiS (its lines, as-of date). For "how much did I earn" / "am I in profit" use estimate_year_result, which also covers users without an RZiS. It uses only the uploaded wFirma interim RZiS. Always repeat the as-of date and the caveat about unposted documents; if the result says the data is old or missing, pass on the export steps.',
       schema: z.object({
         year: z.number().int().min(2000).max(2100).nullable().optional().describe('Fiscal year; default is the current year'),
         nip: z.string().nullable().optional().describe('Company NIP, only if several companies have statements'),
