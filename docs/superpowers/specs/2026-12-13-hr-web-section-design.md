@@ -23,6 +23,17 @@ Success: an accountant closes a month without the chat; an employee opens `/hr` 
 
 **Former employees:** payroll reads in `/hr` use the history scope, so a deleted employee's past payroll stays in the month table and totals, labelled "former"; a member whose linked card was deleted still sees their payslips. *(My call; changes `GET /api/hr/payroll` from `employeeWhere` to `historyWhere` for payroll rows.)*
 
+## Owner-admin and JDG (raised by the user)
+
+Often the admin **is** the founder (paid as a board member under uchwała or on a contract) or the business is a **JDG** (sole proprietorship). Consequences:
+
+- **Admin with their own card.** The admin may link a card to themselves (they are an active organization member). Their rows appear in the admin Payroll tab labelled "you", and an extra tab **"My payslips"** (the member screen component) appears for any admin or personal user who has a card linked to them: their yearly total is what they need for their own PIT. They still see employer cost there (they can write the record).
+- **"Calculate month" includes the founder's board_resolution contract** like anyone else's.
+- **JDG / no organization** (role `personal`): same admin screen over own records; organization-only controls (link a card to a member, member wording) are hidden. The owner's own ZUS/health contributions are not payroll and are not shown in `/hr`.
+- A JDG owner who created an organization (for example to share chats with an accountant) is an organization admin: everything above applies, and whoever is the organization admin (owner or accountant) gets the admin screen.
+
+*(My calls, following the user's remark.)*
+
 ## Goals
 
 - Admin screen with tabs, chosen layout "A" (month-first):
