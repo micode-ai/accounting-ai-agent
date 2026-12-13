@@ -18,6 +18,7 @@ export class EmployeeService {
     const {
       search,
       isActive,
+      includeDeleted,
       limit = 20,
       offset = 0,
       sortBy = 'createdAt',
@@ -41,7 +42,8 @@ export class EmployeeService {
     }
 
     // AND keeps the access filter intact: its own OR must never be widened by the search OR.
-    const where: Prisma.EmployeeWhereInput = { AND: [access.employeeWhere, extra] };
+    const base = includeDeleted && access.canCreate ? access.historyWhere : access.employeeWhere;
+    const where: Prisma.EmployeeWhereInput = { AND: [base, extra] };
 
     const [data, total] = await Promise.all([
       this.prisma.employee.findMany({

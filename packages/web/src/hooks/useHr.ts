@@ -40,7 +40,7 @@ export function useHrMutations() {
     saveBatch: m(({ period, rows }: { period: string; rows: { contractId: string; bonuses?: number; deductions?: number }[] }) =>
       api.savePayrollBatch(period, rows)),
     createEmployee: m((data: Partial<HrEmployee>) => api.createEmployee(data)),
-    updateEmployee: m(({ id, data }: { id: string; data: Partial<HrEmployee> }) => api.updateEmployee(id, data)),
+    updateEmployee: m(({ id, data }: { id: string; data: Partial<HrEmployee> & { linkedUserEmail?: string | null } }) => api.updateEmployee(id, data)),
     deleteEmployee: m((id: string) => api.deleteEmployee(id)),
     createContract: m((data: Partial<HrContract>) => api.createContract(data)),
     updateContract: m(({ id, data }: { id: string; data: Partial<HrContract> }) => api.updateContract(id, data)),

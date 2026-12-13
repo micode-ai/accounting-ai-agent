@@ -208,11 +208,12 @@ router.get('/employees', async (req: Request, res: Response) => {
   try {
     const userId = req.user?.userId;
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
-    const { search, isActive, limit, offset } = req.query;
+    const { search, isActive, limit, offset, includeDeleted } = req.query;
 
     const employees = await hrService.getEmployees(userId, {
       search: search as string,
       isActive: isActive !== undefined ? isActive === 'true' : undefined,
+      includeDeleted: includeDeleted === 'true',
       limit: limit ? parseInt(limit as string, 10) : 20,
       offset: offset ? parseInt(offset as string, 10) : 0,
     });
@@ -297,15 +298,29 @@ router.put('/employees/:id', async (req: Request, res: Response) => {
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
     const { id } = req.params;
 
-    const parsed = UpdateEmployeeSchema.safeParse(req.body);
+    const { linkedUserEmail, ...body } = (req.body ?? {}) as { linkedUserEmail?: unknown } & Record<string, unknown>;
+    const parsed = UpdateEmployeeSchema.safeParse(body);
     if (!parsed.success) {
       return res.status(400).json({
         error: 'Invalid request',
         details: parsed.error.errors,
       });
     }
+    const data = { ...parsed.data };
+    // The web links a card by the member's email; '' or null unlinks.
+    if (linkedUserEmail !== undefined) {
+      if (linkedUserEmail === null || (typeof linkedUserEmail === 'string' && linkedUserEmail.trim() === '')) {
+        data.linkedUserId = null;
+      } else if (typeof linkedUserEmail === 'string') {
+        const memberMatch = await hrService.findOrgMemberByEmail(userId, linkedUserEmail.trim());
+        if (!memberMatch) return res.status(400).json({ error: 'hr_link_invalid' });
+        data.linkedUserId = memberMatch.userId;
+      } else {
+        return res.status(400).json({ error: 'Invalid request' });
+      }
+    }
 
-    const employee = await hrService.updateEmployee(userId, id, parsed.data);
+    const employee = await hrService.updateEmployee(userId, id, data);
     if (!employee) {
       return res.status(404).json({ error: 'Employee not found' });
     }

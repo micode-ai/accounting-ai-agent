@@ -61,3 +61,20 @@ describe('getAccessInfo', () => {
     expect((p as any).employee.findFirst).not.toHaveBeenCalled();
   });
 });
+
+describe('employee list with former employees', () => {
+  const { EmployeeService } = jest.requireActual('../employee.service');
+  const prisma = () => ({ employee: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0) } }) as any;
+
+  it('includeDeleted uses the history scope for an admin', async () => {
+    const p = prisma();
+    await new EmployeeService(p).getEmployees(admin, { includeDeleted: true });
+    expect(p.employee.findMany.mock.calls[0][0].where.AND[0]).toEqual(admin.historyWhere);
+  });
+
+  it('without the flag (or for a member) deleted cards stay hidden', async () => {
+    const p = prisma();
+    await new EmployeeService(p).getEmployees(member, { includeDeleted: true });
+    expect(p.employee.findMany.mock.calls[0][0].where.AND[0]).toEqual(member.employeeWhere);
+  });
+});

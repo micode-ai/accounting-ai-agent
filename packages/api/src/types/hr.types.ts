@@ -67,6 +67,8 @@ export const EmployeeFilterSchema = z.object({
   userId: z.string().optional(),
   isActive: z.boolean().optional(),
   search: z.string().optional(), // Search by name, email, PESEL, NIP
+  /** Admin only: also list former (soft-deleted) employees. */
+  includeDeleted: z.boolean().optional(),
   limit: z.number().min(1).max(100).default(20),
   offset: z.number().min(0).default(0),
   sortBy: z.enum(['firstName', 'lastName', 'hiredAt', 'createdAt']).default('createdAt'),

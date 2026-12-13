@@ -29,7 +29,7 @@ export const savePayrollBatch = (period: string, rows: { contractId: string; bon
 export interface EmployeeQuery { search?: string; includeDeleted?: boolean; limit?: number }
 export const fetchEmployees = (q: EmployeeQuery = {}) => apiClient.get<Paged<HrEmployee>>(`${H.EMPLOYEES}${qs({ limit: 100, ...q })}`);
 export const createEmployee = (data: Partial<HrEmployee>) => apiClient.post<HrEmployee>(H.EMPLOYEES, data);
-export const updateEmployee = (id: string, data: Partial<HrEmployee>) => apiClient.put<HrEmployee>(H.EMPLOYEE(id), data);
+export const updateEmployee = (id: string, data: Partial<HrEmployee> & { linkedUserEmail?: string | null }) => apiClient.put<HrEmployee>(H.EMPLOYEE(id), data);
 export const deleteEmployee = (id: string) => apiClient.delete<unknown>(H.EMPLOYEE(id));
 export const fetchLinkSuggestion = (id: string) =>
   apiClient.get<{ suggestion: { userId: string; email: string } | null }>(H.LINK_SUGGESTION(id));

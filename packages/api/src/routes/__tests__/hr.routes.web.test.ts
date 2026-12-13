@@ -108,3 +108,37 @@ describe('calculate month routes', () => {
     expect(res.body).toEqual({ error: 'already_saved' });
   });
 });
+
+describe('employees list with former and link by email', () => {
+  beforeEach(() => {
+    (mockHr as any).getEmployees = jest.fn().mockResolvedValue({ data: [], total: 0 });
+    (mockHr as any).findOrgMemberByEmail = jest.fn();
+  });
+
+  it('GET /employees?includeDeleted=true asks for former employees too', async () => {
+    await request(app).get('/api/hr/employees?includeDeleted=true&limit=100');
+    expect((mockHr as any).getEmployees).toHaveBeenCalledWith('u1', expect.objectContaining({ includeDeleted: true, limit: 100 }));
+  });
+
+  it('PUT /employees/:id resolves linkedUserEmail to the member id', async () => {
+    (mockHr as any).findOrgMemberByEmail.mockResolvedValue({ userId: '00000000-0000-0000-0000-0000000000aa', email: 'jan@firma.pl' });
+    mockHr.updateEmployee.mockResolvedValue({ id: 'e1' });
+    const res = await request(app).put('/api/hr/employees/e1').send({ linkedUserEmail: 'jan@firma.pl' });
+    expect(res.status).toBe(200);
+    expect(mockHr.updateEmployee).toHaveBeenCalledWith('u1', 'e1', expect.objectContaining({ linkedUserId: '00000000-0000-0000-0000-0000000000aa' }));
+  });
+
+  it('PUT /employees/:id with an unknown member email is 400 hr_link_invalid', async () => {
+    (mockHr as any).findOrgMemberByEmail.mockResolvedValue(null);
+    const res = await request(app).put('/api/hr/employees/e1').send({ linkedUserEmail: 'nobody@x.pl' });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: 'hr_link_invalid' });
+    expect(mockHr.updateEmployee).not.toHaveBeenCalled();
+  });
+
+  it('PUT /employees/:id with an empty linkedUserEmail unlinks', async () => {
+    mockHr.updateEmployee.mockResolvedValue({ id: 'e1' });
+    await request(app).put('/api/hr/employees/e1').send({ linkedUserEmail: '' });
+    expect(mockHr.updateEmployee).toHaveBeenCalledWith('u1', 'e1', expect.objectContaining({ linkedUserId: null }));
+  });
+});
