@@ -39,13 +39,13 @@ export function createSalaryCostsSources(deps: SalaryCostsSourceDeps): SalaryCos
       const access = await deps.hrAccessFor(userId);
       const rows = await deps.prisma.payrollRecord.findMany({
         where: { employee: access.historyWhere, period: { startsWith: `${year}-` } },
-        select: { grossAmount: true, bonuses: true, totalEmployerCost: true, contract: { select: { type: true } } },
+        select: { grossAmount: true, totalEmployerCost: true, contract: { select: { type: true } } },
       });
       const byType: HrTotals['byType'] = {};
       for (const r of rows) {
         const type = r.contract.type;
         const t = byType[type] ?? { gross: 0, employerCost: 0, count: 0 };
-        t.gross = round2(t.gross + num(r.grossAmount) + num(r.bonuses));
+        t.gross = round2(t.gross + num(r.grossAmount)); // gross already includes bonuses
         t.employerCost = round2(t.employerCost + num(r.totalEmployerCost));
         t.count++;
         byType[type] = t;

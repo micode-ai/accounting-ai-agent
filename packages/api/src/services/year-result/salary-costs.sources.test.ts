@@ -23,7 +23,7 @@ describe('salary costs sources', () => {
     expect(findMany.mock.calls[0][0].where).toEqual({ employee: memberWhere, period: { startsWith: '2026-' } });
   });
 
-  it('hr groups the year payroll records by contract type', async () => {
+  it('hr groups the year payroll records by contract type (gross already includes bonuses)', async () => {
     const findMany = jest.fn().mockResolvedValue([
       { grossAmount: '8000', bonuses: '500', totalEmployerCost: '10200', contract: { type: 'employment' } },
       { grossAmount: '5000', bonuses: '0', totalEmployerCost: '5900', contract: { type: 'board_resolution' } },
@@ -32,7 +32,7 @@ describe('salary costs sources', () => {
     const d = deps({ prisma: { payrollRecord: { findMany } } as any });
     await expect(createSalaryCostsSources(d).hr(U, 2026)).resolves.toEqual({
       byType: {
-        employment: { gross: 8500, employerCost: 10200, count: 1 },
+        employment: { gross: 8000, employerCost: 10200, count: 1 },
         board_resolution: { gross: 10000, employerCost: 11800, count: 2 },
       },
     });

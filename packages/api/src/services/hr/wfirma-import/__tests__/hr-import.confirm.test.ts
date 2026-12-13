@@ -25,7 +25,7 @@ function makePrisma(imp: unknown, employees: unknown[]) {
     employee: { create: jest.fn(), update: jest.fn() },
     employmentContract: { create: jest.fn(), update: jest.fn() },
     payrollRecord: { create: jest.fn(), update: jest.fn(), deleteMany: jest.fn() },
-    hrImport: { create: jest.fn(), update: jest.fn() },
+    hrImport: { create: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
   };
   const raw = {
     employee: { findMany: jest.fn().mockResolvedValue(employees) },
@@ -50,7 +50,7 @@ describe('HrImportService.confirm', () => {
     const created = tx.payrollRecord.create.mock.calls[0][0].data;
     expect(created).toMatchObject({ employeeId: 'e2', period: '2026-12', source: 'wfirma', netAmount: 5500 });
     expect(created.paidAt).toEqual(new Date(Date.UTC(2026, 11, 1)));
-    expect(tx.hrImport.update.mock.calls[0][0].data).toMatchObject({ status: 'applied' });
+    expect(tx.hrImport.updateMany.mock.calls[0][0].data).toMatchObject({ status: 'applied' });
     expect(result).toMatchObject({ status: 'applied', pending: [] });
     expect(result.summary).toMatchObject({ created: 1, held: 0 });
   });
@@ -74,7 +74,7 @@ describe('HrImportService.confirm', () => {
   it('rejects an employeeId outside the caller scope', async () => {
     const { svc, tx } = makePrisma(pendingImport([heldPayroll(0)]), [card('e1')]);
     await expect(svc.confirm(admin, 'imp-1', { assign: [{ index: 0, employeeId: 'foreign' }] })).rejects.toMatchObject({ code: 'hr_invalid_assignment' });
-    expect(tx.hrImport.update).not.toHaveBeenCalled();
+    expect(tx.hrImport.updateMany).not.toHaveBeenCalled();
   });
 
   it('confirm on an applied import throws hr_import_not_pending', async () => {

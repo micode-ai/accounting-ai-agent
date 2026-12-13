@@ -138,6 +138,12 @@ function text(v: Cell): string | null {
   return s === '' ? null : s;
 }
 
+/** PESEL as 11 digits; a number cell lost the leading zero of people born 2000–2009. Anything else: null. */
+function pesel(v: Cell): string | null {
+  const s = typeof v === 'number' ? String(Math.trunc(v)).padStart(11, '0') : text(v)?.replace(/\s/g, '') ?? null;
+  return s && /^\d{11}$/.test(s) ? s : null;
+}
+
 const REQUIRED = {
   employees: ['pesel', 'imie', 'nazwisko'],
   payroll: ['pracownik', 'lista plac', 'brutto', 'wyplata'],
@@ -170,11 +176,12 @@ export async function parseHrFile(buffer: Buffer, fileName: string): Promise<Par
       rows.push({
         firstName,
         lastName,
-        pesel: text(col(r, 'pesel'))?.replace(/\s/g, '') ?? null,
+        pesel: pesel(col(r, 'pesel')),
         dateOfBirth: date(col(r, 'data urodzenia')),
         email: text(col(r, 'adres e-mail')),
         phone: text(col(r, 'numer telefonu')),
-        bankAccount: text(col(r, 'numer rachunku bankowego')),
+        // A number cell has already lost digits (26-digit account in a double): never store it.
+        bankAccount: typeof col(r, 'numer rachunku bankowego') === 'number' ? null : text(col(r, 'numer rachunku bankowego')),
         taxOffice: text(col(r, 'urzad skarbowy')),
         street,
         zip: text(col(r, 'kod pocztowy')),

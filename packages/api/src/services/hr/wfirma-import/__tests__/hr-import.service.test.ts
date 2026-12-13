@@ -47,7 +47,7 @@ describe('HrImportService.importFile', () => {
     const svc = new HrImportService(prisma, () => TODAY);
     const result = await svc.importFile(admin, await xlsx(EMPLOYEE_HEADERS, [employeeRow()]), 'pracownicy.xlsx');
 
-    expect(raw.employee.findMany.mock.calls[0][0].where).toEqual(admin.aggregateWhere);
+    expect(raw.employee.findMany.mock.calls[0][0].where).toEqual(admin.historyWhere);
     expect(tx.employee.create.mock.calls[0][0].data).toMatchObject({
       firstName: 'Jan', lastName: 'Kowalski', pesel: '44051401359', externalSource: 'wfirma',
       userId: 'admin-1', organizationId: 'org-1',

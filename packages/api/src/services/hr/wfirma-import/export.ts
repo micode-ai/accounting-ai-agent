@@ -11,11 +11,14 @@ export const WFIRMA_EMPLOYEE_HEADERS = [
   'Miasto', 'Gmina', 'Poczta', 'Powiat', 'Województwo',
 ] as const;
 
-/** RFC 4180 cell; values a spreadsheet would run as a formula are prefixed with an apostrophe. */
+/**
+ * RFC 4180 cell; values a spreadsheet would run as a formula are prefixed with an apostrophe.
+ * A leading + or - followed by a digit is a phone number or amount, kept as is for wFirma's importer.
+ */
 function cell(v: string | null | undefined): string {
   if (v == null || v === '') return '';
   let s = String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  if (/^[=@\t\r]/.test(s) || /^[+-](?!\d)/.test(s)) s = `'${s}`;
   return /[",\r\n]/.test(s) || s !== String(v) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

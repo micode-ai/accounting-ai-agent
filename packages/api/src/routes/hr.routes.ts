@@ -25,6 +25,12 @@ import { HrFileError } from '../services/hr/wfirma-import/types';
 import { HrImportError } from '../services/hr/wfirma-import/hr-import.service';
 import { rateLimiter } from '../middleware/rate-limiter.middleware';
 
+/** Error name/code only: Prisma messages can echo query arguments (PESEL, salaries). */
+function errorKind(error: unknown): string {
+  const e = error as { code?: unknown; name?: unknown };
+  return String(e?.code ?? e?.name ?? 'unknown');
+}
+
 const router = Router();
 
 /** Access errors from the HR services: 403 for members writing organization data, 409/400 for linking. */
@@ -90,7 +96,7 @@ router.post('/import', rateLimiter({ windowMs: 60_000, max: 10 }), (req: Request
     } catch (error) {
       const mapped = hrAccessError(error);
       if (mapped) return res.status(mapped.status).json(mapped.body);
-      logger.error('HR import failed', { userId: req.user!.userId, error: (error as Error).message });
+      logger.error('HR import failed', { userId: req.user!.userId, error: errorKind(error) });
       return res.status(500).json({ error: 'import_failed' });
     }
   });
@@ -107,7 +113,7 @@ router.get('/imports', async (req: Request, res: Response) => {
   } catch (error) {
     const mapped = hrAccessError(error);
     if (mapped) return res.status(mapped.status).json(mapped.body);
-    logger.error('HR imports list failed', { userId: req.user!.userId, error: (error as Error).message });
+    logger.error('HR imports list failed', { userId: req.user!.userId, error: errorKind(error) });
     return res.status(500).json({ error: 'Failed to list imports' });
   }
 });
@@ -125,7 +131,7 @@ router.post('/imports/:id/confirm', async (req: Request, res: Response) => {
   } catch (error) {
     const mapped = hrAccessError(error);
     if (mapped) return res.status(mapped.status).json(mapped.body);
-    logger.error('HR import confirm failed', { userId: req.user!.userId, error: (error as Error).message });
+    logger.error('HR import confirm failed', { userId: req.user!.userId, error: errorKind(error) });
     return res.status(500).json({ error: 'Failed to confirm import' });
   }
 });
@@ -144,7 +150,7 @@ router.get('/employees/export/wfirma', async (req: Request, res: Response) => {
   } catch (error) {
     const mapped = hrAccessError(error);
     if (mapped) return res.status(mapped.status).json(mapped.body);
-    logger.error('HR employee export failed', { userId: req.user!.userId, error: (error as Error).message });
+    logger.error('HR employee export failed', { userId: req.user!.userId, error: errorKind(error) });
     return res.status(500).json({ error: 'Failed to export employees' });
   }
 });

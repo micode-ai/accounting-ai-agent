@@ -64,6 +64,15 @@ function revive(row: PendingRow): PendingRow {
   return { ...row, data: d as unknown as PendingRow['data'] };
 }
 
+/** A year of payroll is thousands of writes; the 5 s interactive-transaction default is too short. */
+const IMPORT_TX = { timeout: 120_000, maxWait: 10_000 };
+
+/** wFirma gives totals only: the breakdown columns stay null ("not in the file"), never the column default 0. */
+const WFIRMA_NO_BREAKDOWN = {
+  taxBase: null, zusEmerytalne: null, zusRentowe: null, zusChorobowe: null, zusZdrowotne: null,
+  zusEmerytalneEmployer: null, zusRentoweEmployer: null, zusWypadkowe: null, zusFP: null, zusFGSP: null,
+} as const;
+
 export class HrImportService {
   constructor(
     private readonly prisma: PrismaClient,
@@ -71,8 +80,9 @@ export class HrImportService {
   ) {}
 
   async importFile(access: HrAccess, buffer: Buffer, fileName: string): Promise<ImportResult> {
-    if (!access.canCreate) throw new HrAdminOnlyError();
+    // Parse first: a file that is not an HR export must reach the statement fallback even for a member.
     const parsed = await parseHrFile(buffer, fileName);
+    if (!access.canCreate) throw new HrAdminOnlyError();
     const snapshot = await this.loadSnapshot(access);
     const plan = planImport(parsed, snapshot, { today: this.now() });
     const status = plan.pending.length ? 'needs_confirmation' : 'applied';
@@ -91,7 +101,7 @@ export class HrImportService {
         select: { id: true },
       });
       return row.id;
-    });
+    }, IMPORT_TX);
 
     logger.info('HrImportService.importFile', { userId: access.userId, kind: parsed.kind, status, ...this.counts(plan) });
     return { importId, kind: parsed.kind, status, summary: plan.summary, pending: plan.pending };
@@ -132,16 +142,18 @@ export class HrImportService {
     const status = remaining.length ? 'needs_confirmation' : 'applied';
 
     await this.prisma.$transaction(async (tx) => {
-      await this.apply(tx, plan.ops, access);
-      await tx.hrImport.update({
-        where: { id: record.id },
+      // Claim the import first: a second confirm (double click, AI retry) finds it no longer pending.
+      const claimed = await tx.hrImport.updateMany({
+        where: { id: record.id, status: 'needs_confirmation' },
         data: {
           status,
           summary: summary as unknown as Prisma.InputJsonValue,
           pendingRows: remaining.length ? (remaining as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
         },
       });
-    });
+      if (claimed.count === 0) throw new HrImportError('hr_import_not_pending');
+      await this.apply(tx, plan.ops, access);
+    }, IMPORT_TX);
 
     logger.info('HrImportService.confirm', { userId: access.userId, importId, status, ...this.counts(plan) });
     return { importId: record.id, kind, status, summary, pending: remaining };
@@ -194,7 +206,8 @@ export class HrImportService {
   /** The caller's import scope: org cards for an admin, personal cards without an org (never mixed). */
   private async loadSnapshot(access: HrAccess): Promise<ScopeSnapshot> {
     const employees = await this.prisma.employee.findMany({
-      where: access.aggregateWhere,
+      // History scope: former (deleted) employees still match their payroll rows instead of being held as unknown.
+      where: access.historyWhere,
       select: {
         id: true, firstName: true, lastName: true, pesel: true, externalSource: true, dateOfBirth: true, email: true,
         phone: true, bankAccount: true, taxOffice: true, street: true, zip: true, city: true,
@@ -243,7 +256,7 @@ export class HrImportService {
           await tx.payrollRecord.deleteMany({ where: { id: { in: o.ids }, source: 'calculated' } });
           break;
         case 'createPayroll':
-          await tx.payrollRecord.create({ data: { id: o.id, ...o.data } });
+          await tx.payrollRecord.create({ data: { id: o.id, ...o.data, ...WFIRMA_NO_BREAKDOWN } });
           break;
         case 'updatePayroll':
           await tx.payrollRecord.update({ where: { id: o.id }, data: o.data });

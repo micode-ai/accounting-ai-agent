@@ -202,13 +202,18 @@ class Planner {
     return e;
   }
 
+  /** The admin chose "create" for this name: a namesake of existing cards is a new person. */
+  private explicitCreate(name: string): boolean {
+    return this.opts.allowCreate?.(normalizeName(name)) ?? false;
+  }
+
   /** Person for a contract/payroll row ("Surname Firstname"): assigned, matched, created or held. */
   private person(index: number, kind: HrFileKind, name: string, data: ContractRow | PayrollRow): string | null {
     const assigned = this.opts.assign?.get(index);
     if (assigned) return assigned;
     const m = matchByName(name, this.s.employees);
     if (m.kind === 'one') return m.employeeId;
-    if (m.kind === 'many') {
+    if (m.kind === 'many' && !this.explicitCreate(name)) {
       this.hold(index, kind, name, 'ambiguous', data, m.employeeIds);
       return null;
     }
@@ -235,7 +240,7 @@ class Planner {
     if (!target && r.pesel) target = this.s.employees.find((e) => e.pesel === r.pesel);
     if (!target) {
       const m = matchByName(name, this.s.employees.filter((e) => !e.pesel || !r.pesel));
-      if (m.kind === 'many') return this.hold(index, 'employees', name, 'ambiguous', held, m.employeeIds);
+      if (m.kind === 'many' && !this.explicitCreate(name)) return this.hold(index, 'employees', name, 'ambiguous', held, m.employeeIds);
       if (m.kind === 'one') target = this.s.employees.find((e) => e.id === m.employeeId);
     }
     const fields: EmployeeData = {
@@ -328,13 +333,18 @@ class Planner {
   payroll(index: number, r: PayrollRow) {
     if (!r.period) return this.skip('no_period');
     const period = r.period;
+    const board = /^OZ\b/i.test(r.contractNumber);
+    // Only a board appointment ("OZ n/yyyy") can be created from a payroll row; others need the Umowy export.
+    // Checked before the person so a payroll file imported first creates no empty cards.
+    if (!board && !this.s.contracts.some((c) => c.externalNumber === r.contractNumber)) {
+      return this.skip('unknown_contract_type');
+    }
     const employeeId = this.person(index, 'payroll', r.person, r);
     if (!employeeId) return;
 
     let contract = this.s.contracts.find((c) => c.employeeId === employeeId && c.externalNumber === r.contractNumber);
     if (!contract) {
-      // A board appointment ("OZ n/yyyy") is the only type a payroll row tells us; others need the Umowy export.
-      if (!/^OZ\b/i.test(r.contractNumber)) return this.skip('unknown_contract_type');
+      if (!board) return this.skip('unknown_contract_type');
       const { start, end } = monthBounds(period);
       contract = this.resolveContract(employeeId, r.contractNumber, 'board_resolution', {
         from: start, to: end, gross: r.gross, net: null,
