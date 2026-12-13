@@ -1957,5 +1957,16 @@
     "autoMessageInterimPeriod": "Wgrałem RZiS śródroczny za okres {from} – {to}. Omów wynik.",
     "autoMessage": "Wgrałem sprawozdanie finansowe za {year}. Wyjaśnij, jak zamknął się rok.",
     "error": "Nie udało się wgrać sprawozdania finansowego. Spróbuj ponownie."
+  },
+  "hrImport": {
+    "autoMessage": "Wgrałem plik z wFirma ({kind}). Pokaż, co się zaimportowało i co czeka na potwierdzenie.",
+    "kinds": {
+      "employees": "pracownicy",
+      "contracts": "umowy",
+      "payroll": "listy płac"
+    },
+    "adminOnly": "Tylko administrator organizacji może importować dane kadrowe z wFirma.",
+    "notHrFile": "To nie jest eksport kadrowy z wFirma (pracownicy, Umowy albo Listy płac → Pozycje).",
+    "error": "Nie udało się zaimportować pliku z wFirma. Spróbuj ponownie."
   }
 }

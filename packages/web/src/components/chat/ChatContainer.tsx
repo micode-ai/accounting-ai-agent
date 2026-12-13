@@ -9,6 +9,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useChat } from '@/hooks/useChat';
 import { uploadReceipt, getApiErrorMessage } from '@/lib/api/ocr';
 import { uploadFinancialStatement } from '@/lib/api/financial-statements';
+import { uploadHrImport, hrApiErrorCode } from '@/lib/api/hr-import';
 import { downscaleImage } from '@/lib/image/downscale';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAiBudgetStatus } from '@/hooks/useAiBudget';
@@ -209,11 +210,29 @@ function ChatContainerInner() {
     }
   };
 
+  /** wFirma HR exports (.xlsx/.csv) are tried first; true when the file was handled (imported or failed with an HR error). */
+  const tryHrImport = async (file: File): Promise<boolean> => {
+    const name = file.name.toLowerCase();
+    if (!name.endsWith('.xlsx') && !name.endsWith('.csv')) return false;
+    const hr = translations[locale].hrImport;
+    try {
+      const result = await uploadHrImport(file, locale);
+      await sendMessage(hr.autoMessage.replace('{kind}', hr.kinds[result.kind]), undefined, ttsEnabled);
+      return true;
+    } catch (err) {
+      const code = hrApiErrorCode(err);
+      if (code === 'not_hr_file' && name.endsWith('.xlsx')) return false;
+      setAttachError(code === 'hr_admin_only' ? hr.adminOnly : code === 'not_hr_file' ? hr.notHrFile : hr.error);
+      return true;
+    }
+  };
+
   const handleStatementFile = async (file: File) => {
     if (isUploadingReceipt || isLoading) return;
     setIsUploadingReceipt(true);
     setAttachError(null);
     try {
+      if (await tryHrImport(file)) return;
       const statement = await uploadFinancialStatement(file, locale);
       const fs = translations[locale].financialStatement;
       const ytd = statement.periodFrom === `${statement.fiscalYear}-01-01`;

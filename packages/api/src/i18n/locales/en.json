@@ -711,7 +711,8 @@
       "statusPending": "waiting for confirmation",
       "notHrFile": "I could not recognize this file. Send a wFirma export (employees, Umowy, Listy płac → Pozycje) or a financial statement.",
       "tooLarge": "The file is too large (max 5 MB).",
-      "confirmHere": "Confirm these rows in the chat or later in the HR section."
+      "confirmHere": "Confirm these rows in the chat or later in the HR section.",
+      "statementSaved": "Financial statement saved for {from} – {to}. Ask me about the result."
     },
     "notInFile": "not in the file",
     "sourceWfirma": "wFirma",

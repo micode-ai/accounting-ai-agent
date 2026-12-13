@@ -230,7 +230,7 @@ export function ChatInput({
               <input
                 ref={statementInputRef}
                 type="file"
-                accept=".xml,.xlsx,text/xml,application/xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                accept=".xml,.xlsx,.csv,text/xml,application/xml,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 data-testid="statement-file-input"
                 className="hidden"
                 onChange={handleStatementChange}

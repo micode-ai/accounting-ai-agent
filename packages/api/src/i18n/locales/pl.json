@@ -711,7 +711,8 @@
       "statusPending": "czeka na potwierdzenie",
       "notHrFile": "Nie rozpoznaję tego pliku. Wyślij eksport z wFirma (pracownicy, Umowy, Listy płac → Pozycje) albo sprawozdanie finansowe.",
       "tooLarge": "Plik jest za duży (maks. 5 MB).",
-      "confirmHere": "Potwierdź te wiersze w czacie albo później w sekcji Kadry."
+      "confirmHere": "Potwierdź te wiersze w czacie albo później w sekcji Kadry.",
+      "statementSaved": "Zapisano sprawozdanie za okres {from} – {to}. Zapytaj mnie o wynik."
     },
     "notInFile": "brak w pliku",
     "sourceWfirma": "wFirma",
