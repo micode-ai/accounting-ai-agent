@@ -2,7 +2,7 @@ import { createEstimateYearResultTool, formatYearResult } from '../tools/year-re
 import type { YearResult } from '../../year-result/year-result.service';
 
 const HOWTO = 'HOWTO-STEPS';
-const norm = (s: unknown) => String(s).replace(/[  ]/g, ' ');
+const norm = (s: unknown) => String(s).replace(/[\u00a0\u202f]/g, ' ');
 const base = { year: 2026, unavailable: [] as YearResult['unavailable'] };
 const NEVER_UNPAID = /never (say|report).*unpaid/i;
 
