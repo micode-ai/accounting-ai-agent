@@ -325,8 +325,78 @@ class Planner {
     this.summary.updated++;
   }
 
-  payroll(_index: number, _r: PayrollRow) {
-    throw new Error('not implemented');
+  payroll(index: number, r: PayrollRow) {
+    if (!r.period) return this.skip('no_period');
+    const period = r.period;
+    const employeeId = this.person(index, 'payroll', r.person, r);
+    if (!employeeId) return;
+
+    let contract = this.s.contracts.find((c) => c.employeeId === employeeId && c.externalNumber === r.contractNumber);
+    if (!contract) {
+      // A board appointment ("OZ n/yyyy") is the only type a payroll row tells us; others need the Umowy export.
+      if (!/^OZ\b/i.test(r.contractNumber)) return this.skip('unknown_contract_type');
+      const { start, end } = monthBounds(period);
+      contract = this.resolveContract(employeeId, r.contractNumber, 'board_resolution', {
+        from: start, to: end, gross: r.gross, net: null,
+      }).contract;
+    }
+    const contractId = contract.id;
+
+    // wFirma wins: our calculated records of this person and month go.
+    const calculated = this.s.payrolls.filter(
+      (p) => p.employeeId === employeeId && p.period === period && p.source === 'calculated',
+    );
+    if (calculated.length) {
+      const ids = calculated.map((p) => p.id);
+      this.ops.push({ op: 'deletePayroll', ids });
+      this.s.payrolls = this.s.payrolls.filter((p) => !ids.includes(p.id));
+      this.summary.replacedCalculated += ids.length;
+    }
+
+    const paidNow = r.remaining === 0 && (r.paid ?? 0) > 0;
+    const amounts: Partial<SnapPayroll> = {
+      grossAmount: r.gross,
+      netAmount: r.net,
+      totalEmployerCost: r.cost,
+      bonuses: r.bonus ?? 0,
+      // A column missing from the file never erases a known figure.
+      ...(r.tax != null ? { incomeTax: r.tax } : {}),
+      ...(r.zusEmployee != null ? { zusEmployeeTotal: r.zusEmployee } : {}),
+      ...(r.zusEmployer != null ? { zusEmployerTotal: r.zusEmployer } : {}),
+    };
+    const existing = this.s.payrolls.find(
+      (p) => p.employeeId === employeeId && p.contractId === contractId && p.period === period && p.externalList === r.list,
+    );
+
+    if (!existing) {
+      const id = randomUUID();
+      const data: Omit<SnapPayroll, 'id'> = {
+        employeeId, contractId, period, source: 'wfirma', externalList: r.list,
+        grossAmount: r.gross, netAmount: r.net, totalEmployerCost: r.cost, bonuses: r.bonus ?? 0,
+        incomeTax: r.tax, zusEmployeeTotal: r.zusEmployee, zusEmployerTotal: r.zusEmployer,
+        paidAmount: r.paid, remainingAmount: r.remaining, paidAt: paidNow ? (r.paidDate ?? this.opts.today) : null,
+      };
+      this.ops.push({ op: 'createPayroll', id, data });
+      this.s.payrolls.push({ id, ...data });
+      this.summary.created++;
+      return;
+    }
+
+    const data: Partial<SnapPayroll> = {};
+    for (const [k, v] of Object.entries(amounts) as [keyof SnapPayroll, number][]) {
+      if (!sameNum(v, existing[k] as number | null)) (data as Record<string, unknown>)[k] = v;
+    }
+    const changed = Object.keys(data).length > 0;
+    // The paid mark is only ever set by an import, never cleared; paid fields are not "changes".
+    if (paidNow && existing.paidAt == null) {
+      Object.assign(data, { paidAt: r.paidDate ?? this.opts.today, paidAmount: r.paid, remainingAmount: r.remaining });
+    }
+    if (Object.keys(data).length) {
+      this.ops.push({ op: 'updatePayroll', id: existing.id, data });
+      Object.assign(existing, data);
+    }
+    if (changed) this.summary.updated++;
+    else this.summary.unchanged++;
   }
 }
 
