@@ -85,7 +85,7 @@ function parseCsv(text: string): string[][] {
 
 async function readTable(buffer: Buffer, fileName: string): Promise<Table> {
   if (fileName.toLowerCase().endsWith('.csv')) {
-    const rows = parseCsv(buffer.toString('utf8').replace(/^﻿/, ''));
+    const rows = parseCsv(buffer.toString('utf8').replace(/^\uFEFF/, ''));
     if (!rows.length) throw new HrFileError('invalid_file');
     return { headers: rows[0].map((h) => h.trim()), rows: rows.slice(1).map((r) => r.map((f) => (f.trim() === '' ? null : f))) };
   }
@@ -112,7 +112,7 @@ function num(v: Cell): number | null {
   if (v == null) return null;
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
   if (v instanceof Date) return null;
-  let s = v.replace(/[\s ]/g, '').replace(/zł|pln/gi, '');
+  let s = v.replace(/[\s\u00a0]/g, '').replace(/zł|pln/gi, '');
   if (s === '') return null;
   if (s.includes(',') && !s.includes('.')) s = s.replace(',', '.');
   else if (s.includes(',') && s.includes('.')) s = s.replace(/\./g, '').replace(',', '.');

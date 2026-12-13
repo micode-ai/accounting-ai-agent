@@ -387,6 +387,8 @@ Loaded when `hrService` is available.
 | `get_absences` | List absences | `hr.tools.ts` |
 | `update_absence` | Update an absence (dates, days, approval) | `hr-absences.tools.ts` |
 | `get_vacation_balance` | Vacation entitlement, used and remaining days | `hr-absences.tools.ts` |
+| `list_hr_imports` | Recent wFirma HR imports with counts and rows held for confirmation | `hr-import.tools.ts` |
+| `confirm_hr_import` | Assign, create or skip held rows of a wFirma import (admin) | `hr-import.tools.ts` |
 | `get_hr_summary` | HR overview summary | `hr.tools.ts` |
 
 ### KSeF (9 tools, conditional)

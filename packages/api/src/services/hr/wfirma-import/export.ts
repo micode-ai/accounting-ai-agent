@@ -47,5 +47,5 @@ export async function exportEmployeesCsv(access: HrAccess, prisma: PrismaClient)
     };
     lines.push(WFIRMA_EMPLOYEE_HEADERS.map((h) => cell(values[h])).join(','));
   }
-  return `﻿${lines.join('\r\n')}\r\n`;
+  return `\uFEFF${lines.join('\r\n')}\r\n`;
 }

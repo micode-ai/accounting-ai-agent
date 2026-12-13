@@ -184,8 +184,9 @@ export class HrImportService {
     return {
       kind,
       rows: rows.map((p) => {
-        const { hasPesel: _hasPesel, ...d } = p.data as unknown as Record<string, unknown>;
-        return { ...(d as object), pesel: null, bankAccount: null } as never;
+        const d = { ...(p.data as unknown as Record<string, unknown>) };
+        delete d.hasPesel;
+        return { ...d, pesel: null, bankAccount: null } as never;
       }),
     };
   }
