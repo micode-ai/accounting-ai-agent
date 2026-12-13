@@ -21,6 +21,8 @@ export interface YearResultSourceDeps {
   };
   /** The AI Budget company account; null when AI Budget is not configured or connected. */
   companyAccount(userId: string): Promise<{ id: string } | null>;
+  /** False when the user's plan has no wFirma requests left. */
+  canCallWFirma?(userId: string): Promise<boolean>;
   /** Usage tracking for a real wFirma request. */
   onWFirmaCall?(userId: string): Promise<void>;
 }
@@ -38,6 +40,9 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export function createYearResultSources(deps: YearResultSourceDeps): YearResultSources {
   const tracked = async (userId: string) => {
+    if (deps.canCallWFirma && !(await deps.canCallWFirma(userId))) {
+      throw new Error('wFirma plan limit reached');
+    }
     await deps.onWFirmaCall?.(userId);
     return deps.wfirmaFor(userId);
   };
@@ -56,7 +61,10 @@ export function createYearResultSources(deps: YearResultSourceDeps): YearResultS
 
     async kpir(userId, year) {
       const wf = await tracked(userId);
-      const { sums } = await wf.getTaxRegisters({ year });
+      const { sums, totalSums } = await wf.getTaxRegisters({ year });
+      // Same rule as get_tax_registers: the last year-to-date total row wins.
+      const last = totalSums?.[totalSums.length - 1];
+      if (last) return { income: num(last.income), expense: num(last.expense) };
       return sums.reduce(
         (acc, s) => ({ income: acc.income + num(s.income), expense: acc.expense + num(s.expense) }),
         { income: 0, expense: 0 },
@@ -76,10 +84,16 @@ export function createYearResultSources(deps: YearResultSourceDeps): YearResultS
     async ksef(userId, year) {
       const rows = await deps.prisma.kSeFInvoiceStatus.findMany({
         where: { userId, invoiceDate: yearRange(year), status: { in: [...KSEF_COUNTED_STATUSES] } },
-        select: { direction: true, totalGross: true },
+        select: { direction: true, totalGross: true, currency: true },
       });
       const totals = { salesGross: 0, salesCount: 0, purchasesGross: 0, purchasesCount: 0 };
+      const other = new Set<string>();
       for (const r of rows) {
+        const currency = r.currency || 'PLN';
+        if (currency !== 'PLN') {
+          other.add(currency);
+          continue;
+        }
         if (r.direction === 'received') {
           totals.purchasesGross += num(r.totalGross);
           totals.purchasesCount++;
@@ -88,7 +102,12 @@ export function createYearResultSources(deps: YearResultSourceDeps): YearResultS
           totals.salesCount++;
         }
       }
-      return { ...totals, salesGross: round2(totals.salesGross), purchasesGross: round2(totals.purchasesGross) };
+      return {
+        ...totals,
+        salesGross: round2(totals.salesGross),
+        purchasesGross: round2(totals.purchasesGross),
+        otherCurrencies: [...other].sort(),
+      };
     },
 
     async companyExpenses(userId, year) {

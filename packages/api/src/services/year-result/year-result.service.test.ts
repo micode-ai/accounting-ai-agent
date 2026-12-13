@@ -2,7 +2,7 @@ import { YearResultService, YearResultSources } from './year-result.service';
 
 const U = 'user-1';
 const Y = 2026;
-const zeroKsef = { salesGross: 0, salesCount: 0, purchasesGross: 0, purchasesCount: 0 };
+const zeroKsef = { salesGross: 0, salesCount: 0, purchasesGross: 0, purchasesCount: 0, otherCurrencies: [] };
 
 function sources(overrides: Partial<Record<keyof YearResultSources, jest.Mock>> = {}) {
   const s = {
@@ -47,7 +47,7 @@ describe('YearResultService.estimate', () => {
   });
 
   it('uses own data when wFirma is not connected', async () => {
-    const ksef = { salesGross: 1230, salesCount: 1, purchasesGross: 0, purchasesCount: 0 };
+    const ksef = { salesGross: 1230, salesCount: 1, purchasesGross: 0, purchasesCount: 0, otherCurrencies: [] };
     const bank = { totalPln: 400, count: 3, otherCurrencies: [] };
     const s = sources({
       ksef: jest.fn().mockResolvedValue(ksef),
@@ -80,5 +80,20 @@ describe('YearResultService.estimate', () => {
     });
     const r = await new YearResultService(s).estimate(U, Y);
     expect(r).toMatchObject({ level: 'documents', result: 6, unavailable: ['rzis', 'kpir'] });
+  });
+
+  it("treats all-zero wFirma documents as no data", async () => {
+    const s = sources({
+      wfirmaConnected: jest.fn().mockResolvedValue(true),
+      documents: jest.fn().mockResolvedValue({ revenue: 0, expenses: 0 }),
+    });
+    const r = await new YearResultService(s).estimate(U, Y);
+    expect(r.level).toBe("none");
+  });
+
+  it("treats an empty company account as no data", async () => {
+    const s = sources({ companyExpenses: jest.fn().mockResolvedValue({ totalPln: 0, count: 0, otherCurrencies: [] }) });
+    const r = await new YearResultService(s).estimate(U, Y);
+    expect(r.level).toBe("none");
   });
 });

@@ -71,7 +71,7 @@ describe('year result sources', () => {
     ]);
     const d = deps({ prisma: { kSeFInvoiceStatus: { findMany }, aiBudgetExpense: { findMany: jest.fn() } } as any });
     await expect(createYearResultSources(d).ksef(U, 2026)).resolves.toEqual({
-      salesGross: 1230, salesCount: 1, purchasesGross: 615, purchasesCount: 1,
+      salesGross: 1230, salesCount: 1, purchasesGross: 615, purchasesCount: 1, otherCurrencies: [],
     });
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: {
@@ -105,5 +105,34 @@ describe('year result sources', () => {
 
   it('company expenses is null without a company account', async () => {
     await expect(createYearResultSources(deps()).companyExpenses(U, 2026)).resolves.toBeNull();
+  });
+
+  it("skips wFirma levels when the plan limit is reached", async () => {
+    const wf = { getTaxRegisters: jest.fn(), getFinancialData: jest.fn() };
+    const d = deps({ wfirmaFor: jest.fn().mockResolvedValue(wf), canCallWFirma: jest.fn().mockResolvedValue(false) });
+    await expect(createYearResultSources(d).kpir(U, 2026)).rejects.toThrow(/limit/);
+    await expect(createYearResultSources(d).documents(U, 2026)).rejects.toThrow(/limit/);
+    expect(wf.getTaxRegisters).not.toHaveBeenCalled();
+    expect(wf.getFinancialData).not.toHaveBeenCalled();
+  });
+
+  it("kpir prefers the last year-to-date total row", async () => {
+    const wf = { getTaxRegisters: jest.fn().mockResolvedValue({
+      entries: [], sums: [{ income: 1, expense: 1 }], totalSums: [{ income: 100, expense: 30 }, { income: 900, expense: 400 }],
+    }) };
+    const d = deps({ wfirmaFor: jest.fn().mockResolvedValue(wf) });
+    await expect(createYearResultSources(d).kpir(U, 2026)).resolves.toEqual({ income: 900, expense: 400 });
+  });
+
+  it("ksef sums PLN only and lists other currencies", async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      { direction: "sent", totalGross: "1000.00", currency: "PLN" },
+      { direction: "sent", totalGross: "10000.00", currency: "EUR" },
+      { direction: "received", totalGross: "200.00", currency: null },
+    ]);
+    const d = deps({ prisma: { kSeFInvoiceStatus: { findMany }, aiBudgetExpense: { findMany: jest.fn() } } as any });
+    await expect(createYearResultSources(d).ksef(U, 2026)).resolves.toEqual({
+      salesGross: 1000, salesCount: 1, purchasesGross: 200, purchasesCount: 1, otherCurrencies: ["EUR"],
+    });
   });
 });

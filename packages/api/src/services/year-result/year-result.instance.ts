@@ -5,7 +5,7 @@ import { wfirmaCacheService } from '../wfirma-cache.instance';
 import { wfirmaServiceFactory } from '../wfirma-integration-factory.instance';
 import { subscriptionService } from '../subscription.instance';
 import { aiBudget } from '../ai-budget/ai-budget.instance';
-import { incrementWFirmaUsage } from '../ai-chat/tools/usage-tracking';
+import { checkWFirmaLimit, incrementWFirmaUsage } from '../ai-chat/tools/usage-tracking';
 import { createYearResultSources } from './year-result.sources';
 import { YearResultService } from './year-result.service';
 
@@ -18,6 +18,7 @@ export const yearResultService = new YearResultService(
     prisma,
     // Company account only (never private accounts); null when AI Budget is not configured.
     companyAccount: async (userId) => (aiBudget ? aiBudget.accounts.getCompanyAccount(userId) : null),
+    canCallWFirma: async (userId) => (await checkWFirmaLimit(subscriptionService, userId, 'en')) === null,
     onWFirmaCall: (userId) => incrementWFirmaUsage(subscriptionService, userId),
   }),
 );

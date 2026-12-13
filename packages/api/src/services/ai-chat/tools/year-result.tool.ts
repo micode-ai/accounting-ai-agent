@@ -9,7 +9,10 @@ import { z } from 'zod';
 import { logger } from '../../../utils/logger';
 import { getFinancialStatementTranslations, Locale } from '../../../i18n';
 import type { YearResult, YearResultService, YearResultSource } from '../../year-result/year-result.service';
-import { warsawToday } from '../formatters';
+import { interimFreshness, warsawToday } from '../formatters';
+
+/** An interim RZiS older than this many days is flagged as not covering the year. */
+const STALE_RZIS_DAYS = 30;
 
 const pln = (n: number) => `${n.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} PLN`;
 
@@ -24,8 +27,9 @@ const SOURCE_NAMES: Record<YearResultSource, string> = {
 const NO_UNPAID = 'Never say or report taxes, VAT, PIT or ZUS as unpaid or zero from this data: payments are not part of it.';
 const NOT_ACCOUNTING = 'This is not the accounting result; never present it as profit from the books.';
 
-export function formatYearResult(r: YearResult, howTo: string): string {
+export function formatYearResult(r: YearResult, howTo: string, now: Date = new Date()): string {
   const out: string[] = [`Year result ${r.year}:`];
+  let staleRzis = false;
 
   switch (r.level) {
     case 'rzis':
@@ -36,6 +40,13 @@ export function formatYearResult(r: YearResult, howTo: string): string {
         'Confidence: exact (accounting result)',
         'Mention the as-of date and that documents posted after it (e.g. the current month payroll) are not included.',
       );
+      {
+        const { daysOld } = interimFreshness(r.asOf, now);
+        if (daysOld > STALE_RZIS_DAYS) {
+          staleRzis = true;
+          out.push(`Warning: this RZiS is ${daysOld} days old, so it is not the result for the whole year so far. Say so plainly and suggest exporting a fresh one.`);
+        }
+      }
       break;
     case 'kpir':
       out.push(
@@ -65,6 +76,9 @@ export function formatYearResult(r: YearResult, howTo: string): string {
           `- Sales invoices sent via KSeF (gross): ${pln(r.ksef.salesGross)} (${r.ksef.salesCount})`,
           `- Purchase invoices received via KSeF (gross): ${pln(r.ksef.purchasesGross)} (${r.ksef.purchasesCount})`,
         );
+        if (r.ksef.otherCurrencies.length) {
+          out.push(`- Also KSeF invoices in ${r.ksef.otherCurrencies.join(', ')}, not included in the PLN totals`);
+        }
       }
       if (r.bank) {
         out.push(`- Business account expenses (AI Budget, PLN): ${pln(r.bank.totalPln)} (${r.bank.count})`);
@@ -76,6 +90,9 @@ export function formatYearResult(r: YearResult, howTo: string): string {
         'Source: own data (KSeF invoices that passed through this app and the AI Budget business account)',
         'Confidence: rough (gross amounts; only documents that passed through this app; bank outflows may include taxes, ZUS and VAT)',
       );
+      if (r.ksef && r.bank) {
+        out.push('KSeF purchase invoices and business account expenses overlap (invoices are paid from that account): do not subtract both. Any profit figure from this data must be called gross and rough.');
+      }
       if (!r.ksef) out.push('Missing: sales (no KSeF invoices this year); connect wFirma for a better estimate.');
       if (!r.bank) out.push('Missing: business account expenses (AI Budget not connected)');
       out.push(NOT_ACCOUNTING, NO_UNPAID);
@@ -92,7 +109,7 @@ export function formatYearResult(r: YearResult, howTo: string): string {
   if (r.unavailable.length) {
     out.push(`Unavailable right now: ${r.unavailable.map((s) => SOURCE_NAMES[s]).join(', ')}`);
   }
-  if (r.level !== 'rzis') {
+  if (r.level !== 'rzis' || staleRzis) {
     out.push('', 'For the exact accounting result the user can upload an interim RZiS:', howTo);
   }
   return out.join('\n');
@@ -110,7 +127,7 @@ export function createEstimateYearResultTool(
     async ({ year }: { year?: number | null }) => {
       try {
         const fiscalYear = year ?? Number(warsawToday(now()).slice(0, 4));
-        return formatYearResult(await service.estimate(userId, fiscalYear), howTo);
+        return formatYearResult(await service.estimate(userId, fiscalYear), howTo, now());
       } catch (error) {
         logger.error('estimate_year_result failed', { error, userId });
         return 'Error: could not estimate the year result right now.';

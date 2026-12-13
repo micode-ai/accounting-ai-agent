@@ -13,6 +13,8 @@ export interface KsefTotals {
   salesCount: number;
   purchasesGross: number;
   purchasesCount: number;
+  /** Currencies other than PLN seen on invoices; their amounts are not in the PLN totals. */
+  otherCurrencies: string[];
 }
 
 export interface BankExpenses {
@@ -73,7 +75,7 @@ export class YearResultService {
         return { ...base, level: 'kpir', income: round2(kpir.income), expense: round2(kpir.expense), result: round2(kpir.income - kpir.expense) };
       }
       const docs = await attempt('documents', () => this.sources.documents(userId, year));
-      if (docs) {
+      if (docs && (docs.revenue !== 0 || docs.expenses !== 0)) {
         return { ...base, level: 'documents', revenue: round2(docs.revenue), expenses: round2(docs.expenses), result: round2(docs.revenue - docs.expenses) };
       }
     }
@@ -82,8 +84,8 @@ export class YearResultService {
       attempt('ksef', () => this.sources.ksef(userId, year)),
       attempt('ai_budget', () => this.sources.companyExpenses(userId, year)),
     ]);
-    const ksefData = ksef && ksef.salesCount + ksef.purchasesCount > 0 ? ksef : null;
-    const bankData = bank ?? null;
+    const ksefData = ksef && (ksef.salesCount + ksef.purchasesCount > 0 || ksef.otherCurrencies.length > 0) ? ksef : null;
+    const bankData = bank && (bank.count > 0 || bank.otherCurrencies.length > 0) ? bank : null;
     if (ksefData || bankData) {
       return { ...base, level: 'own_data', ksef: ksefData, bank: bankData };
     }

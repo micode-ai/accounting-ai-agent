@@ -34,7 +34,7 @@ describe('formatYearResult', () => {
   it('own data with ksef only: rough, gross, bank side missing', () => {
     const out = norm(formatYearResult({
       ...base, level: 'own_data', bank: null,
-      ksef: { salesGross: 1230, salesCount: 1, purchasesGross: 0, purchasesCount: 0 },
+      ksef: { salesGross: 1230, salesCount: 1, purchasesGross: 0, purchasesCount: 0, otherCurrencies: [] },
     }, HOWTO));
     expect(out).toContain('Confidence: rough');
     expect(out).toContain('gross');
@@ -60,6 +60,25 @@ describe('formatYearResult', () => {
   it('renders unavailable sources', () => {
     const out = norm(formatYearResult({ ...base, unavailable: ['kpir'], level: 'documents', revenue: 1, expenses: 0, result: 1 }, HOWTO));
     expect(out).toContain('Unavailable right now: wFirma KPiR');
+  });
+});
+
+describe("formatYearResult review fixes", () => {
+  it("warns when the interim RZiS is stale and offers the export steps", () => {
+    const out = norm(formatYearResult({ ...base, level: "rzis", netResult: 5000, revenue: null, asOf: "2026-03-31" }, HOWTO, new Date("2026-12-13T10:00:00Z")));
+    expect(out).toMatch(/257 days old/);
+    expect(out).toContain("not the result for the whole year");
+    expect(out).toContain(HOWTO);
+  });
+
+  it("own data with both sides warns about overlap", () => {
+    const out = norm(formatYearResult({
+      ...base, level: "own_data",
+      ksef: { salesGross: 1000, salesCount: 1, purchasesGross: 300, purchasesCount: 1, otherCurrencies: [] },
+      bank: { totalPln: 400, count: 3, otherCurrencies: [] },
+    }, HOWTO));
+    expect(out).toContain("overlap");
+    expect(out).toContain("do not subtract both");
   });
 });
 
