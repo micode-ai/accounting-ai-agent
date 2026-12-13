@@ -445,6 +445,8 @@ model EmploymentContract {
   baseSalaryGross   Decimal         @db.Decimal(12, 2)
   workHoursPerWeek  Decimal?        @db.Decimal(4, 1)
   costDeductionRate Decimal?        @db.Decimal(5, 2)
+  /// The employee filed PIT-2: the monthly tax reduction (kwota zmniejszajaca) is applied
+  pit2Filed         Boolean         @default(true)
   notes             String?
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt

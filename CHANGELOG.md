@@ -12,11 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Salary and board remuneration answers** — `get_salary_costs` reads interim RZiS line B.III, HR module payroll or the KPiR salaries column; board remuneration under uchwała is reported separately from HR records of that type. (AIA-145)
 - **Payroll tax figures for 2027** — annual ZUS cap 300,990 zł; payroll picks the tax configuration of the payroll period's year. (AIA-146)
 - Help topics "How much did I earn and how much did I pay in salaries" and "Payroll rates for 2027" (pl/en/ru). (AIA-146)
+- **HR payroll**: PIT-2 per contract, mark payroll paid (`PATCH /api/hr/payroll/:id/paid`, `mark_payroll_paid`), tools `update_hr_contract`, `update_absence`, `get_vacation_balance` (with 20/26-day entitlement); help topic "How tax is calculated in payrolls". (AIA-147)
 
 ### Fixed
 - `get_financial_summary` no longer reports gross revenue, zero expenses and "taxes unpaid": it sums net sales of revenue documents and booked expenses, paginated, in PLN. (AIA-141)
 - The assistant no longer claims "no salaries paid" from the empty HR module, or "no payments" without checking any source. (AIA-145)
 - Mobile layout of the KSeF invoices header and filters, and the chat input padding. (AIA-140)
+- **Payroll tax advances** follow the statute: employment 32% only above 120,000 zł of year-to-date tax base (was: above 10,000 zł a month); board remuneration, zlecenie and dzieło at a flat 12%; the 300 zł reduction only with PIT-2; zlecenie KUP after social ZUS; dividend tax rounded to full zloty; year-to-date sums per relevant contract types. (AIA-147)
 
 ## [1.1.0] - 2026-06-03
 

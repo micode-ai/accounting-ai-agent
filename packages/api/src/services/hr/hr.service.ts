@@ -118,6 +118,10 @@ export class HRService {
     return this.payroll.deletePayrollRecord(userId, id);
   }
 
+  markPayrollPaid(userId: string, id: string, paid: boolean, paidAt?: Date) {
+    return this.payroll.markPayrollPaid(userId, id, paid, paidAt);
+  }
+
   // ------------------------------------------
   // ABSENCES
   // ------------------------------------------
@@ -138,8 +142,8 @@ export class HRService {
     return this.absences.deleteAbsence(userId, id);
   }
 
-  getVacationBalance(userId: string, employeeId: string, year: number) {
-    return this.absences.getVacationBalance(userId, employeeId, year);
+  getVacationBalance(userId: string, employeeId: string, year: number, entitlementDays?: number) {
+    return this.absences.getVacationBalance(userId, employeeId, year, entitlementDays);
   }
 
   // ------------------------------------------

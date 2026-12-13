@@ -303,3 +303,37 @@ export function createGetPayrollRecordsTool(
     }
   );
 }
+
+export function createMarkPayrollPaidTool(
+  hrService: HRService,
+  userId: string,
+  locale: Locale,
+): StructuredToolInterface {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (tool as any)(
+    async ({ id, paid, paidAt }: { id: string; paid?: boolean | null; paidAt?: string | null }) => {
+      const t = getHRTranslations(locale);
+      try {
+        const isPaid = paid ?? true;
+        const record = await hrService.markPayrollPaid(userId, id, isPaid, isPaid && paidAt ? new Date(paidAt) : undefined);
+        if (!record) return t.recordNotFound;
+
+        logger.info('Marked payroll paid for AI tool', { id, paid: isPaid });
+        if (!record.paidAt) return `${t.payrollMarkedUnpaid}: ${record.period}`;
+        return `${t.payrollMarkedPaid}: ${record.period}\n${t.paidAt}: ${record.paidAt.toISOString().slice(0, 10)}`;
+      } catch (error) {
+        logger.error('Failed to mark payroll paid', { error, id });
+        return `Error: ${t.errorUpdate}`;
+      }
+    },
+    {
+      name: 'mark_payroll_paid',
+      description: 'Mark a saved payroll record as paid (with the payment date, default today) or, with paid=false, as unpaid. Use after the salary was transferred.',
+      schema: z.object({
+        id: z.string().describe('Payroll record ID (UUID)'),
+        paid: z.boolean().nullable().optional().describe('true = paid (default), false = unpaid'),
+        paidAt: z.string().nullable().optional().describe('Payment date (YYYY-MM-DD), default today'),
+      }),
+    }
+  );
+}

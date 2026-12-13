@@ -76,6 +76,7 @@ export class ContractService {
         baseSalaryGross: data.baseSalaryGross,
         workHoursPerWeek: data.workHoursPerWeek,
         costDeductionRate: data.costDeductionRate,
+        pit2Filed: data.pit2Filed ?? true,
         notes: data.notes,
       },
       include: { employee: true },

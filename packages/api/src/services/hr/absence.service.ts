@@ -107,7 +107,8 @@ export class AbsenceService {
     return { success: true, id };
   }
 
-  async getVacationBalance(userId: string, employeeId: string, year: number) {
+  /** @param entitlementDays - Annual entitlement (Labour Code: 20 days below 10 years of service, 26 from 10 years). Default 26. */
+  async getVacationBalance(userId: string, employeeId: string, year: number, entitlementDays: number = 26) {
     logger.info('AbsenceService.getVacationBalance', { userId, employeeId, year });
 
     const employee = await this.prisma.employee.findFirst({
@@ -118,7 +119,7 @@ export class AbsenceService {
       throw new Error(`Employee ${employeeId} not found or does not belong to user`);
     }
 
-    const totalEntitlement = 26;
+    const totalEntitlement = entitlementDays;
     const yearStart = new Date(year, 0, 1);
     const yearEnd = new Date(year + 1, 0, 1);
 

@@ -74,6 +74,14 @@ export interface PayrollCalculation {
   totalEmployerCost: number;
 }
 
+/** Per-payroll options. */
+export interface PayrollOptions {
+  /** The employee filed PIT-2: the monthly reduction (kwota zmniejszajaca) is applied. Default true. */
+  pit2?: boolean;
+  /** Employment only: tax base already earned at this payer since 1 January (before this month). */
+  ytdTaxBase?: number;
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -89,48 +97,31 @@ function round2(n: number): number {
 }
 
 /**
- * Calculate PIT (income tax advance) for a given tax base using the
- * standard two-bracket progressive scale with a monthly reduction.
+ * PIT advance for employment (art. 32): 12% while the tax base earned at this
+ * payer since 1 January stays within the first bracket, 32% on the excess.
+ * The monthly reduction applies only with PIT-2.
  *
- * @param taxBase         - Podstawa opodatkowania (already rounded to integer)
- * @param config          - Tax configuration
- * @param applyReduction  - Whether to apply the monthly 300 PLN reduction
+ * @param taxBase    - Tax base of this month (already rounded to integer)
+ * @param ytdTaxBase - Tax base earned at this payer earlier this year
  * @returns Income tax advance rounded to nearest integer, floored at 0
  */
-function calculatePit(
-  taxBase: number,
-  config: TaxConfig,
-  applyReduction: boolean,
-): number {
+function calculateProgressivePit(taxBase: number, config: TaxConfig, ytdTaxBase: number, pit2: boolean): number {
+  if (taxBase <= 0) return 0;
   const { firstBracketRate, secondBracketRate, bracketThreshold, monthlyReduction } = config.pit;
+  const inFirst = Math.min(taxBase, Math.max(bracketThreshold - ytdTaxBase, 0));
+  const tax = inFirst * firstBracketRate + (taxBase - inFirst) * secondBracketRate - (pit2 ? monthlyReduction : 0);
+  return Math.max(Math.round(tax), 0);
+}
 
-  let tax: number;
-
-  if (taxBase <= 0) {
-    return 0;
-  }
-
-  // Monthly bracket threshold approximation: annual / 12
-  // In practice the PIT advance is calculated monthly against the annual
-  // threshold, but for a single-month calculation we compare the taxBase
-  // against the monthly equivalent.
-  const monthlyThreshold = bracketThreshold / 12;
-
-  if (taxBase <= monthlyThreshold) {
-    tax = taxBase * firstBracketRate;
-  } else {
-    tax =
-      monthlyThreshold * firstBracketRate +
-      (taxBase - monthlyThreshold) * secondBracketRate;
-  }
-
-  if (applyReduction) {
-    tax -= monthlyReduction;
-  }
-
-  // Tax advance cannot be negative
-  const rounded = Math.round(tax);
-  return Math.max(rounded, 0);
+/**
+ * PIT advance for art. 13 pkt 7 and 8 income (board remuneration, umowa
+ * zlecenie, umowa o dzielo; art. 41 ust. 1): the lowest scale rate (12%) all
+ * year, without the 32% bracket; the monthly reduction applies only with PIT-2.
+ */
+function calculateFlatPit(taxBase: number, config: TaxConfig, pit2: boolean): number {
+  if (taxBase <= 0) return 0;
+  const tax = taxBase * config.pit.firstBracketRate - (pit2 ? config.pit.monthlyReduction : 0);
+  return Math.max(Math.round(tax), 0);
 }
 
 /**
@@ -261,6 +252,7 @@ export function calculateEmploymentPayroll(
   gross: number,
   config: TaxConfig,
   ytdIncome: number = 0,
+  opts: PayrollOptions = {},
 ): PayrollCalculation {
   // 1. ZUS spoleczne - employee
   const social = calculateZusSocialEmployee(gross, config, ytdIncome);
@@ -275,8 +267,8 @@ export function calculateEmploymentPayroll(
   // 3. Tax base: gross - ZUS spoleczne - KUP (standard 250 PLN)
   const taxBase = Math.round(gross - social.socialTotal - config.kup.standard);
 
-  // 4. PIT with monthly reduction
-  const incomeTax = calculatePit(taxBase, config, true);
+  // 4. PIT: 12% / 32% against the year-to-date tax base at this payer
+  const incomeTax = calculateProgressivePit(taxBase, config, opts.ytdTaxBase ?? 0, opts.pit2 ?? true);
 
   // 5. Net
   const net = round2(gross - social.socialTotal - zdrowotne - incomeTax);
@@ -329,6 +321,7 @@ export function calculateMandatePayroll(
   gross: number,
   config: TaxConfig,
   costRate: number = 0.20,
+  opts: PayrollOptions = {},
 ): PayrollCalculation {
   // 1. ZUS spoleczne - employee (no YTD tracking for mandate by default)
   const social = calculateZusSocialEmployee(gross, config, 0);
@@ -339,14 +332,14 @@ export function calculateMandatePayroll(
 
   const zusEmployeeTotal = round2(social.socialTotal + zdrowotne);
 
-  // 3. KUP = gross * costRate (e.g. 20% or 50% for copyright)
-  const kup = round2(gross * costRate);
+  // 3. KUP = (gross - employee social ZUS) * costRate (art. 22 ust. 9 pkt 4; 20%, or 50% for copyright)
+  const kup = round2((gross - social.socialTotal) * costRate);
 
   // 4. Tax base
   const taxBase = Math.round(gross - social.socialTotal - kup);
 
-  // 5. PIT with monthly reduction
-  const incomeTax = calculatePit(taxBase, config, true);
+  // 5. PIT: flat 12%, reduction only with PIT-2
+  const incomeTax = calculateFlatPit(taxBase, config, opts.pit2 ?? true);
 
   // 6. Net
   const net = round2(gross - social.socialTotal - zdrowotne - incomeTax);
@@ -397,11 +390,12 @@ export function calculateWorkContractPayroll(
   gross: number,
   config: TaxConfig,
   costRate: number = 0.20,
+  opts: PayrollOptions = {},
 ): PayrollCalculation {
   // No ZUS at all
   const kup = round2(gross * costRate);
   const taxBase = Math.round(gross - kup);
-  const incomeTax = calculatePit(taxBase, config, true);
+  const incomeTax = calculateFlatPit(taxBase, config, opts.pit2 ?? true);
   const net = round2(gross - incomeTax);
 
   return {
@@ -438,6 +432,7 @@ export function calculateWorkContractPayroll(
 export function calculateBoardResolutionPayroll(
   gross: number,
   config: TaxConfig,
+  opts: PayrollOptions = {},
 ): PayrollCalculation {
   // No ZUS social
   const zdrowotne = round2(gross * config.zusEmployee.zdrowotne);
@@ -445,8 +440,8 @@ export function calculateBoardResolutionPayroll(
   // KUP standard 250 PLN
   const taxBase = Math.round(gross - config.kup.standard);
 
-  // PIT with monthly reduction
-  const incomeTax = calculatePit(taxBase, config, true);
+  // PIT: flat 12% (art. 13 pkt 7), reduction only with PIT-2
+  const incomeTax = calculateFlatPit(taxBase, config, opts.pit2 ?? true);
 
   // Net
   const net = round2(gross - zdrowotne - incomeTax);
@@ -488,7 +483,8 @@ export function calculateDividendPayroll(
   gross: number,
   config: TaxConfig,
 ): PayrollCalculation {
-  const incomeTax = round2(gross * config.dividendTaxRate);
+  // Flat tax withheld by the payer is rounded to full zloty (Ordynacja podatkowa art. 63)
+  const incomeTax = Math.round(gross * config.dividendTaxRate);
   const net = round2(gross - incomeTax);
 
   return {

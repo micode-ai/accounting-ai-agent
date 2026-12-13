@@ -35,18 +35,19 @@ export class PayrollService {
     const grossAmount = Number(contract.baseSalaryGross) + bonuses - deductions;
     const config = getTaxConfig(Number(period.substring(0, 4)));
     const costRate = contract.costDeductionRate ? Number(contract.costDeductionRate) / 100 : 0.20;
+    const pit2 = contract.pit2Filed ?? true;
 
     switch (contract.type) {
       case 'employment': {
-        const ytdIncome = await this.getYtdIncome(contract.employeeId, period);
-        return calculateEmploymentPayroll(grossAmount, config, ytdIncome);
+        const ytd = await this.getYtd(contract.employeeId, period);
+        return calculateEmploymentPayroll(grossAmount, config, ytd.income, { ytdTaxBase: ytd.taxBase, pit2 });
       }
       case 'mandate_contract':
-        return calculateMandatePayroll(grossAmount, config, costRate);
+        return calculateMandatePayroll(grossAmount, config, costRate, { pit2 });
       case 'work_contract':
-        return calculateWorkContractPayroll(grossAmount, config, costRate);
+        return calculateWorkContractPayroll(grossAmount, config, costRate, { pit2 });
       case 'board_resolution':
-        return calculateBoardResolutionPayroll(grossAmount, config);
+        return calculateBoardResolutionPayroll(grossAmount, config, { pit2 });
       case 'dividend':
         return calculateDividendPayroll(grossAmount, config);
       default:
@@ -152,6 +153,22 @@ export class PayrollService {
     return { data, total, limit, offset };
   }
 
+  /** Marks a payroll record as paid (paidAt, default now) or unpaid. Null when it is not the user's. */
+  async markPayrollPaid(userId: string, id: string, paid: boolean, paidAt?: Date) {
+    logger.info('PayrollService.markPayrollPaid', { userId, id, paid });
+
+    const existing = await this.prisma.payrollRecord.findFirst({
+      where: { id, employee: { userId, deletedAt: null } },
+    });
+    if (!existing) return null;
+
+    return this.prisma.payrollRecord.update({
+      where: { id },
+      data: { paidAt: paid ? (paidAt ?? new Date()) : null },
+      include: { employee: true, contract: true },
+    });
+  }
+
   async deletePayrollRecord(userId: string, id: string) {
     logger.info('PayrollService.deletePayrollRecord', { userId, id });
 
@@ -164,18 +181,26 @@ export class PayrollService {
     return { success: true, id };
   }
 
-  private async getYtdIncome(employeeId: string, period: string): Promise<number> {
+  /** Gross income and tax base of this employee earlier in the period year (for the ZUS cap and the 32% bracket). */
+  private async getYtd(employeeId: string, period: string): Promise<{ income: number; taxBase: number }> {
     const year = period.substring(0, 4);
     const periodStart = `${year}-01`;
 
-    const result = await this.prisma.payrollRecord.aggregate({
-      where: {
-        employeeId,
-        period: { gte: periodStart, lt: period },
-      },
-      _sum: { grossAmount: true },
-    });
+    const earlier = { employeeId, period: { gte: periodStart, lt: period } };
 
-    return Number(result._sum.grossAmount ?? 0);
+    // ZUS cap: bases of the titles that pay social contributions (employment, mandate).
+    // 32% bracket: employment income at this payer only (art. 32).
+    const [zus, tax] = await Promise.all([
+      this.prisma.payrollRecord.aggregate({
+        where: { ...earlier, contract: { type: { in: ['employment', 'mandate_contract'] } } },
+        _sum: { grossAmount: true },
+      }),
+      this.prisma.payrollRecord.aggregate({
+        where: { ...earlier, contract: { type: { in: ['employment'] } } },
+        _sum: { taxBase: true },
+      }),
+    ]);
+
+    return { income: Number(zus._sum.grossAmount ?? 0), taxBase: Number(tax._sum.taxBase ?? 0) };
   }
 }

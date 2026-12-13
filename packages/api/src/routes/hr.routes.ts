@@ -422,6 +422,40 @@ router.delete('/payroll/:id', async (req: Request, res: Response) => {
   }
 });
 
+const payrollPaidSchema = z.object({
+  paid: z.boolean().default(true),
+  paidAt: z.coerce.date().optional(),
+});
+
+/**
+ * PATCH /api/hr/payroll/:id/paid
+ * Mark a payroll record as paid (paidAt, default now) or unpaid ({ paid: false })
+ */
+router.patch('/payroll/:id/paid', async (req: Request, res: Response) => {
+  try {
+    const userId = req.user?.userId;
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+    const parsed = payrollPaidSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Validation failed', details: parsed.error.flatten().fieldErrors });
+    }
+    const { paid, paidAt } = parsed.data;
+
+    const record = await hrService.markPayrollPaid(userId, req.params.id, paid, paid ? paidAt : undefined);
+    if (!record) return res.status(404).json({ error: 'Payroll record not found' });
+
+    return res.status(200).json(record);
+  } catch (error) {
+    logger.error('Failed to mark payroll record paid', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      userId: req.user?.userId,
+      payrollId: req.params.id,
+    });
+    return res.status(500).json({ error: 'Failed to update payroll record' });
+  }
+});
+
 // ============================================
 // ABSENCE ROUTES
 // ============================================
