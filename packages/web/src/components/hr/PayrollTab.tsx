@@ -5,7 +5,7 @@ import { useEmployees, useHrMutations, usePayroll } from '@/hooks/useHr';
 import type { HrPayrollRow } from '@/types/hr.types';
 import { useHrT, errorText } from './i18n';
 import { formatPln, num, round2 } from './money';
-import { employeeZus, incomeTax, formatDate } from './payroll-cells';
+import { employeeZus, incomeTax, formatDate, sumOrMissing } from './payroll-cells';
 import { CalculateMonthDialog } from './CalculateMonthDialog';
 
 interface Props {
@@ -25,7 +25,7 @@ export function PayrollTab({ onNavigate, linkedEmployeeId }: Props) {
   const [calcOpen, setCalcOpen] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { data, isLoading } = usePayroll({ period, limit: 500 });
+  const { data, isLoading } = usePayroll({ period, limit: 500, scope: 'hr' });
   const employees = useEmployees({ limit: 1 }).data;
   const { markPaid, deletePayroll } = useHrMutations();
   const rows = [...(data?.data ?? [])].sort((a, b) => a.employee.lastName.localeCompare(b.employee.lastName));
@@ -107,8 +107,8 @@ export function PayrollTab({ onNavigate, linkedEmployeeId }: Props) {
                 <td className="p-3">{t.col.total}</td>
                 <td className="p-3 text-right">{formatPln(sum(rows, (r) => r.grossAmount), locale)}</td>
                 <td className="p-3 text-right">{formatPln(sum(rows, (r) => r.netAmount), locale)}</td>
-                <td className="p-3" />
-                <td className="p-3" />
+                <td className="p-3 text-right">{money(sumOrMissing(rows.map(incomeTax)))}</td>
+                <td className="p-3 text-right">{money(sumOrMissing(rows.map(employeeZus)))}</td>
                 <td className="p-3 text-right">{formatPln(sum(rows, (r) => r.totalEmployerCost), locale)}</td>
                 <td className="p-3" />
                 <td className="p-3" />

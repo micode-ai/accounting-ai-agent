@@ -37,10 +37,12 @@ describe('PayrollTab', () => {
   it('asks for every row of the month and lists them with a totals row (25 rows → 25 + total)', () => {
     mockRows = Array.from({ length: 25 }, (_, i) => row({ id: `p${i}`, employee: { id: `e${i}`, firstName: 'P', lastName: `N${i}`, deletedAt: null } }));
     render(<PayrollTab onNavigate={jest.fn()} linkedEmployeeId={null} role="admin" />);
-    expect(usePayroll).toHaveBeenCalledWith(expect.objectContaining({ limit: 500 }));
+    expect(usePayroll).toHaveBeenCalledWith(expect.objectContaining({ limit: 500, scope: 'hr' }));
     const body = screen.getAllByRole('row').slice(1);
     expect(body).toHaveLength(26);
     expect(within(body[25]).getByText('25,000.00')).toBeInTheDocument();
+    expect(within(body[25]).getByText('1,250.00')).toBeInTheDocument(); // tax 25 x 50
+    expect(within(body[25]).getByText('5,367.50')).toBeInTheDocument(); // employee ZUS 25 x 214.70
   });
 
   it('labels wFirma rows, hides delete for them, shows "not in the file" for null tax', () => {
@@ -50,6 +52,8 @@ describe('PayrollTab', () => {
     expect(within(r).getByText(/wFirma/)).toBeInTheDocument();
     expect(within(r).getAllByText('not in the file')).toHaveLength(2);
     expect(within(r).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    const total = screen.getAllByRole('row')[2];
+    expect(within(total).getAllByText('not in the file')).toHaveLength(2); // a partial sum is never shown as complete
   });
 
   it("labels a former employee and the caller's own row", () => {

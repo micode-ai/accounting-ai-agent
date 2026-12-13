@@ -1,0 +1,28 @@
+import { apiClient } from '../api-client';
+import * as hr from '../hr';
+
+jest.mock('../api-client', () => ({
+  apiClient: { get: jest.fn().mockResolvedValue({}), post: jest.fn().mockResolvedValue({}), put: jest.fn().mockResolvedValue({}), patch: jest.fn().mockResolvedValue({}), delete: jest.fn().mockResolvedValue({}) },
+}));
+
+const NO_RETRY = { retries: 0 };
+
+describe('HR API client', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('HR writes are never retried (a 409 shows at once; a timed-out batch is not sent twice)', async () => {
+    await hr.savePayrollBatch('2026-12', [{ contractId: 'c1' }]);
+    await hr.previewPayrollMonth('2026-12');
+    await hr.markPayrollPaid('p1', true);
+    await hr.deletePayroll('p1');
+    await hr.createEmployee({});
+    await hr.updateContract('c1', {});
+    await hr.deleteAbsence('a1');
+    await hr.confirmHrImport('i1', {});
+    for (const m of ['post', 'put', 'patch'] as const) {
+      for (const call of (apiClient[m] as jest.Mock).mock.calls) expect(call[2]).toEqual(NO_RETRY);
+    }
+    for (const call of (apiClient.delete as jest.Mock).mock.calls) expect(call[1]).toEqual(NO_RETRY);
+    expect((apiClient.post as jest.Mock).mock.calls.length).toBeGreaterThan(0);
+  });
+});

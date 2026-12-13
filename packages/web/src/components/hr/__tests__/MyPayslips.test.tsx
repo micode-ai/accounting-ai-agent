@@ -30,7 +30,7 @@ describe('MyPayslips', () => {
 
   it('asks for the selected year of the card and shows a yearly total of gross and net', () => {
     render(<MyPayslips employeeId="e1" />);
-    expect(usePayroll).toHaveBeenCalledWith(expect.objectContaining({ employeeId: 'e1', year: new Date().getFullYear(), limit: 500 }));
+    expect(usePayroll).toHaveBeenCalledWith(expect.objectContaining({ employeeId: 'e1', year: new Date().getFullYear(), limit: 500, scope: 'hr' }));
     const total = screen.getByRole('row', { name: /total/i });
     expect(within(total).getByText(/14,924\.18/)).toBeInTheDocument();
     expect(within(total).getByText(/11,312\.00/)).toBeInTheDocument();

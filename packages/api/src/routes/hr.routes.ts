@@ -595,6 +595,7 @@ const PayrollListQuery = z.object({
   year: z.coerce.number().int().min(2000).max(2100).optional(),
   /** The web month table needs every row (the service default is 20). */
   limit: z.coerce.number().int().min(1).max(500).optional(),
+  scope: z.enum(['hr']).optional(),
 });
 
 router.get('/payroll', async (req: Request, res: Response) => {
@@ -603,11 +604,11 @@ router.get('/payroll', async (req: Request, res: Response) => {
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
     const q = PayrollListQuery.safeParse(req.query);
     if (!q.success) return res.status(400).json({ error: 'Invalid request', details: q.error.errors });
-    const { employeeId, period, year, limit } = q.data;
+    const { employeeId, period, year, limit, scope } = q.data;
     const periodFrom = year ? `${year}-01` : q.data.periodFrom;
     const periodTo = year ? `${year}-12` : q.data.periodTo;
 
-    const records = await hrService.getPayrollRecords(userId, { employeeId, period, periodFrom, periodTo, limit });
+    const records = await hrService.getPayrollRecords(userId, { employeeId, period, periodFrom, periodTo, limit, scope });
 
     return res.status(200).json(records);
   } catch (error) {

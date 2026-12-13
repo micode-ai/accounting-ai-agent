@@ -14,6 +14,11 @@ import type { PayrollFilters } from '../../types/hr.types';
 import { HrAdminOnlyError, HrWfirmaRecordError, type HrAccess } from './hr-access';
 
 /** Row data of our calculated payroll record (shared by a single save and the month batch). */
+/** Payroll the caller may reach by id or in the chat: organization history (former employees too) plus visible cards. */
+function payrollReadScope(access: HrAccess): Prisma.EmployeeWhereInput {
+  return { OR: [access.historyWhere, access.employeeWhere] };
+}
+
 export function payrollCreateData(
   contract: { id: string; employeeId: string },
   period: string,
@@ -143,8 +148,9 @@ export class PayrollService {
     } = filters ?? {};
 
     // History scope: payroll of former (deleted) employees stays visible, also on a member's own payslips.
+    // The chat also keeps an org user's personal records; /hr shows the organization only.
     const where: Prisma.PayrollRecordWhereInput = {
-      employee: access.historyWhere,
+      employee: filters?.scope === 'hr' ? access.historyWhere : payrollReadScope(access),
     };
 
     if (employeeId) where.employeeId = employeeId;
@@ -184,7 +190,7 @@ export class PayrollService {
     logger.info('PayrollService.markPayrollPaid', { userId: access.userId, id, paid });
 
     const existing = await this.prisma.payrollRecord.findFirst({
-      where: { id, employee: access.employeeWhere },
+      where: { id, employee: payrollReadScope(access) },
       include: { employee: { select: { userId: true, organizationId: true } } },
     });
     if (!existing) return null;
@@ -201,7 +207,7 @@ export class PayrollService {
     logger.info('PayrollService.deletePayrollRecord', { userId: access.userId, id });
 
     const existing = await this.prisma.payrollRecord.findFirst({
-      where: { id, employee: access.employeeWhere },
+      where: { id, employee: payrollReadScope(access) },
       include: { employee: { select: { userId: true, organizationId: true } } },
     });
     if (!existing) return null;

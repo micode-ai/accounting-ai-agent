@@ -47,6 +47,15 @@ describe('CalculateMonthDialog', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
+  it('an edited bonus hides the preview amounts of that row until saved', async () => {
+    render(<CalculateMonthDialog period="2026-12" onClose={jest.fn()} />);
+    await screen.findByText('Anna Nowak');
+    expect(screen.getByText('8,000.00')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Bonus Anna Nowak'), { target: { value: '1000' } });
+    expect(screen.queryByText('8,000.00')).not.toBeInTheDocument();
+    expect(screen.getAllByText('recalculated on save').length).toBeGreaterThan(0);
+  });
+
   it('a 409 already_saved shows the error and a Calculate again button; nothing is reported saved', async () => {
     saveBatch.mutateAsync.mockRejectedValue(Object.assign(new Error('x'), { code: 'already_saved', statusCode: 409 }));
     const onClose = jest.fn();

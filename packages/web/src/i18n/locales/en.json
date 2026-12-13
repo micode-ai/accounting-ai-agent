@@ -2038,7 +2038,7 @@
       "reason_already_saved": "already saved for this month",
       "bonuses": "Bonus",
       "deductions": "Deductions",
-      "recalculate": "Calculate again",
+      "recalculate": "Calculate again", "recalculatedOnSave": "recalculated on save",
       "saved": "Saved {count} rows."
     },
     "employees": {

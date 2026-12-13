@@ -14,3 +14,9 @@ export function incomeTax(r: HrPayrollRow): number | null {
 }
 
 export const formatDate = (iso: string | null) => (iso ? iso.slice(0, 10) : '');
+
+/** Sum of a column; null when any row is "not in the file", so a partial sum never looks complete. */
+export function sumOrMissing(values: (number | null)[]): number | null {
+  if (values.some((v) => v === null)) return null;
+  return Math.round(values.reduce<number>((s, v) => s + (v as number), 0) * 100) / 100;
+}

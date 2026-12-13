@@ -2038,7 +2038,7 @@
       "reason_already_saved": "уже сохранено за этот месяц",
       "bonuses": "Премия",
       "deductions": "Удержания",
-      "recalculate": "Рассчитать заново",
+      "recalculate": "Рассчитать заново", "recalculatedOnSave": "пересчитается при сохранении",
       "saved": "Сохранено строк: {count}."
     },
     "employees": {

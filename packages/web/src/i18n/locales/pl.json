@@ -2038,7 +2038,7 @@
       "reason_already_saved": "już zapisane w tym miesiącu",
       "bonuses": "Premia",
       "deductions": "Potrącenia",
-      "recalculate": "Policz ponownie",
+      "recalculate": "Policz ponownie", "recalculatedOnSave": "przeliczone przy zapisie",
       "saved": "Zapisano {count} wierszy."
     },
     "employees": {

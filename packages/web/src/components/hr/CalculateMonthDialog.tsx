@@ -92,15 +92,21 @@ export function CalculateMonthDialog({ period, onClose }: Props) {
                     <td className="py-2 pr-4">{t.contractTypes[r.contractType]}</td>
                     <td className="py-2 pr-4 text-right">
                       <input type="number" min={0} step="0.01" className={input} aria-label={`${t.calc.bonuses} ${r.employeeName}`}
-                        value={edits[r.contractId]?.bonuses ?? 0} onChange={(e) => set(r.contractId, { bonuses: Number(e.target.value) || 0 })} />
+                        value={edits[r.contractId]?.bonuses ?? 0} onChange={(e) => set(r.contractId, { bonuses: Math.max(0, Number(e.target.value) || 0) })} />
                     </td>
                     <td className="py-2 pr-4 text-right">
                       <input type="number" min={0} step="0.01" className={input} aria-label={`${t.calc.deductions} ${r.employeeName}`}
-                        value={edits[r.contractId]?.deductions ?? 0} onChange={(e) => set(r.contractId, { deductions: Number(e.target.value) || 0 })} />
+                        value={edits[r.contractId]?.deductions ?? 0} onChange={(e) => set(r.contractId, { deductions: Math.max(0, Number(e.target.value) || 0) })} />
                     </td>
-                    <td className="py-2 pr-4 text-right">{formatPln(r.calculation.gross, locale)}</td>
-                    <td className="py-2 pr-4 text-right">{formatPln(r.calculation.net, locale)}</td>
-                    <td className="py-2 text-right">{formatPln(r.calculation.totalEmployerCost, locale)}</td>
+                    {edits[r.contractId]?.bonuses || edits[r.contractId]?.deductions ? (
+                      <td colSpan={3} className="py-2 text-right italic text-gray-500">{t.calc.recalculatedOnSave}</td>
+                    ) : (
+                      <>
+                        <td className="py-2 pr-4 text-right">{formatPln(r.calculation.gross, locale)}</td>
+                        <td className="py-2 pr-4 text-right">{formatPln(r.calculation.net, locale)}</td>
+                        <td className="py-2 text-right">{formatPln(r.calculation.totalEmployerCost, locale)}</td>
+                      </>
+                    )}
                   </tr>
                 ))}
               </tbody>

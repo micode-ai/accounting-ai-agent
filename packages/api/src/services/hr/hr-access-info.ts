@@ -14,6 +14,8 @@ export async function getAccessInfo(prisma: PrismaClient, access: HrAccess): Pro
   if (!access.organizationId) return { role: 'personal', linkedEmployeeId: null };
   const card = await prisma.employee.findFirst({
     where: { AND: [access.historyWhere, { linkedUserId: access.userId }] },
+    // A re-hired person may have a deleted old card linked too: the active one wins.
+    orderBy: [{ deletedAt: { sort: 'asc', nulls: 'first' } }, { createdAt: 'desc' }],
     select: { id: true },
   });
   return { role: access.isOrgAdmin ? 'admin' : 'member', linkedEmployeeId: card?.id ?? null };

@@ -161,3 +161,11 @@ describe('list limits for the web', () => {
     expect((mockHr as any).getAbsences).toHaveBeenCalledWith('u1', expect.objectContaining({ limit: 100, year: 2026 }));
   });
 });
+
+describe('payroll scope for the web', () => {
+  it('GET /payroll?scope=hr passes the /hr scope', async () => {
+    (mockHr as any).getPayrollRecords = jest.fn().mockResolvedValue({ data: [], total: 0 });
+    await request(app).get('/api/hr/payroll?period=2026-12&scope=hr&limit=500');
+    expect((mockHr as any).getPayrollRecords).toHaveBeenCalledWith('u1', expect.objectContaining({ scope: 'hr', limit: 500 }));
+  });
+});

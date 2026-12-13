@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { usePayroll, useVacationBalance } from '@/hooks/useHr';
 import { useHrT, fill } from './i18n';
 import { formatPln, num, round2 } from './money';
-import { employeeZus, incomeTax, formatDate } from './payroll-cells';
+import { employeeZus, incomeTax, formatDate, sumOrMissing } from './payroll-cells';
 
 interface Props {
   employeeId: string;
@@ -17,7 +17,7 @@ export function MyPayslips({ employeeId, showEmployerCost = false }: Props) {
   const { t, locale } = useHrT();
   const thisYear = new Date().getFullYear();
   const [year, setYear] = useState(thisYear);
-  const { data, isLoading } = usePayroll({ employeeId, year, limit: 500 });
+  const { data, isLoading } = usePayroll({ employeeId, year, limit: 500, scope: 'hr' });
   const vacation = useVacationBalance(employeeId, year).data;
   const rows = [...(data?.data ?? [])].sort((a, b) => b.period.localeCompare(a.period));
   const money = (v: number | string | null) => formatPln(v, locale, t.notInFile);
@@ -69,8 +69,8 @@ export function MyPayslips({ employeeId, showEmployerCost = false }: Props) {
               <tr className="border-t-2 border-gray-300 dark:border-gray-600 font-semibold">
                 <td className="py-2 pr-4">{t.col.total}</td>
                 <td className="py-2 pr-4 text-right">{formatPln(gross, locale)}</td>
-                <td className="py-2 pr-4" />
-                <td className="py-2 pr-4" />
+                <td className="py-2 pr-4 text-right">{money(sumOrMissing(rows.map(employeeZus)))}</td>
+                <td className="py-2 pr-4 text-right">{money(sumOrMissing(rows.map(incomeTax)))}</td>
                 <td className="py-2 pr-4 text-right">{formatPln(net, locale)}</td>
                 {showEmployerCost && <td className="py-2 pr-4" />}
                 <td className="py-2" />

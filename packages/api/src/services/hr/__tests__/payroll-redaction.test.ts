@@ -47,7 +47,7 @@ describe('employer cost redaction', () => {
   it('reads through the history scope so a soft-deleted linked card still shows its rows', async () => {
     const prisma = prismaWith([]);
     await new PayrollService(prisma).getPayrollRecords(member);
-    expect(prisma.payrollRecord.findMany.mock.calls[0][0].where.employee).toEqual(member.historyWhere);
+    expect(prisma.payrollRecord.findMany.mock.calls[0][0].where.employee.OR).toContainEqual(member.historyWhere);
   });
 
   it('a member cannot calculate payroll (employer cost would leak)', async () => {
