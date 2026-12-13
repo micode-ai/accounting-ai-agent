@@ -53,7 +53,7 @@ export function createGetFinancialSummaryTool(
     {
       name: 'get_financial_summary',
       description:
-        'Document totals for a year from wFirma: net sales (invoices, bills, receipts, corrections) and net booked expenses. NOT the accounting profit/loss. For "how much did I earn", "profit", "wynik", "ile zarobiłem", "сколько я заработал" call get_current_result first (uploaded wFirma interim RZiS); use this tool only when the user asks for sales/expense totals, or when get_current_result has no data, and then say it is sales minus booked expenses, not profit. Never report taxes or ZUS as unpaid from this tool.',
+        'Document totals for a year from wFirma: net sales (invoices, bills, receipts, corrections) and net booked expenses. NOT the accounting profit/loss. For "how much did I earn", "profit", "wynik", "ile zarobiłem", "сколько я заработал" use estimate_year_result instead; use this tool only when the user explicitly asks for sales/expense totals, and say it is sales minus booked expenses, not profit. Never report taxes or ZUS as unpaid from this tool.',
       schema: z.object({
         year: z.number().describe('Fiscal year (e.g., 2024)'),
       }),

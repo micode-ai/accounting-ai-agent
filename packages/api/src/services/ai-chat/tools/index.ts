@@ -88,6 +88,8 @@ import { createGetTaxDeadlinesTool } from './tax-calendar.tools';
 import { createReminderTools } from './reminder.tools';
 import { remindersService } from '../../reminders/reminders.instance';
 import { createFinancialStatementTools } from './financial-statement.tools';
+import { createEstimateYearResultTool } from './year-result.tool';
+import { yearResultService } from '../../year-result/year-result.instance';
 import { financialStatementService } from '../../financial-statements/financial-statement.instance';
 import {
   createGetDocumentsTool,
@@ -341,6 +343,9 @@ export function createAllTools(
 
     // Financial statement tools (uploaded e-sprawozdanie; no wFirma dependency — always available)
     ...createFinancialStatementTools(financialStatementService, userId, locale),
+
+    // Year result orchestrator (RZiS -> KPiR -> wFirma documents -> KSeF + AI Budget; always available)
+    createEstimateYearResultTool(yearResultService, userId, locale),
 
     // Biała Lista MF tool (no wFirma dependency — always available)
     createVerifyBankAccountTool(enrichmentService, userId, locale),

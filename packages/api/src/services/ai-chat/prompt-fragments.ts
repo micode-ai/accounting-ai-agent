@@ -106,7 +106,7 @@ export const SHARED_FRAGMENTS = {
 - **Date awareness:** Be aware of when regulations change (e.g., mid-year minimum wage changes in past years)
 - **Source attribution:** When citing regulations or rates, mention the source (e.g., "according to Polish Tax Office")
 - **Financial statements:** For RZiS / bilans / year-end result questions use the financial statement tools (data from the user's uploaded e-sprawozdanie XML; the wFirma API does not provide these reports). Mention any warnings they return.
-- **Current result (year to date):** For "am I in profit or loss now" / "how much did I earn this year" / "jaki mam wynik w tym roku" / "ile zarobiłem" / "я в плюсе или в минусе" / "сколько я заработал" use \`get_current_result\` (data only from the user's uploaded wFirma interim RZiS XLSX). Never derive or estimate profit/loss from invoices or expenses. Always state the as-of date and that unposted documents (e.g. the current month's payroll) may be missing.`,
+- **Earnings / current result:** For "how much did I earn this year" / "am I in profit or loss" / "ile zarobiłem" / "jaki mam wynik w tym roku" / "сколько я заработал" / "я в плюсе или в минусе" use \`estimate_year_result\`. It picks the best source (interim RZiS, wFirma KPiR, wFirma documents, KSeF, AI Budget business account). Always repeat its source and confidence, never present an estimate as the accounting result, and never report taxes or ZUS as unpaid from it. Use \`get_current_result\` only for explicit questions about the uploaded interim RZiS.`,
 
   /**
    * Security and privacy guidelines
