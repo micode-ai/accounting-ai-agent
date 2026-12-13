@@ -191,6 +191,7 @@ export class PayrollService {
     });
     if (!existing) return null;
     if (!access.canWrite(existing.employee)) throw new HrAdminOnlyError();
+    if (existing.source === 'wfirma') throw new HrWfirmaRecordError();
 
     await this.prisma.payrollRecord.delete({ where: { id } });
     return { success: true, id };
