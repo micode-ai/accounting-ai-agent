@@ -25,22 +25,46 @@ import type {
 } from '../../types/hr.types';
 import type { PayrollCalculation } from './payroll-calculator';
 import { resolveHrAccess } from './hr-access';
+import { HrImportService, type ConfirmPayload } from './wfirma-import/hr-import.service';
+import { exportEmployeesCsv } from './wfirma-import/export';
 
 export class HRService {
   readonly employees: EmployeeService;
   readonly contracts: ContractService;
   readonly payroll: PayrollService;
   readonly absences: AbsenceService;
+  readonly imports: HrImportService;
 
   constructor(private readonly prisma: PrismaClient) {
     this.employees = new EmployeeService(prisma);
     this.contracts = new ContractService(prisma);
     this.payroll = new PayrollService(prisma);
     this.absences = new AbsenceService(prisma);
+    this.imports = new HrImportService(prisma);
   }
 
   private access(userId: string) {
     return resolveHrAccess(this.prisma, userId);
+  }
+
+  // ------------------------------------------
+  // WFIRMA IMPORT / EXPORT
+  // ------------------------------------------
+
+  async importHrFile(userId: string, buffer: Buffer, fileName: string) {
+    return this.imports.importFile(await this.access(userId), buffer, fileName);
+  }
+
+  async confirmHrImport(userId: string, importId: string, payload: ConfirmPayload) {
+    return this.imports.confirm(await this.access(userId), importId, payload);
+  }
+
+  async listHrImports(userId: string, limit?: number) {
+    return this.imports.list(await this.access(userId), limit);
+  }
+
+  async exportEmployeesForWfirma(userId: string) {
+    return exportEmployeesCsv(await this.access(userId), this.prisma);
   }
 
   // ------------------------------------------

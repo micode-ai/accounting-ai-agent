@@ -19,7 +19,11 @@ import {
   ContractStatus,
   AbsenceType,
 } from '../types/hr.types';
-import { HrAdminOnlyError, HrLinkError } from '../services/hr/hr-access';
+import multer from 'multer';
+import { HrAdminOnlyError, HrLinkError, HrWfirmaRecordError } from '../services/hr/hr-access';
+import { HrFileError } from '../services/hr/wfirma-import/types';
+import { HrImportError } from '../services/hr/wfirma-import/hr-import.service';
+import { rateLimiter } from '../middleware/rate-limiter.middleware';
 
 const router = Router();
 
@@ -29,11 +33,121 @@ function hrAccessError(error: unknown): { status: number; body: { error: string 
   if (error instanceof HrLinkError) {
     return { status: error.code === 'hr_link_taken' ? 409 : 400, body: { error: error.code } };
   }
+  if (error instanceof HrWfirmaRecordError) return { status: 409, body: { error: error.code } };
+  if (error instanceof HrFileError) {
+    return { status: error.code === 'not_hr_file' ? 422 : 400, body: { error: error.code } };
+  }
+  if (error instanceof HrImportError) {
+    const status = { hr_import_not_found: 404, hr_import_not_pending: 409, hr_invalid_assignment: 400 }[error.code];
+    return { status, body: { error: error.code } };
+  }
   return null;
 }
 
+const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+
+/** wFirma HR exports: .xlsx or .csv, one file, in memory only (never written to disk). */
+const importUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_IMPORT_BYTES, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    const name = file.originalname.toLowerCase();
+    if (name.endsWith('.xlsx') || name.endsWith('.csv')) cb(null, true);
+    else cb(new HrFileError('invalid_file'));
+  },
+});
+
+const ConfirmImportSchema = z.object({
+  assign: z.array(z.object({ index: z.number().int().min(0), employeeId: z.string().uuid() })).max(1000).optional(),
+  create: z.array(z.number().int().min(0)).max(1000).optional(),
+  skip: z.array(z.number().int().min(0)).max(1000).optional(),
+});
+
 // All routes require authentication
 router.use(authenticate);
+
+// ============================================
+// WFIRMA IMPORT / EXPORT
+// ============================================
+
+/**
+ * POST /api/hr/import
+ * Import a wFirma HR export (employees, Umowy or Listy płac → Pozycje); admin only
+ */
+router.post('/import', rateLimiter({ windowMs: 60_000, max: 10 }), (req: Request, res: Response) => {
+  importUpload.single('file')(req, res, async (err: unknown) => {
+    if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ error: 'file_too_large' });
+    }
+    if (err) {
+      const mapped = hrAccessError(err);
+      return res.status(mapped?.status ?? 400).json(mapped?.body ?? { error: 'invalid_file' });
+    }
+    if (!req.file) return res.status(400).json({ error: 'invalid_file' });
+    try {
+      const data = await hrService.importHrFile(req.user!.userId, req.file.buffer, req.file.originalname ?? 'import.xlsx');
+      return res.json({ success: true, data });
+    } catch (error) {
+      const mapped = hrAccessError(error);
+      if (mapped) return res.status(mapped.status).json(mapped.body);
+      logger.error('HR import failed', { userId: req.user!.userId, error: (error as Error).message });
+      return res.status(500).json({ error: 'import_failed' });
+    }
+  });
+});
+
+/**
+ * GET /api/hr/imports
+ * Recent wFirma imports of the caller's scope, with rows waiting for confirmation
+ */
+router.get('/imports', async (req: Request, res: Response) => {
+  try {
+    const data = await hrService.listHrImports(req.user!.userId);
+    return res.json({ success: true, data });
+  } catch (error) {
+    const mapped = hrAccessError(error);
+    if (mapped) return res.status(mapped.status).json(mapped.body);
+    logger.error('HR imports list failed', { userId: req.user!.userId, error: (error as Error).message });
+    return res.status(500).json({ error: 'Failed to list imports' });
+  }
+});
+
+/**
+ * POST /api/hr/imports/:id/confirm
+ * Apply held rows: assign to a card, create the person, or skip
+ */
+router.post('/imports/:id/confirm', async (req: Request, res: Response) => {
+  const parsed = ConfirmImportSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: 'Validation error', details: parsed.error.errors });
+  try {
+    const data = await hrService.confirmHrImport(req.user!.userId, req.params.id, parsed.data);
+    return res.json({ success: true, data });
+  } catch (error) {
+    const mapped = hrAccessError(error);
+    if (mapped) return res.status(mapped.status).json(mapped.body);
+    logger.error('HR import confirm failed', { userId: req.user!.userId, error: (error as Error).message });
+    return res.status(500).json({ error: 'Failed to confirm import' });
+  }
+});
+
+/**
+ * GET /api/hr/employees/export/wfirma
+ * Employees as a CSV for wFirma's "Importuj z pliku"; admin only
+ */
+router.get('/employees/export/wfirma', async (req: Request, res: Response) => {
+  try {
+    const csv = await hrService.exportEmployeesForWfirma(req.user!.userId);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="pracownicy_wfirma.csv"');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.send(csv);
+  } catch (error) {
+    const mapped = hrAccessError(error);
+    if (mapped) return res.status(mapped.status).json(mapped.body);
+    logger.error('HR employee export failed', { userId: req.user!.userId, error: (error as Error).message });
+    return res.status(500).json({ error: 'Failed to export employees' });
+  }
+});
 
 // ============================================
 // EMPLOYEE ROUTES
