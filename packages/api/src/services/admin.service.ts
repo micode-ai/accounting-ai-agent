@@ -262,6 +262,8 @@ export class AdminService {
     }
     // Statements uploaded into the user's personal scope have no FK to the user, so they would be orphaned.
     await this.prisma.financialStatement.deleteMany({ where: { scopeType: 'user', scopeId: params.targetUserId } });
+    // Personal HR records go with the user; organization HR records stay (creator FK is SET NULL).
+    await this.prisma.employee.deleteMany({ where: { userId: params.targetUserId, organizationId: null } });
     await this.prisma.user.delete({ where: { id: params.targetUserId } });
     await this.auditLog.create({
       userId: params.actorId,
