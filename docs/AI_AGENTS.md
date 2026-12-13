@@ -363,7 +363,7 @@ No wFirma dependency — always available to all users.
 | `get_accounting_schemas` | List accounting schemas | `ledger.tools.ts` |
 | `get_accounting_schema_details` | Get accounting schema details | `ledger.tools.ts` |
 
-### HR (15 tools, conditional)
+### HR (19 tools, conditional)
 
 Loaded when `hrService` is available.
 
@@ -375,14 +375,18 @@ Loaded when `hrService` is available.
 | `update_employee` | Update employee | `hr.tools.ts` |
 | `delete_employee` | Delete employee | `hr.tools.ts` |
 | `get_hr_contracts` | List employment contracts | `hr.tools.ts` |
-| `add_hr_contract` | Add employment contract | `hr.tools.ts` |
+| `add_hr_contract` | Add employment contract (incl. `pit2Filed`) | `hr.tools.ts` |
+| `update_hr_contract` | Update salary, hours, cost rate, PIT-2, end date or status | `hr-contracts.tools.ts` |
 | `terminate_hr_contract` | Terminate contract | `hr.tools.ts` |
 | `calculate_payroll` | Preview payroll calculation (does NOT save) | `hr.tools.ts` |
 | `save_payroll_record` | Calculate and save payroll record | `hr.tools.ts` |
 | `delete_payroll_record` | Delete payroll record | `hr.tools.ts` |
+| `mark_payroll_paid` | Mark a payroll record paid (date) or unpaid | `hr-payroll.tools.ts` |
 | `get_payroll_records` | List payroll records saved in this app (an empty list does not mean nothing was paid; totals via `get_salary_costs`) | `hr.tools.ts` |
 | `add_absence` | Record absence | `hr.tools.ts` |
 | `get_absences` | List absences | `hr.tools.ts` |
+| `update_absence` | Update an absence (dates, days, approval) | `hr-absences.tools.ts` |
+| `get_vacation_balance` | Vacation entitlement, used and remaining days | `hr-absences.tools.ts` |
 | `get_hr_summary` | HR overview summary | `hr.tools.ts` |
 
 ### KSeF (9 tools, conditional)
@@ -423,9 +427,9 @@ Loaded when `ksefService` is available.
 | Biała Lista (White List) | 1 | No |
 | Documents | 4 | No |
 | Ledger | 4 | No |
-| HR | 15 | Yes (hrService) |
+| HR | 19 | Yes (hrService) |
 | KSeF | 9 | Yes (ksefService) |
-| **Total** | **88** | |
+| **Total** | **92** | |
 
 ---
 

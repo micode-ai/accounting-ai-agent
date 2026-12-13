@@ -76,6 +76,7 @@ export class ContractService {
         baseSalaryGross: data.baseSalaryGross,
         workHoursPerWeek: data.workHoursPerWeek,
         costDeductionRate: data.costDeductionRate,
+        pit2Filed: data.pit2Filed ?? true,
         notes: data.notes,
       },
       include: { employee: true },
@@ -90,9 +91,12 @@ export class ContractService {
     });
     if (!existing) return null;
 
+    // A contract never moves to another employee (the target could belong to another account)
+    const fields = { ...data };
+    delete fields.employeeId;
     return this.prisma.employmentContract.update({
       where: { id },
-      data,
+      data: fields,
       include: { employee: true },
     });
   }

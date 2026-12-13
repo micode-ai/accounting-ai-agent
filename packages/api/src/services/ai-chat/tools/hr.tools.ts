@@ -2,9 +2,9 @@
  * HR Tools — barrel re-export
  * All HR tool factories are defined in domain-specific files:
  *   hr-employees.tools.ts  — employee CRUD (5 tools)
- *   hr-contracts.tools.ts  — contract management (3 tools)
- *   hr-payroll.tools.ts    — payroll calculation & records (4 tools)
- *   hr-absences.tools.ts   — absences & summary (3 tools)
+ *   hr-contracts.tools.ts  — contract management (4 tools)
+ *   hr-payroll.tools.ts    — payroll calculation & records (5 tools)
+ *   hr-absences.tools.ts   — absences, vacation balance & summary (5 tools)
  */
 
 export {
@@ -19,6 +19,7 @@ export {
   createGetHRContractsTool,
   createAddHRContractTool,
   createTerminateHRContractTool,
+  createUpdateHRContractTool,
 } from './hr-contracts.tools';
 
 export {
@@ -26,10 +27,13 @@ export {
   createSavePayrollRecordTool,
   createDeletePayrollRecordTool,
   createGetPayrollRecordsTool,
+  createMarkPayrollPaidTool,
 } from './hr-payroll.tools';
 
 export {
   createAddAbsenceTool,
   createGetAbsencesTool,
+  createUpdateAbsenceTool,
+  createGetVacationBalanceTool,
   createGetHRSummaryTool,
 } from './hr-absences.tools';

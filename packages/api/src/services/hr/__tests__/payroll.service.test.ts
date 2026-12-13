@@ -72,6 +72,52 @@ function makePrisma(contractData: unknown = null, payrollData: unknown = null) {
 // ---------------------------------------------------------------------------
 
 describe('PayrollService.calculatePayroll', () => {
+  it('employment uses the year-to-date tax base from earlier payrolls for the 32% bracket', async () => {
+    const contract = makeContract({ type: 'employment', baseSalaryGross: 15000 });
+    const prisma = makePrisma(contract);
+    (prisma.payrollRecord.aggregate as jest.Mock).mockImplementation(({ _sum }: { _sum: Record<string, boolean> }) =>
+      Promise.resolve(_sum.taxBase ? { _sum: { taxBase: 110000 } } : { _sum: { grossAmount: 100000 } }));
+    const svc = new PayrollService(prisma);
+
+    const result = await svc.calculatePayroll('u1', 'contract-1', '2026-09');
+
+    expect(result).toEqual(calculateEmploymentPayroll(15000, TAX_CONFIG_2026, 100000, { ytdTaxBase: 110000, pit2: true }));
+    expect(result.incomeTax).toBe(1762);
+  });
+
+  it('year-to-date sums count only the relevant contract types', async () => {
+    const contract = makeContract({ type: 'employment', baseSalaryGross: 5000 });
+    const prisma = makePrisma(contract);
+    const aggregate = prisma.payrollRecord.aggregate as jest.Mock;
+    aggregate.mockImplementation(({ where }: { where: { contract: { type: { in: string[] } } } }) =>
+      Promise.resolve(where.contract.type.in.includes('mandate_contract')
+        ? { _sum: { grossAmount: 280000 } }
+        : { _sum: { taxBase: 125000 } }));
+    const svc = new PayrollService(prisma);
+
+    const result = await svc.calculatePayroll('u1', 'contract-1', '2026-12');
+
+    expect(aggregate).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ employeeId: 'employee-1', contract: { type: { in: ['employment', 'mandate_contract'] } } }),
+      _sum: { grossAmount: true },
+    }));
+    expect(aggregate).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ contract: { type: { in: ['employment'] } } }),
+      _sum: { taxBase: true },
+    }));
+    expect(result).toEqual(calculateEmploymentPayroll(5000, TAX_CONFIG_2026, 280000, { ytdTaxBase: 125000, pit2: true }));
+  });
+
+  it('a contract without PIT-2 is calculated without the monthly reduction', async () => {
+    const contract = makeContract({ type: 'board_resolution', baseSalaryGross: 10000, pit2Filed: false });
+    const svc = new PayrollService(makePrisma(contract));
+
+    const result = await svc.calculatePayroll('u1', 'contract-1', '2026-03');
+
+    expect(result).toEqual(calculateBoardResolutionPayroll(10000, TAX_CONFIG_2026, { pit2: false }));
+    expect(result.incomeTax).toBe(1170);
+  });
+
   it('uses the tax configuration of the payroll period year', async () => {
     const contract = makeContract({ type: 'employment', baseSalaryGross: 30000 });
     const prisma = makePrisma(contract);
@@ -295,5 +341,48 @@ describe('PayrollService.deletePayrollRecord', () => {
     const result = await svc.deletePayrollRecord('u1', 'pr-1');
     expect(prisma.payrollRecord.delete).toHaveBeenCalledWith({ where: { id: 'pr-1' } });
     expect(result).toEqual({ success: true, id: 'pr-1' });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// markPayrollPaid
+// ---------------------------------------------------------------------------
+
+describe('PayrollService.markPayrollPaid', () => {
+  function prismaWith(record: unknown) {
+    return {
+      payrollRecord: {
+        findFirst: jest.fn().mockResolvedValue(record),
+        update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ ...makePayrollRecord(), ...data })),
+      },
+    } as unknown as import('@prisma/client').PrismaClient;
+  }
+
+  it('sets paidAt on a record of the user', async () => {
+    const prisma = prismaWith(makePayrollRecord());
+    const paidAt = new Date('2026-12-10T00:00:00Z');
+
+    const result = await new PayrollService(prisma).markPayrollPaid('u1', 'pr-1', true, paidAt);
+
+    expect(prisma.payrollRecord.findFirst).toHaveBeenCalledWith({ where: { id: 'pr-1', employee: { userId: 'u1', deletedAt: null } } });
+    expect(prisma.payrollRecord.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'pr-1' }, data: { paidAt } }));
+    expect(result?.paidAt).toEqual(paidAt);
+  });
+
+  it('defaults paidAt to now and clears it when unmarked', async () => {
+    const prisma = prismaWith(makePayrollRecord({ paidAt: new Date() }));
+    const svc = new PayrollService(prisma);
+
+    await svc.markPayrollPaid('u1', 'pr-1', true);
+    expect((prisma.payrollRecord.update as jest.Mock).mock.calls[0][0].data.paidAt).toBeInstanceOf(Date);
+
+    await svc.markPayrollPaid('u1', 'pr-1', false);
+    expect((prisma.payrollRecord.update as jest.Mock).mock.calls[1][0].data).toEqual({ paidAt: null });
+  });
+
+  it('returns null for a record of another user', async () => {
+    const prisma = prismaWith(null);
+    await expect(new PayrollService(prisma).markPayrollPaid('u1', 'pr-x', true)).resolves.toBeNull();
+    expect(prisma.payrollRecord.update).not.toHaveBeenCalled();
   });
 });

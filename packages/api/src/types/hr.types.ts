@@ -112,6 +112,7 @@ export const CreateContractSchema = z.object({
   baseSalaryGross: z.number().positive('Base salary must be positive'),
   workHoursPerWeek: z.number().positive().max(168).optional(), // Max 168 hours per week
   costDeductionRate: z.number().min(0).max(100).optional(), // Percentage (0-100)
+  pit2Filed: z.boolean().optional(), // PIT-2 filed: monthly tax reduction applied (default true)
   notes: z.string().optional(),
 });
 
@@ -146,6 +147,7 @@ export interface EmploymentContract {
   baseSalaryGross: number;
   workHoursPerWeek?: number;
   costDeductionRate?: number;
+  pit2Filed: boolean;
   notes?: string;
   createdAt: Date;
   updatedAt: Date;

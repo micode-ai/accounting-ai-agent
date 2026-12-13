@@ -172,3 +172,97 @@ export function createGetHRSummaryTool(
     }
   );
 }
+
+export function createUpdateAbsenceTool(
+  hrService: HRService,
+  userId: string,
+  locale: Locale,
+): StructuredToolInterface {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (tool as any)(
+    async ({ id, ...fields }: {
+      id: string;
+      type?: string | null;
+      startDate?: string | null;
+      endDate?: string | null;
+      businessDays?: number | null;
+      approved?: boolean | null;
+      notes?: string | null;
+    }) => {
+      const t = getHRTranslations(locale);
+      try {
+        const data: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(fields)) {
+          if (value === null || value === undefined) continue;
+          data[key] = key === 'startDate' || key === 'endDate' ? new Date(value as string) : value;
+        }
+
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const absence = await hrService.updateAbsence(userId, id, data as any);
+        if (!absence) return t.recordNotFound;
+
+        logger.info('Updated absence for AI tool', { id, fields: Object.keys(data) });
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        return `## ${t.absenceUpdated}\n\n${formatAbsencesList([absence] as any, locale)}`;
+      } catch (error) {
+        logger.error('Failed to update absence', { error, id });
+        if (error instanceof Error) return `Error: ${t.errorUpdate} - ${sanitizeForPrompt(error.message)}`;
+        return `Error: ${t.errorUpdate}`;
+      }
+    },
+    {
+      name: 'update_absence',
+      description: 'Update an existing absence: type, dates, business days, approval or notes. Only the given fields change.',
+      schema: z.object({
+        id: z.string().describe('Absence ID (UUID)'),
+        type: z.nativeEnum(AbsenceType).nullable().optional().describe('Absence type'),
+        startDate: z.string().nullable().optional().describe('Start date (YYYY-MM-DD)'),
+        endDate: z.string().nullable().optional().describe('End date (YYYY-MM-DD)'),
+        businessDays: z.number().int().min(0).nullable().optional().describe('Number of business days'),
+        approved: z.boolean().nullable().optional().describe('Whether the absence is approved'),
+        notes: z.string().nullable().optional().describe('Notes'),
+      }),
+    }
+  );
+}
+
+export function createGetVacationBalanceTool(
+  hrService: HRService,
+  userId: string,
+  locale: Locale,
+  now: () => Date = () => new Date(),
+): StructuredToolInterface {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (tool as any)(
+    async ({ employeeId, year, entitlementDays }: { employeeId: string; year?: number | null; entitlementDays?: number | null }) => {
+      const t = getHRTranslations(locale);
+      try {
+        const y = year ?? now().getFullYear();
+        const b = await hrService.getVacationBalance(userId, employeeId, y, entitlementDays ?? undefined);
+        logger.info('Fetched vacation balance for AI tool', { employeeId, year: y });
+        return [
+          `## ${t.vacationBalanceTitle} ${b.year}`,
+          '',
+          `- ${t.vacationEntitlement}: ${b.totalEntitlement} ${t.vacationDays}`,
+          `- ${t.vacationUsed}: ${b.usedDays} ${t.vacationDays}`,
+          `- ${t.vacationRemaining}: ${b.remaining} ${t.vacationDays}`,
+          '',
+          `> ${t.vacationEntitlementNote}`,
+        ].join('\n');
+      } catch (error) {
+        logger.error('Failed to get vacation balance', { error, employeeId });
+        if (error instanceof Error) return `Error: ${t.errorFetch} - ${sanitizeForPrompt(error.message)}`;
+        return `Error: ${t.errorFetch}`;
+      }
+    },
+    {
+      name: 'get_vacation_balance',
+      description: 'Vacation days of an employee for a year: entitlement, used (approved or not, from recorded vacation absences) and remaining. Entitlement is 20 days below 10 years of service and 26 from 10 years: pass entitlementDays when known (default 26).',
+      schema: z.object({
+        employeeId: z.string().describe('Employee ID (UUID)'),
+        year: z.number().int().min(2000).max(2100).nullable().optional().describe('Year, default current'),
+        entitlementDays: z.number().int().min(0).max(40).nullable().optional().describe('Annual entitlement in days (20 or 26; proportional for part-time)'),
+      }),
+    }
+  );
+}
