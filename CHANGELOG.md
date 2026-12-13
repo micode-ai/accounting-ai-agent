@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **"How much did I earn this year" orchestrator** — `estimate_year_result` answers from the best available source (interim RZiS → wFirma KPiR → wFirma documents → KSeF invoices + AI Budget company expenses → ask the user) and labels source and confidence. (AIA-143)
+- **Salary and board remuneration answers** — `get_salary_costs` reads interim RZiS line B.III, HR module payroll or the KPiR salaries column; board remuneration under uchwała is reported separately from HR records of that type. (AIA-145)
+- **Payroll tax figures for 2027** — annual ZUS cap 300,990 zł; payroll picks the tax configuration of the payroll period's year. (AIA-146)
+- Help topics "How much did I earn and how much did I pay in salaries" and "Payroll rates for 2027" (pl/en/ru). (AIA-146)
+
+### Fixed
+- `get_financial_summary` no longer reports gross revenue, zero expenses and "taxes unpaid": it sums net sales of revenue documents and booked expenses, paginated, in PLN. (AIA-141)
+- The assistant no longer claims "no salaries paid" from the empty HR module, or "no payments" without checking any source. (AIA-145)
+- Mobile layout of the KSeF invoices header and filters, and the chat input padding. (AIA-140)
+
 ## [1.1.0] - 2026-06-03
 
 Second release. Adds proactive tax-deadline reminders, chat productivity

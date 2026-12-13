@@ -1,5 +1,5 @@
 import { PayrollService } from '../payroll.service';
-import { TAX_CONFIG_2026 } from '../tax-config';
+import { TAX_CONFIG_2026, TAX_CONFIG_2027 } from '../tax-config';
 import {
   calculateEmploymentPayroll,
   calculateMandatePayroll,
@@ -72,6 +72,18 @@ function makePrisma(contractData: unknown = null, payrollData: unknown = null) {
 // ---------------------------------------------------------------------------
 
 describe('PayrollService.calculatePayroll', () => {
+  it('uses the tax configuration of the payroll period year', async () => {
+    const contract = makeContract({ type: 'employment', baseSalaryGross: 30000 });
+    const prisma = makePrisma(contract);
+    (prisma.payrollRecord.aggregate as jest.Mock).mockResolvedValue({ _sum: { grossAmount: 285000 } });
+    const svc = new PayrollService(prisma);
+
+    const result = await svc.calculatePayroll('u1', 'contract-1', '2027-11');
+
+    expect(result).toEqual(calculateEmploymentPayroll(30000, TAX_CONFIG_2027, 285000));
+    expect(result).not.toEqual(calculateEmploymentPayroll(30000, TAX_CONFIG_2026, 285000));
+  });
+
   it('throws when contract is not found', async () => {
     const prisma = makePrisma(null);
     const svc = new PayrollService(prisma);

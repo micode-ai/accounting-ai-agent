@@ -1,6 +1,6 @@
 import { PrismaClient, Prisma } from '@prisma/client';
 import { logger } from '../../utils/logger';
-import { getDefaultTaxConfig } from './tax-config';
+import { getTaxConfig } from './tax-config';
 import {
   calculateEmploymentPayroll,
   calculateMandatePayroll,
@@ -33,7 +33,7 @@ export class PayrollService {
     }
 
     const grossAmount = Number(contract.baseSalaryGross) + bonuses - deductions;
-    const config = getDefaultTaxConfig();
+    const config = getTaxConfig(Number(period.substring(0, 4)));
     const costRate = contract.costDeductionRate ? Number(contract.costDeductionRate) / 100 : 0.20;
 
     switch (contract.type) {

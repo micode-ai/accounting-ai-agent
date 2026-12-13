@@ -214,7 +214,7 @@ All tools are created by `createAllTools()` in `packages/api/src/services/ai-cha
 
 | Tool | Description | File |
 |------|-------------|------|
-| `get_financial_summary` | Financial data for a year | `financial.tool.ts` |
+| `get_financial_summary` | Net sales minus booked expenses from wFirma documents for a year (an estimate, not the accounting profit) | `financial.tool.ts` |
 
 ### Contractors (4 tools)
 
@@ -317,6 +317,15 @@ No wFirma dependency — always available to all users.
 |------|-------------|------|
 | `get_tax_deadlines` | Get Polish statutory tax payment deadlines (VAT-7, CIT, PIT-4R, ZUS, VAT-UE, PCC, dividends) for a given period. Shifts to next business day on weekends/holidays. | `tax-calendar.tools.ts` |
 
+### Year result & salary costs (2 tools)
+
+No wFirma dependency required — always available. Each picks the best source itself and labels it (source, confidence, caveats). Code in `services/year-result/`.
+
+| Tool | Description | File |
+|------|-------------|------|
+| `estimate_year_result` | "How much did I earn this year": interim RZiS → wFirma KPiR → wFirma documents → own data (KSeF invoices + AI Budget company expenses) → ask the user | `year-result.tool.ts` |
+| `get_salary_costs` | Salaries and board remuneration under uchwała (`kind: board_resolution`): interim RZiS line B.III → HR module payroll → wFirma KPiR salaries; for board remuneration the HR module comes first | `salary-costs.tool.ts` |
+
 ### Financial Statements (4 tools)
 
 No wFirma dependency — always available. Read-only; data comes from the e-sprawozdanie XML and the wFirma interim RZiS XLSX the user uploaded (the wFirma API has no RZiS/bilans endpoint).
@@ -371,7 +380,7 @@ Loaded when `hrService` is available.
 | `calculate_payroll` | Preview payroll calculation (does NOT save) | `hr.tools.ts` |
 | `save_payroll_record` | Calculate and save payroll record | `hr.tools.ts` |
 | `delete_payroll_record` | Delete payroll record | `hr.tools.ts` |
-| `get_payroll_records` | List payroll records | `hr.tools.ts` |
+| `get_payroll_records` | List payroll records saved in this app (an empty list does not mean nothing was paid; totals via `get_salary_costs`) | `hr.tools.ts` |
 | `add_absence` | Record absence | `hr.tools.ts` |
 | `get_absences` | List absences | `hr.tools.ts` |
 | `get_hr_summary` | HR overview summary | `hr.tools.ts` |
@@ -409,13 +418,14 @@ Loaded when `ksefService` is available.
 | Declarations | 2 | No |
 | Tax Register / KPiR | 1 | No |
 | Tax Calendar | 1 | No |
+| Year result & salary costs | 2 | No |
 | Financial Statements | 4 | No |
 | Biała Lista (White List) | 1 | No |
 | Documents | 4 | No |
 | Ledger | 4 | No |
 | HR | 15 | Yes (hrService) |
 | KSeF | 9 | Yes (ksefService) |
-| **Total** | **86** | |
+| **Total** | **88** | |
 
 ---
 
