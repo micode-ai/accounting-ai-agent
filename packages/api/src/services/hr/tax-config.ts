@@ -167,6 +167,11 @@ export const TAX_CONFIG_2026: TaxConfig = {
  * salary 10,033 PLN, obwieszczenie MRPiPS of 3 Nov 2026). The PIT scale stays
  * 12%/32% at 120,000 PLN: the amendment raising the thresholds was vetoed in
  * Nov 2026. Rates, kwota wolna and KUP are unchanged.
+ *
+ * Sources:
+ * - ZUS cap: https://serwiskadrowego.pl/2026/11/roczne-ograniczenie-limit-30-krotnosci-podstawy-wymiaru-skladek-zus-w-2027-r/
+ * - 2027 HR figures overview: https://www.nais.co/pl/blog/zmiany-dla-hr-od-1-stycznia-2027
+ * - PIT threshold amendment veto: https://akademialtca.pl/blog/weto-prezydenta-zatrzymuje-nowelizacje-pit-cit-i-ryczaltu-co-zostaje-bez-zmian-od-2027-r
  */
 export const TAX_CONFIG_2027: TaxConfig = {
   ...TAX_CONFIG_2026,

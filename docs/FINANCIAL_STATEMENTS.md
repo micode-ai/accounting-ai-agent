@@ -85,6 +85,15 @@ Any interim period is stored, but `get_current_result` (via `getLatestInterim`) 
 - Payroll estimate: when `periodTo` is not a month end, the formatter adds an estimate with `monthlyPayroll = B_III / fullMonths` (months before the `periodTo` month) and `estimated result = F - monthlyPayroll`, labelled as an estimate. No estimate when `periodTo` is a month end, `fullMonths < 1`, B_III is null/0, or F is null (F = 0 still gets an estimate).
 - The prompt tells the AI to use `get_current_result` for "profit/loss now" questions and never to derive the result from invoices.
 
+## Year result and salary costs
+
+Two tools build on the interim RZiS and fall back to other sources when it is missing (`services/year-result/`):
+
+- `estimate_year_result` — "how much did I earn this year": interim RZiS → wFirma KPiR → wFirma documents (net sales − booked expenses) → own data (KSeF invoices + AI Budget company-account expenses) → ask the user. "wFirma connected" means the user's own credentials. A RZiS older than 30 days is flagged.
+- `get_salary_costs` — salaries from line **B.III** (`Wynagrodzenia, ubezpieczenia społeczne i inne świadczenia`, incl. employer ZUS and board remuneration), then HR module payroll, then the KPiR salaries column. Board remuneration under uchwała (`kind: board_resolution`) is reported separately only from HR module records of that payment type; from the RZiS the answer says it is included in B.III and cannot be separated.
+
+Design specs: `docs/superpowers/specs/2026-12-13-year-result-orchestrator-design.md`, `docs/superpowers/specs/2026-12-13-salary-costs-design.md`.
+
 ## Privacy
 
 Statement figures are not copied into AI memory. Raw XML / XLSX stays in the `financial_statements` table; real user files are never committed (tests use anonymized fixtures).
