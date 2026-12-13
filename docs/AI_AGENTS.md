@@ -372,7 +372,7 @@ Loaded when `hrService` is available.
 | `get_employees` | List employees | `hr.tools.ts` |
 | `get_employee_details` | Get employee details | `hr.tools.ts` |
 | `add_employee` | Add employee | `hr.tools.ts` |
-| `update_employee` | Update employee | `hr.tools.ts` |
+| `update_employee` | Update employee; admins link the card to an organization member via `linkedUserEmail` (null unlinks) | `hr.tools.ts` |
 | `delete_employee` | Delete employee | `hr.tools.ts` |
 | `get_hr_contracts` | List employment contracts | `hr.tools.ts` |
 | `add_hr_contract` | Add employment contract (incl. `pit2Filed`) | `hr.tools.ts` |

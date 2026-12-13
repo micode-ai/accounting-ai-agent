@@ -7,6 +7,9 @@ import {
   calculateBoardResolutionPayroll,
   calculateDividendPayroll,
 } from '../payroll-calculator';
+import { buildHrAccess } from '../hr-access';
+
+const personal = buildHrAccess('u1', { type: 'user', id: 'u1', isOrgAdmin: false });
 
 // ---------------------------------------------------------------------------
 // Prisma mock helpers
@@ -19,7 +22,7 @@ function makeContract(overrides: Record<string, unknown> = {}) {
     type: 'employment',
     baseSalaryGross: 5000,
     costDeductionRate: null,
-    employee: { id: 'employee-1', userId: 'user-1', deletedAt: null },
+    employee: { id: 'employee-1', userId: 'u1', organizationId: null, deletedAt: null },
     ...overrides,
   };
 }
@@ -27,6 +30,7 @@ function makeContract(overrides: Record<string, unknown> = {}) {
 function makePayrollRecord(overrides: Record<string, unknown> = {}) {
   return {
     id: 'pr-1',
+    employee: { userId: 'u1', organizationId: null },
     employeeId: 'employee-1',
     contractId: 'contract-1',
     period: '2026-01',
@@ -79,7 +83,7 @@ describe('PayrollService.calculatePayroll', () => {
       Promise.resolve(_sum.taxBase ? { _sum: { taxBase: 110000 } } : { _sum: { grossAmount: 100000 } }));
     const svc = new PayrollService(prisma);
 
-    const result = await svc.calculatePayroll('u1', 'contract-1', '2026-09');
+    const result = await svc.calculatePayroll(personal, 'contract-1', '2026-09');
 
     expect(result).toEqual(calculateEmploymentPayroll(15000, TAX_CONFIG_2026, 100000, { ytdTaxBase: 110000, pit2: true }));
     expect(result.incomeTax).toBe(1762);
@@ -95,7 +99,7 @@ describe('PayrollService.calculatePayroll', () => {
         : { _sum: { taxBase: 125000 } }));
     const svc = new PayrollService(prisma);
 
-    const result = await svc.calculatePayroll('u1', 'contract-1', '2026-12');
+    const result = await svc.calculatePayroll(personal, 'contract-1', '2026-12');
 
     expect(aggregate).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ employeeId: 'employee-1', contract: { type: { in: ['employment', 'mandate_contract'] } } }),
@@ -112,7 +116,7 @@ describe('PayrollService.calculatePayroll', () => {
     const contract = makeContract({ type: 'board_resolution', baseSalaryGross: 10000, pit2Filed: false });
     const svc = new PayrollService(makePrisma(contract));
 
-    const result = await svc.calculatePayroll('u1', 'contract-1', '2026-03');
+    const result = await svc.calculatePayroll(personal, 'contract-1', '2026-03');
 
     expect(result).toEqual(calculateBoardResolutionPayroll(10000, TAX_CONFIG_2026, { pit2: false }));
     expect(result.incomeTax).toBe(1170);
@@ -124,7 +128,7 @@ describe('PayrollService.calculatePayroll', () => {
     (prisma.payrollRecord.aggregate as jest.Mock).mockResolvedValue({ _sum: { grossAmount: 285000 } });
     const svc = new PayrollService(prisma);
 
-    const result = await svc.calculatePayroll('u1', 'contract-1', '2027-11');
+    const result = await svc.calculatePayroll(personal, 'contract-1', '2027-11');
 
     expect(result).toEqual(calculateEmploymentPayroll(30000, TAX_CONFIG_2027, 285000));
     expect(result).not.toEqual(calculateEmploymentPayroll(30000, TAX_CONFIG_2026, 285000));
@@ -133,7 +137,7 @@ describe('PayrollService.calculatePayroll', () => {
   it('throws when contract is not found', async () => {
     const prisma = makePrisma(null);
     const svc = new PayrollService(prisma);
-    await expect(svc.calculatePayroll('u1', 'c1', '2026-01')).rejects.toThrow('Contract c1 not found');
+    await expect(svc.calculatePayroll(personal, 'c1', '2026-01')).rejects.toThrow('Contract c1 not found');
   });
 
   it('delegates to calculateEmploymentPayroll for employment type', async () => {
@@ -141,7 +145,7 @@ describe('PayrollService.calculatePayroll', () => {
     const prisma = makePrisma(contract);
     const svc = new PayrollService(prisma);
 
-    const result = await svc.calculatePayroll('u1', 'contract-1', '2026-01');
+    const result = await svc.calculatePayroll(personal, 'contract-1', '2026-01');
     const expected = calculateEmploymentPayroll(5000, TAX_CONFIG_2026, 0);
 
     expect(result).toEqual(expected);
@@ -153,7 +157,7 @@ describe('PayrollService.calculatePayroll', () => {
     const prisma = makePrisma(contract);
     const svc = new PayrollService(prisma);
 
-    const result = await svc.calculatePayroll('u1', 'contract-1', '2026-01', 500, 200);
+    const result = await svc.calculatePayroll(personal, 'contract-1', '2026-01', 500, 200);
     const expected = calculateEmploymentPayroll(5300, TAX_CONFIG_2026, 0);
 
     expect(result).toEqual(expected);
@@ -165,7 +169,7 @@ describe('PayrollService.calculatePayroll', () => {
     const prisma = makePrisma(contract);
     const svc = new PayrollService(prisma);
 
-    const result = await svc.calculatePayroll('u1', 'contract-1', '2026-01');
+    const result = await svc.calculatePayroll(personal, 'contract-1', '2026-01');
     const expected = calculateMandatePayroll(3000, TAX_CONFIG_2026, 0.20);
 
     expect(result).toEqual(expected);
@@ -176,7 +180,7 @@ describe('PayrollService.calculatePayroll', () => {
     const prisma = makePrisma(contract);
     const svc = new PayrollService(prisma);
 
-    const result = await svc.calculatePayroll('u1', 'contract-1', '2026-01');
+    const result = await svc.calculatePayroll(personal, 'contract-1', '2026-01');
     const expected = calculateWorkContractPayroll(2000, TAX_CONFIG_2026, 0.50);
 
     expect(result).toEqual(expected);
@@ -189,7 +193,7 @@ describe('PayrollService.calculatePayroll', () => {
     const prisma = makePrisma(contract);
     const svc = new PayrollService(prisma);
 
-    const result = await svc.calculatePayroll('u1', 'contract-1', '2026-01');
+    const result = await svc.calculatePayroll(personal, 'contract-1', '2026-01');
     const expected = calculateBoardResolutionPayroll(10000, TAX_CONFIG_2026);
 
     expect(result).toEqual(expected);
@@ -202,7 +206,7 @@ describe('PayrollService.calculatePayroll', () => {
     const prisma = makePrisma(contract);
     const svc = new PayrollService(prisma);
 
-    const result = await svc.calculatePayroll('u1', 'contract-1', '2026-01');
+    const result = await svc.calculatePayroll(personal, 'contract-1', '2026-01');
     const expected = calculateDividendPayroll(20000, TAX_CONFIG_2026);
 
     expect(result).toEqual(expected);
@@ -215,7 +219,7 @@ describe('PayrollService.calculatePayroll', () => {
     const prisma = makePrisma(contract);
     const svc = new PayrollService(prisma);
 
-    await expect(svc.calculatePayroll('u1', 'contract-1', '2026-01')).rejects.toThrow(
+    await expect(svc.calculatePayroll(personal, 'contract-1', '2026-01')).rejects.toThrow(
       'Unsupported contract type',
     );
   });
@@ -230,7 +234,7 @@ describe('PayrollService.calculatePayroll', () => {
     });
 
     const svc = new PayrollService(prisma);
-    const result = await svc.calculatePayroll('u1', 'contract-1', '2026-03');
+    const result = await svc.calculatePayroll(personal, 'contract-1', '2026-03');
     const expected = calculateEmploymentPayroll(5000, TAX_CONFIG_2026, 280000);
 
     expect(result).toEqual(expected);
@@ -247,7 +251,7 @@ describe('PayrollService.savePayrollRecord', () => {
   it('throws when contract not found', async () => {
     const prisma = makePrisma(null);
     const svc = new PayrollService(prisma);
-    await expect(svc.savePayrollRecord('u1', 'c1', '2026-01')).rejects.toThrow('Contract c1 not found');
+    await expect(svc.savePayrollRecord(personal, 'c1', '2026-01')).rejects.toThrow('Contract c1 not found');
   });
 
   it('creates a payroll record with calculated values', async () => {
@@ -255,7 +259,7 @@ describe('PayrollService.savePayrollRecord', () => {
     const prisma = makePrisma(contract);
     const svc = new PayrollService(prisma);
 
-    const record = await svc.savePayrollRecord('u1', 'contract-1', '2026-01', 200, 0);
+    const record = await svc.savePayrollRecord(personal, 'contract-1', '2026-01', 200, 0);
 
     expect(prisma.payrollRecord.create).toHaveBeenCalledTimes(1);
     const createArg = (prisma.payrollRecord.create as jest.Mock).mock.calls[0][0].data;
@@ -281,7 +285,7 @@ describe('PayrollService.getPayrollRecords', () => {
     const prisma = makePrisma();
     const svc = new PayrollService(prisma);
 
-    const result = await svc.getPayrollRecords('u1', { limit: 10, offset: 0 });
+    const result = await svc.getPayrollRecords(personal, { limit: 10, offset: 0 });
 
     expect(result.data).toHaveLength(1);
     expect(result.total).toBe(1);
@@ -293,7 +297,7 @@ describe('PayrollService.getPayrollRecords', () => {
     const prisma = makePrisma();
     const svc = new PayrollService(prisma);
 
-    await svc.getPayrollRecords('u1', { periodFrom: '2026-01', periodTo: '2026-06' });
+    await svc.getPayrollRecords(personal, { periodFrom: '2026-01', periodTo: '2026-06' });
 
     const whereArg = (prisma.payrollRecord.findMany as jest.Mock).mock.calls[0][0].where;
     expect(whereArg.period).toEqual({ gte: '2026-01', lte: '2026-06' });
@@ -303,7 +307,7 @@ describe('PayrollService.getPayrollRecords', () => {
     const prisma = makePrisma();
     const svc = new PayrollService(prisma);
 
-    await svc.getPayrollRecords('u1', { period: '2026-03' });
+    await svc.getPayrollRecords(personal, { period: '2026-03' });
 
     const whereArg = (prisma.payrollRecord.findMany as jest.Mock).mock.calls[0][0].where;
     expect(whereArg.period).toBe('2026-03');
@@ -313,7 +317,7 @@ describe('PayrollService.getPayrollRecords', () => {
     const prisma = makePrisma();
     const svc = new PayrollService(prisma);
 
-    await svc.getPayrollRecords('u1', { isPaid: true });
+    await svc.getPayrollRecords(personal, { isPaid: true });
 
     const whereArg = (prisma.payrollRecord.findMany as jest.Mock).mock.calls[0][0].where;
     expect(whereArg.paidAt).toEqual({ not: null });
@@ -329,7 +333,7 @@ describe('PayrollService.deletePayrollRecord', () => {
     const prisma = makePrisma(undefined, null);
     const svc = new PayrollService(prisma);
 
-    const result = await svc.deletePayrollRecord('u1', 'pr-x');
+    const result = await svc.deletePayrollRecord(personal, 'pr-x');
     expect(result).toBeNull();
     expect(prisma.payrollRecord.delete).not.toHaveBeenCalled();
   });
@@ -338,7 +342,7 @@ describe('PayrollService.deletePayrollRecord', () => {
     const prisma = makePrisma(undefined, makePayrollRecord());
     const svc = new PayrollService(prisma);
 
-    const result = await svc.deletePayrollRecord('u1', 'pr-1');
+    const result = await svc.deletePayrollRecord(personal, 'pr-1');
     expect(prisma.payrollRecord.delete).toHaveBeenCalledWith({ where: { id: 'pr-1' } });
     expect(result).toEqual({ success: true, id: 'pr-1' });
   });
@@ -362,9 +366,9 @@ describe('PayrollService.markPayrollPaid', () => {
     const prisma = prismaWith(makePayrollRecord());
     const paidAt = new Date('2026-12-10T00:00:00Z');
 
-    const result = await new PayrollService(prisma).markPayrollPaid('u1', 'pr-1', true, paidAt);
+    const result = await new PayrollService(prisma).markPayrollPaid(personal, 'pr-1', true, paidAt);
 
-    expect(prisma.payrollRecord.findFirst).toHaveBeenCalledWith({ where: { id: 'pr-1', employee: { userId: 'u1', deletedAt: null } } });
+    expect(prisma.payrollRecord.findFirst).toHaveBeenCalledWith({ where: { id: 'pr-1', employee: personal.employeeWhere }, include: { employee: { select: { userId: true, organizationId: true } } } });
     expect(prisma.payrollRecord.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'pr-1' }, data: { paidAt } }));
     expect(result?.paidAt).toEqual(paidAt);
   });
@@ -373,16 +377,16 @@ describe('PayrollService.markPayrollPaid', () => {
     const prisma = prismaWith(makePayrollRecord({ paidAt: new Date() }));
     const svc = new PayrollService(prisma);
 
-    await svc.markPayrollPaid('u1', 'pr-1', true);
+    await svc.markPayrollPaid(personal, 'pr-1', true);
     expect((prisma.payrollRecord.update as jest.Mock).mock.calls[0][0].data.paidAt).toBeInstanceOf(Date);
 
-    await svc.markPayrollPaid('u1', 'pr-1', false);
+    await svc.markPayrollPaid(personal, 'pr-1', false);
     expect((prisma.payrollRecord.update as jest.Mock).mock.calls[1][0].data).toEqual({ paidAt: null });
   });
 
   it('returns null for a record of another user', async () => {
     const prisma = prismaWith(null);
-    await expect(new PayrollService(prisma).markPayrollPaid('u1', 'pr-x', true)).resolves.toBeNull();
+    await expect(new PayrollService(prisma).markPayrollPaid(personal, 'pr-x', true)).resolves.toBeNull();
     expect(prisma.payrollRecord.update).not.toHaveBeenCalled();
   });
 });

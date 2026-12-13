@@ -7,6 +7,7 @@ import { tool, StructuredToolInterface } from '@langchain/core/tools';
 import { z } from 'zod';
 import { logger } from '../../../utils/logger';
 import { getHRTranslations, Locale } from '../../../i18n';
+import { hrAccessErrorText } from './hr-access-text';
 import { HRService } from '../../hr';
 import { AbsenceType } from '../../../types/hr.types';
 import { formatAbsencesList, formatHRSummary } from '../formatters';
@@ -57,6 +58,8 @@ ${absencesList}
 
 > ${t.createdHint}`;
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to create absence', { error, employeeId });
         const t = getHRTranslations(locale);
         if (error instanceof Error) {
@@ -123,6 +126,8 @@ export function createGetAbsencesTool(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         return formatAbsencesList(result.data as any, locale);
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to get absences', { error });
         const t = getHRTranslations(locale);
         return `Error: ${t.errorFetch}`;
@@ -160,6 +165,8 @@ export function createGetHRSummaryTool(
           totalPayrollFund: summary.totalMonthlyPayroll,
         }, locale);
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to get HR summary', { error });
         const t = getHRTranslations(locale);
         return `Error: ${t.errorFetch}`;
@@ -205,6 +212,8 @@ export function createUpdateAbsenceTool(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         return `## ${t.absenceUpdated}\n\n${formatAbsencesList([absence] as any, locale)}`;
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to update absence', { error, id });
         if (error instanceof Error) return `Error: ${t.errorUpdate} - ${sanitizeForPrompt(error.message)}`;
         return `Error: ${t.errorUpdate}`;
@@ -250,6 +259,8 @@ export function createGetVacationBalanceTool(
           `> ${t.vacationEntitlementNote}`,
         ].join('\n');
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to get vacation balance', { error, employeeId });
         if (error instanceof Error) return `Error: ${t.errorFetch} - ${sanitizeForPrompt(error.message)}`;
         return `Error: ${t.errorFetch}`;

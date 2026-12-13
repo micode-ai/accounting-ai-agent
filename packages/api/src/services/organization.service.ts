@@ -58,7 +58,16 @@ export class OrganizationService {
           },
         });
 
-        if (activeMemberCount === 0) {
+        // An orphaned organization that still holds HR records (e.g. its admin was soft-deleted)
+        // must not be handed to whoever types the same company name: join as pending instead.
+        const hrRecords = activeMemberCount === 0
+          ? await prisma.employee.count({ where: { organizationId: existingOrg.id } })
+          : 0;
+        if (hrRecords > 0) {
+          logger.warn('Orphaned organization holds HR records; joining as pending', { userId, orgId: existingOrg.id });
+        }
+
+        if (activeMemberCount === 0 && hrRecords === 0) {
           // Orphaned org — user becomes admin directly
           await prisma.user.update({
             where: { id: userId },
@@ -395,6 +404,16 @@ export class OrganizationService {
       }
     }
 
+    // The last active admin leaving an empty organization takes its HR records back as personal records,
+    // so nothing disappears for them and an emptied organization never keeps salary data.
+    let lastMemberLeaving = false;
+    if (user.orgRole === 'admin') {
+      const othersActive = await prisma.user.count({
+        where: { organizationId: user.organizationId, orgMembershipStatus: 'active', deletedAt: null, id: { not: userId } },
+      });
+      lastMemberLeaving = othersActive === 0;
+    }
+
     await prisma.user.update({
       where: { id: userId },
       data: {
@@ -403,6 +422,13 @@ export class OrganizationService {
         orgMembershipStatus: 'active',
       },
     });
+
+    if (lastMemberLeaving) {
+      await prisma.employee.updateMany({
+        where: { organizationId: user.organizationId },
+        data: { organizationId: null, userId, linkedUserId: null },
+      });
+    }
 
     logger.info('User left organization', { userId });
   }

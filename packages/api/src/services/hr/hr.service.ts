@@ -24,6 +24,7 @@ import type {
   AbsenceFilters,
 } from '../../types/hr.types';
 import type { PayrollCalculation } from './payroll-calculator';
+import { resolveHrAccess } from './hr-access';
 
 export class HRService {
   readonly employees: EmployeeService;
@@ -38,112 +39,128 @@ export class HRService {
     this.absences = new AbsenceService(prisma);
   }
 
+  private access(userId: string) {
+    return resolveHrAccess(this.prisma, userId);
+  }
+
   // ------------------------------------------
   // EMPLOYEES
   // ------------------------------------------
 
-  getEmployees(userId: string, filters?: Partial<EmployeeFilters>) {
-    return this.employees.getEmployees(userId, filters);
+  async getEmployees(userId: string, filters?: Partial<EmployeeFilters>) {
+    return this.employees.getEmployees(await this.access(userId), filters);
   }
 
-  getEmployeeById(userId: string, id: string) {
-    return this.employees.getEmployeeById(userId, id);
+  async getEmployeeById(userId: string, id: string) {
+    return this.employees.getEmployeeById(await this.access(userId), id);
   }
 
-  createEmployee(userId: string, data: CreateEmployeeData) {
-    return this.employees.createEmployee(userId, data);
+  async createEmployee(userId: string, data: CreateEmployeeData) {
+    return this.employees.createEmployee(await this.access(userId), data);
   }
 
-  updateEmployee(userId: string, id: string, data: UpdateEmployeeData) {
-    return this.employees.updateEmployee(userId, id, data);
+  async updateEmployee(userId: string, id: string, data: UpdateEmployeeData) {
+    return this.employees.updateEmployee(await this.access(userId), id, data);
   }
 
-  deleteEmployee(userId: string, id: string) {
-    return this.employees.deleteEmployee(userId, id);
+  async deleteEmployee(userId: string, id: string) {
+    return this.employees.deleteEmployee(await this.access(userId), id);
+  }
+
+  async linkEmployee(userId: string, employeeId: string, linkedUserId: string | null) {
+    return this.employees.linkEmployee(await this.access(userId), employeeId, linkedUserId);
+  }
+
+  async getLinkSuggestion(userId: string, employeeId: string) {
+    return this.employees.getLinkSuggestion(await this.access(userId), employeeId);
+  }
+
+  async findOrgMemberByEmail(userId: string, email: string) {
+    return this.employees.findOrgMemberByEmail(await this.access(userId), email);
   }
 
   // ------------------------------------------
   // CONTRACTS
   // ------------------------------------------
 
-  getContracts(userId: string, filters?: Partial<ContractFilters>) {
-    return this.contracts.getContracts(userId, filters);
+  async getContracts(userId: string, filters?: Partial<ContractFilters>) {
+    return this.contracts.getContracts(await this.access(userId), filters);
   }
 
-  getContractById(userId: string, id: string) {
-    return this.contracts.getContractById(userId, id);
+  async getContractById(userId: string, id: string) {
+    return this.contracts.getContractById(await this.access(userId), id);
   }
 
-  createContract(userId: string, data: CreateContractData) {
-    return this.contracts.createContract(userId, data);
+  async createContract(userId: string, data: CreateContractData) {
+    return this.contracts.createContract(await this.access(userId), data);
   }
 
-  updateContract(userId: string, id: string, data: UpdateContractData) {
-    return this.contracts.updateContract(userId, id, data);
+  async updateContract(userId: string, id: string, data: UpdateContractData) {
+    return this.contracts.updateContract(await this.access(userId), id, data);
   }
 
-  terminateContract(userId: string, id: string, endDate: Date) {
-    return this.contracts.terminateContract(userId, id, endDate);
+  async terminateContract(userId: string, id: string, endDate: Date) {
+    return this.contracts.terminateContract(await this.access(userId), id, endDate);
   }
 
   // ------------------------------------------
   // PAYROLL
   // ------------------------------------------
 
-  calculatePayroll(
+  async calculatePayroll(
     userId: string,
     contractId: string,
     period: string,
     bonuses: number = 0,
     deductions: number = 0,
   ): Promise<PayrollCalculation> {
-    return this.payroll.calculatePayroll(userId, contractId, period, bonuses, deductions);
+    return this.payroll.calculatePayroll(await this.access(userId), contractId, period, bonuses, deductions);
   }
 
-  savePayrollRecord(
+  async savePayrollRecord(
     userId: string,
     contractId: string,
     period: string,
     bonuses: number = 0,
     deductions: number = 0,
   ) {
-    return this.payroll.savePayrollRecord(userId, contractId, period, bonuses, deductions);
+    return this.payroll.savePayrollRecord(await this.access(userId), contractId, period, bonuses, deductions);
   }
 
-  getPayrollRecords(userId: string, filters?: Partial<PayrollFilters>) {
-    return this.payroll.getPayrollRecords(userId, filters);
+  async getPayrollRecords(userId: string, filters?: Partial<PayrollFilters>) {
+    return this.payroll.getPayrollRecords(await this.access(userId), filters);
   }
 
-  deletePayrollRecord(userId: string, id: string) {
-    return this.payroll.deletePayrollRecord(userId, id);
+  async deletePayrollRecord(userId: string, id: string) {
+    return this.payroll.deletePayrollRecord(await this.access(userId), id);
   }
 
-  markPayrollPaid(userId: string, id: string, paid: boolean, paidAt?: Date) {
-    return this.payroll.markPayrollPaid(userId, id, paid, paidAt);
+  async markPayrollPaid(userId: string, id: string, paid: boolean, paidAt?: Date) {
+    return this.payroll.markPayrollPaid(await this.access(userId), id, paid, paidAt);
   }
 
   // ------------------------------------------
   // ABSENCES
   // ------------------------------------------
 
-  getAbsences(userId: string, filters?: Partial<AbsenceFilters>) {
-    return this.absences.getAbsences(userId, filters);
+  async getAbsences(userId: string, filters?: Partial<AbsenceFilters>) {
+    return this.absences.getAbsences(await this.access(userId), filters);
   }
 
-  createAbsence(userId: string, data: CreateAbsenceData) {
-    return this.absences.createAbsence(userId, data);
+  async createAbsence(userId: string, data: CreateAbsenceData) {
+    return this.absences.createAbsence(await this.access(userId), data);
   }
 
-  updateAbsence(userId: string, id: string, data: UpdateAbsenceData) {
-    return this.absences.updateAbsence(userId, id, data);
+  async updateAbsence(userId: string, id: string, data: UpdateAbsenceData) {
+    return this.absences.updateAbsence(await this.access(userId), id, data);
   }
 
-  deleteAbsence(userId: string, id: string) {
-    return this.absences.deleteAbsence(userId, id);
+  async deleteAbsence(userId: string, id: string) {
+    return this.absences.deleteAbsence(await this.access(userId), id);
   }
 
-  getVacationBalance(userId: string, employeeId: string, year: number, entitlementDays?: number) {
-    return this.absences.getVacationBalance(userId, employeeId, year, entitlementDays);
+  async getVacationBalance(userId: string, employeeId: string, year: number, entitlementDays?: number) {
+    return this.absences.getVacationBalance(await this.access(userId), employeeId, year, entitlementDays);
   }
 
   // ------------------------------------------
@@ -152,16 +169,17 @@ export class HRService {
 
   async getHRSummary(userId: string) {
     logger.info('HRService.getHRSummary', { userId });
+    const scope = (await this.access(userId)).aggregateWhere;
 
     const [employeeCount, activeContracts, latestPayroll] = await Promise.all([
-      this.prisma.employee.count({ where: { userId, isActive: true, deletedAt: null } }),
+      this.prisma.employee.count({ where: { ...scope, isActive: true } }),
       this.prisma.employmentContract.groupBy({
         by: ['type'],
-        where: { status: 'active', employee: { userId, deletedAt: null } },
+        where: { status: 'active', employee: scope },
         _count: { id: true },
       }),
       this.prisma.payrollRecord.aggregate({
-        where: { employee: { userId, deletedAt: null } },
+        where: { employee: scope },
         _sum: { totalEmployerCost: true, grossAmount: true, netAmount: true },
         _max: { period: true },
       }),
@@ -177,7 +195,7 @@ export class HRService {
 
     if (latestPeriod) {
       const periodPayroll = await this.prisma.payrollRecord.aggregate({
-        where: { employee: { userId, deletedAt: null }, period: latestPeriod },
+        where: { employee: scope, period: latestPeriod },
         _sum: { totalEmployerCost: true },
       });
       totalMonthlyPayroll = Number(periodPayroll._sum.totalEmployerCost ?? 0);

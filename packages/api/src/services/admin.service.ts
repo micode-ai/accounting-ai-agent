@@ -252,7 +252,7 @@ export class AdminService {
       where: { id: params.targetUserId },
       select: {
         id: true, email: true, firstName: true, lastName: true,
-        role: true, subscriptionPlan: true, deletedAt: true, createdAt: true,
+        role: true, subscriptionPlan: true, deletedAt: true, createdAt: true, organizationId: true,
       },
     });
     if (!user) {
@@ -262,6 +262,18 @@ export class AdminService {
     }
     // Statements uploaded into the user's personal scope have no FK to the user, so they would be orphaned.
     await this.prisma.financialStatement.deleteMany({ where: { scopeType: 'user', scopeId: params.targetUserId } });
+    // Personal HR records go with the user; organization HR records stay (creator FK is SET NULL).
+    await this.prisma.employee.deleteMany({ where: { userId: params.targetUserId, organizationId: null } });
+    // Organization HR records go too when nobody active is left to own them (else the orphaned
+    // organization could be claimed by name together with its salary data).
+    if (user.organizationId) {
+      const othersActive = await this.prisma.user.count({
+        where: { organizationId: user.organizationId, orgMembershipStatus: 'active', deletedAt: null, id: { not: params.targetUserId } },
+      });
+      if (othersActive === 0) {
+        await this.prisma.employee.deleteMany({ where: { organizationId: user.organizationId } });
+      }
+    }
     await this.prisma.user.delete({ where: { id: params.targetUserId } });
     await this.auditLog.create({
       userId: params.actorId,

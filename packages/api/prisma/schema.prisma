@@ -120,6 +120,7 @@ model Organization {
   members            User[]
   conversations      AIConversation[]
   orgPromptShortcuts OrgPromptShortcut[]
+  employees          Employee[]
 
   @@index([nameNorm])
   @@map("organizations")
@@ -196,7 +197,8 @@ model User {
   conversations   AIConversation[]
   wfirmaCache     WFirmaCache[]
   apiCredentials  UserApiCredentials?
-  employees       Employee[]
+  employees       Employee[] @relation("EmployeeCreator")
+  linkedEmployees Employee[] @relation("EmployeeLinkedUser")
   ksefConfig        KSeFConfig?
   ksefCertificates  KSeFCertificate[]
   ksefSessions      KSeFSession[]
@@ -400,7 +402,9 @@ model WFirmaCache {
 
 model Employee {
   id            String    @id @default(uuid()) @db.Uuid
-  userId        String    @db.Uuid
+  userId        String?   @db.Uuid
+  organizationId String?  @db.Uuid
+  linkedUserId  String?   @db.Uuid
   firstName     String
   lastName      String
   pesel         String?
@@ -423,13 +427,17 @@ model Employee {
   deletedAt     DateTime?
 
   // Relations
-  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User?     @relation("EmployeeCreator", fields: [userId], references: [id], onDelete: SetNull)
+  linkedUser    User?     @relation("EmployeeLinkedUser", fields: [linkedUserId], references: [id], onDelete: SetNull)
+  organization  Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   contracts     EmploymentContract[]
   payrolls      PayrollRecord[]
   absences      Absence[]
 
   @@index([userId])
   @@index([userId, isActive])
+  @@index([organizationId])
+  @@index([linkedUserId])
   @@map("employees")
 }
 

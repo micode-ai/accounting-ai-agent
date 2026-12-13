@@ -111,6 +111,7 @@ Web requires `.env.local` with: NEXT_PUBLIC_API_URL
 - AI Context Memory: persistent cross-session memory injected into system prompt (categories: business_fact, frequent_entity, user_preference, workflow_pattern)
 - Memory extraction is fire-and-forget after each AI response (zero LLM cost — pattern-based only)
 - Organizations: users grouped by company name, org-level roles (admin/member), membership approval flow
+- HR access: every HR read/write goes through `resolveHrAccess` (`services/hr/hr-access.ts`) — org admin sees all org HR records, a member only the card linked to them (read-only), no org = own personal records; not-visible = not found, member writes = 403 `hr_admin_only`
 - Shared conversations: org members share AI chats, real-time polling (5s messages, 10s list)
 - Telegram bot: AI chat via Telegraf, account linking via 6-digit Redis codes
 - AI Budget: company/private never mix. Only the company account is stored (mirror); private/other-business data is live, encrypted in Redis for <=300 s, never logged or put in AI memory; resolve the company only via `getCompanyAccount`; never call `/oauth/revoke` except on user disconnect

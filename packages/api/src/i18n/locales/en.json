@@ -684,6 +684,12 @@
     "vacationRemaining": "Remaining",
     "vacationDays": "days",
     "vacationEntitlementNote": "Entitlement under the Labour Code: 20 days with less than 10 years of service (schooling counts), 26 days with 10 years or more; proportional for part-time and for a partial year. Check that the entitlement used here matches the employee.",
+    "adminOnly": "Only the organization admin can change HR data. You can view your own employee card and payrolls.",
+    "linked": "Linked to organization member {email}: they now see this card and its payrolls.",
+    "unlinked": "Unlinked: no organization member sees this card as their own any more.",
+    "linkTaken": "This organization member is already linked to another employee card. Unlink it there first.",
+    "linkInvalid": "This person is not an active member of your organization, or the card is not an organization card.",
+    "memberNotFound": "No active member of your organization has this email. Ask them to join the organization first.",
 
     "hrSummary": "HR Summary",
     "totalEmployees": "Total Employees",

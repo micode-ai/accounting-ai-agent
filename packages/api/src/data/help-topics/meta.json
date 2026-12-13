@@ -18,5 +18,6 @@
   { "slug": "contractors-nip-autofill",       "category": "contractors",    "order": 4, "isFeatured": true  },
   { "slug": "taxes-earnings-and-salaries", "category": "taxes", "order": 2, "isFeatured": true },
   { "slug": "taxes-payroll-rates-2027", "category": "taxes", "order": 3, "isFeatured": false },
-  { "slug": "taxes-payroll-calculation", "category": "taxes", "order": 4, "isFeatured": false }
+  { "slug": "taxes-payroll-calculation", "category": "taxes", "order": 4, "isFeatured": false },
+  { "slug": "organization-hr-access", "category": "organization", "order": 3, "isFeatured": false }
 ]

@@ -7,6 +7,7 @@ import { tool, StructuredToolInterface } from '@langchain/core/tools';
 import { z } from 'zod';
 import { logger } from '../../../utils/logger';
 import { getHRTranslations, Locale } from '../../../i18n';
+import { hrAccessErrorText } from './hr-access-text';
 import { HRService } from '../../hr';
 import {
   formatPayrollCalculation,
@@ -89,6 +90,8 @@ export function createCalculatePayrollTool(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         return formatPayrollCalculation(formatterData as any, employeeName, period, contractTypeName, locale);
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to calculate payroll', { error, contractId, period });
         const t = getHRTranslations(locale);
         if (error instanceof Error) {
@@ -182,6 +185,8 @@ export function createSavePayrollRecordTool(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         return formatPayrollRecordCreated(formatterData as any, employeeName, period, contractTypeName, locale);
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to save payroll record', { error, contractId, period });
         const t = getHRTranslations(locale);
         if (error instanceof Error) {
@@ -227,6 +232,8 @@ export function createDeletePayrollRecordTool(
 
 > ${t.payrollDeletedWarning}`;
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to delete payroll record', { error, id });
         const t = getHRTranslations(locale);
         if (error instanceof Error) {
@@ -285,6 +292,8 @@ export function createGetPayrollRecordsTool(
         const text = formatPayrollRecords(result.data as any, locale);
         return result.data.length ? text : `${text}\n\n${EMPTY_PAYROLL_NOTE}`;
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to get payroll records', { error });
         const t = getHRTranslations(locale);
         return `Error: ${t.errorFetch}`;
@@ -322,6 +331,8 @@ export function createMarkPayrollPaidTool(
         if (!record.paidAt) return `${t.payrollMarkedUnpaid}: ${record.period}`;
         return `${t.payrollMarkedPaid}: ${record.period}\n${t.paidAt}: ${record.paidAt.toISOString().slice(0, 10)}`;
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to mark payroll paid', { error, id });
         return `Error: ${t.errorUpdate}`;
       }

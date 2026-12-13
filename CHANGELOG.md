@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Payroll tax figures for 2027** — annual ZUS cap 300,990 zł; payroll picks the tax configuration of the payroll period's year. (AIA-146)
 - Help topics "How much did I earn and how much did I pay in salaries" and "Payroll rates for 2027" (pl/en/ru). (AIA-146)
 - **HR payroll**: PIT-2 per contract, mark payroll paid (`PATCH /api/hr/payroll/:id/paid`, `mark_payroll_paid`), tools `update_hr_contract`, `update_absence`, `get_vacation_balance` (with 20/26-day entitlement); help topic "How tax is calculated in payrolls". (AIA-147)
+- **HR data shared within an organization** — the organization admin sees and manages all employees, contracts and payrolls; a member sees only the employee card linked to them, read-only. Linking by email (`update_employee` `linkedUserEmail`, `PUT /api/hr/employees/:id` `linkedUserId`, `GET /api/hr/employees/:id/link-suggestion`); help topic "Who sees HR data in an organization". Deleting an admin's account no longer deletes organization HR data.
 
 ### Fixed
 - `get_financial_summary` no longer reports gross revenue, zero expenses and "taxes unpaid": it sums net sales of revenue documents and booked expenses, paginated, in PLN. (AIA-141)

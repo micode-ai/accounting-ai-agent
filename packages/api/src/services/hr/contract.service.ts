@@ -1,12 +1,13 @@
 import { PrismaClient, Prisma } from '@prisma/client';
 import { logger } from '../../utils/logger';
 import type { CreateContractData, UpdateContractData, ContractFilters } from '../../types/hr.types';
+import { HrAdminOnlyError, type HrAccess } from './hr-access';
 
 export class ContractService {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async getContracts(userId: string, filters?: Partial<ContractFilters>) {
-    logger.info('ContractService.getContracts', { userId, filters });
+  async getContracts(access: HrAccess, filters?: Partial<ContractFilters>) {
+    logger.info('ContractService.getContracts', { userId: access.userId, filters });
 
     const {
       employeeId,
@@ -20,7 +21,7 @@ export class ContractService {
     } = filters ?? {};
 
     const where: Prisma.EmploymentContractWhereInput = {
-      employee: { userId, deletedAt: null },
+      employee: access.employeeWhere,
     };
 
     if (employeeId) where.employeeId = employeeId;
@@ -42,27 +43,28 @@ export class ContractService {
     return { data, total, limit, offset };
   }
 
-  async getContractById(userId: string, id: string) {
-    logger.info('ContractService.getContractById', { userId, id });
+  async getContractById(access: HrAccess, id: string) {
+    logger.info('ContractService.getContractById', { userId: access.userId, id });
 
     const contract = await this.prisma.employmentContract.findFirst({
-      where: { id, employee: { userId, deletedAt: null } },
+      where: { id, employee: access.employeeWhere },
       include: { employee: true },
     });
 
     return contract ?? null;
   }
 
-  async createContract(userId: string, data: CreateContractData) {
-    logger.info('ContractService.createContract', { userId, employeeId: data.employeeId, type: data.type });
+  async createContract(access: HrAccess, data: CreateContractData) {
+    logger.info('ContractService.createContract', { userId: access.userId, employeeId: data.employeeId, type: data.type });
 
     const employee = await this.prisma.employee.findFirst({
-      where: { id: data.employeeId, userId, deletedAt: null },
+      where: { id: data.employeeId, ...access.employeeWhere },
     });
 
     if (!employee) {
       throw new Error(`Employee ${data.employeeId} not found or does not belong to user`);
     }
+    if (!access.canWrite(employee)) throw new HrAdminOnlyError();
 
     return this.prisma.employmentContract.create({
       data: {
@@ -83,13 +85,15 @@ export class ContractService {
     });
   }
 
-  async updateContract(userId: string, id: string, data: UpdateContractData) {
-    logger.info('ContractService.updateContract', { userId, id });
+  async updateContract(access: HrAccess, id: string, data: UpdateContractData) {
+    logger.info('ContractService.updateContract', { userId: access.userId, id });
 
     const existing = await this.prisma.employmentContract.findFirst({
-      where: { id, employee: { userId, deletedAt: null } },
+      where: { id, employee: access.employeeWhere },
+      include: { employee: { select: { userId: true, organizationId: true } } },
     });
     if (!existing) return null;
+    if (!access.canWrite(existing.employee)) throw new HrAdminOnlyError();
 
     // A contract never moves to another employee (the target could belong to another account)
     const fields = { ...data };
@@ -101,13 +105,15 @@ export class ContractService {
     });
   }
 
-  async terminateContract(userId: string, id: string, endDate: Date) {
-    logger.info('ContractService.terminateContract', { userId, id, endDate });
+  async terminateContract(access: HrAccess, id: string, endDate: Date) {
+    logger.info('ContractService.terminateContract', { userId: access.userId, id, endDate });
 
     const existing = await this.prisma.employmentContract.findFirst({
-      where: { id, employee: { userId, deletedAt: null } },
+      where: { id, employee: access.employeeWhere },
+      include: { employee: { select: { userId: true, organizationId: true } } },
     });
     if (!existing) return null;
+    if (!access.canWrite(existing.employee)) throw new HrAdminOnlyError();
 
     return this.prisma.employmentContract.update({
       where: { id },
