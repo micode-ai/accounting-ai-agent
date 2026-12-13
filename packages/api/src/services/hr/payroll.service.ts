@@ -10,21 +10,22 @@ import {
   PayrollCalculation,
 } from './payroll-calculator';
 import type { PayrollFilters } from '../../types/hr.types';
+import { HrAdminOnlyError, type HrAccess } from './hr-access';
 
 export class PayrollService {
   constructor(private readonly prisma: PrismaClient) {}
 
   async calculatePayroll(
-    userId: string,
+    access: HrAccess,
     contractId: string,
     period: string,
     bonuses: number = 0,
     deductions: number = 0,
   ): Promise<PayrollCalculation> {
-    logger.info('PayrollService.calculatePayroll', { userId, contractId, period, bonuses, deductions });
+    logger.info('PayrollService.calculatePayroll', { userId: access.userId, contractId, period, bonuses, deductions });
 
     const contract = await this.prisma.employmentContract.findFirst({
-      where: { id: contractId, employee: { userId, deletedAt: null } },
+      where: { id: contractId, employee: access.employeeWhere },
       include: { employee: true },
     });
 
@@ -58,16 +59,16 @@ export class PayrollService {
   }
 
   async savePayrollRecord(
-    userId: string,
+    access: HrAccess,
     contractId: string,
     period: string,
     bonuses: number = 0,
     deductions: number = 0,
   ) {
-    logger.info('PayrollService.savePayrollRecord', { userId, contractId, period });
+    logger.info('PayrollService.savePayrollRecord', { userId: access.userId, contractId, period });
 
     const contract = await this.prisma.employmentContract.findFirst({
-      where: { id: contractId, employee: { userId, deletedAt: null } },
+      where: { id: contractId, employee: access.employeeWhere },
       include: { employee: true },
     });
 
@@ -75,7 +76,9 @@ export class PayrollService {
       throw new Error(`Contract ${contractId} not found or does not belong to user`);
     }
 
-    const calculation = await this.calculatePayroll(userId, contractId, period, bonuses, deductions);
+    if (!access.canWrite(contract.employee)) throw new HrAdminOnlyError();
+
+    const calculation = await this.calculatePayroll(access, contractId, period, bonuses, deductions);
 
     return this.prisma.payrollRecord.create({
       data: {
@@ -103,8 +106,8 @@ export class PayrollService {
     });
   }
 
-  async getPayrollRecords(userId: string, filters?: Partial<PayrollFilters>) {
-    logger.info('PayrollService.getPayrollRecords', { userId, filters });
+  async getPayrollRecords(access: HrAccess, filters?: Partial<PayrollFilters>) {
+    logger.info('PayrollService.getPayrollRecords', { userId: access.userId, filters });
 
     const {
       employeeId,
@@ -120,7 +123,7 @@ export class PayrollService {
     } = filters ?? {};
 
     const where: Prisma.PayrollRecordWhereInput = {
-      employee: { userId, deletedAt: null },
+      employee: access.employeeWhere,
     };
 
     if (employeeId) where.employeeId = employeeId;
@@ -156,13 +159,15 @@ export class PayrollService {
   }
 
   /** Marks a payroll record as paid (paidAt, default now) or unpaid. Null when it is not the user's. */
-  async markPayrollPaid(userId: string, id: string, paid: boolean, paidAt?: Date) {
-    logger.info('PayrollService.markPayrollPaid', { userId, id, paid });
+  async markPayrollPaid(access: HrAccess, id: string, paid: boolean, paidAt?: Date) {
+    logger.info('PayrollService.markPayrollPaid', { userId: access.userId, id, paid });
 
     const existing = await this.prisma.payrollRecord.findFirst({
-      where: { id, employee: { userId, deletedAt: null } },
+      where: { id, employee: access.employeeWhere },
+      include: { employee: { select: { userId: true, organizationId: true } } },
     });
     if (!existing) return null;
+    if (!access.canWrite(existing.employee)) throw new HrAdminOnlyError();
 
     return this.prisma.payrollRecord.update({
       where: { id },
@@ -171,13 +176,15 @@ export class PayrollService {
     });
   }
 
-  async deletePayrollRecord(userId: string, id: string) {
-    logger.info('PayrollService.deletePayrollRecord', { userId, id });
+  async deletePayrollRecord(access: HrAccess, id: string) {
+    logger.info('PayrollService.deletePayrollRecord', { userId: access.userId, id });
 
     const existing = await this.prisma.payrollRecord.findFirst({
-      where: { id, employee: { userId, deletedAt: null } },
+      where: { id, employee: access.employeeWhere },
+      include: { employee: { select: { userId: true, organizationId: true } } },
     });
     if (!existing) return null;
+    if (!access.canWrite(existing.employee)) throw new HrAdminOnlyError();
 
     await this.prisma.payrollRecord.delete({ where: { id } });
     return { success: true, id };

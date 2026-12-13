@@ -1,12 +1,13 @@
 import { PrismaClient, Prisma } from '@prisma/client';
 import { logger } from '../../utils/logger';
 import type { CreateAbsenceData, UpdateAbsenceData, AbsenceFilters } from '../../types/hr.types';
+import { HrAdminOnlyError, type HrAccess } from './hr-access';
 
 export class AbsenceService {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async getAbsences(userId: string, filters?: Partial<AbsenceFilters>) {
-    logger.info('AbsenceService.getAbsences', { userId, filters });
+  async getAbsences(access: HrAccess, filters?: Partial<AbsenceFilters>) {
+    logger.info('AbsenceService.getAbsences', { userId: access.userId, filters });
 
     const {
       employeeId,
@@ -23,7 +24,7 @@ export class AbsenceService {
     } = filters ?? {};
 
     const where: Prisma.AbsenceWhereInput = {
-      employee: { userId, deletedAt: null },
+      employee: access.employeeWhere,
     };
 
     if (employeeId) where.employeeId = employeeId;
@@ -59,16 +60,17 @@ export class AbsenceService {
     return { data, total, limit, offset };
   }
 
-  async createAbsence(userId: string, data: CreateAbsenceData) {
-    logger.info('AbsenceService.createAbsence', { userId, employeeId: data.employeeId, type: data.type });
+  async createAbsence(access: HrAccess, data: CreateAbsenceData) {
+    logger.info('AbsenceService.createAbsence', { userId: access.userId, employeeId: data.employeeId, type: data.type });
 
     const employee = await this.prisma.employee.findFirst({
-      where: { id: data.employeeId, userId, deletedAt: null },
+      where: { id: data.employeeId, ...access.employeeWhere },
     });
 
     if (!employee) {
       throw new Error(`Employee ${data.employeeId} not found or does not belong to user`);
     }
+    if (!access.canWrite(employee)) throw new HrAdminOnlyError();
 
     return this.prisma.absence.create({
       data: {
@@ -84,13 +86,15 @@ export class AbsenceService {
     });
   }
 
-  async updateAbsence(userId: string, id: string, data: UpdateAbsenceData) {
-    logger.info('AbsenceService.updateAbsence', { userId, id });
+  async updateAbsence(access: HrAccess, id: string, data: UpdateAbsenceData) {
+    logger.info('AbsenceService.updateAbsence', { userId: access.userId, id });
 
     const existing = await this.prisma.absence.findFirst({
-      where: { id, employee: { userId, deletedAt: null } },
+      where: { id, employee: access.employeeWhere },
+      include: { employee: { select: { userId: true, organizationId: true } } },
     });
     if (!existing) return null;
+    if (!access.canWrite(existing.employee)) throw new HrAdminOnlyError();
 
     // An absence never moves to another employee (the target could belong to another account)
     const fields = { ...data };
@@ -98,24 +102,26 @@ export class AbsenceService {
     return this.prisma.absence.update({ where: { id }, data: fields, include: { employee: true } });
   }
 
-  async deleteAbsence(userId: string, id: string) {
-    logger.info('AbsenceService.deleteAbsence', { userId, id });
+  async deleteAbsence(access: HrAccess, id: string) {
+    logger.info('AbsenceService.deleteAbsence', { userId: access.userId, id });
 
     const existing = await this.prisma.absence.findFirst({
-      where: { id, employee: { userId, deletedAt: null } },
+      where: { id, employee: access.employeeWhere },
+      include: { employee: { select: { userId: true, organizationId: true } } },
     });
     if (!existing) return null;
+    if (!access.canWrite(existing.employee)) throw new HrAdminOnlyError();
 
     await this.prisma.absence.delete({ where: { id } });
     return { success: true, id };
   }
 
   /** @param entitlementDays - Annual entitlement (Labour Code: 20 days below 10 years of service, 26 from 10 years). Default 26. */
-  async getVacationBalance(userId: string, employeeId: string, year: number, entitlementDays: number = 26) {
-    logger.info('AbsenceService.getVacationBalance', { userId, employeeId, year });
+  async getVacationBalance(access: HrAccess, employeeId: string, year: number, entitlementDays: number = 26) {
+    logger.info('AbsenceService.getVacationBalance', { userId: access.userId, employeeId, year });
 
     const employee = await this.prisma.employee.findFirst({
-      where: { id: employeeId, userId, deletedAt: null },
+      where: { id: employeeId, ...access.employeeWhere },
     });
 
     if (!employee) {
