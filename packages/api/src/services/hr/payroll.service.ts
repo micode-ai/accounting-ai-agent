@@ -42,8 +42,10 @@ export class PayrollService {
         const ytd = await this.getYtd(contract.employeeId, period);
         return calculateEmploymentPayroll(grossAmount, config, ytd.income, { ytdTaxBase: ytd.taxBase, pit2 });
       }
-      case 'mandate_contract':
-        return calculateMandatePayroll(grossAmount, config, costRate, { pit2 });
+      case 'mandate_contract': {
+        const ytd = await this.getYtd(contract.employeeId, period);
+        return calculateMandatePayroll(grossAmount, config, costRate, { pit2, ytdIncome: ytd.income });
+      }
       case 'work_contract':
         return calculateWorkContractPayroll(grossAmount, config, costRate, { pit2 });
       case 'board_resolution':

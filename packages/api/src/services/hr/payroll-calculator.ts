@@ -80,6 +80,8 @@ export interface PayrollOptions {
   pit2?: boolean;
   /** Employment only: tax base already earned at this payer since 1 January (before this month). */
   ytdTaxBase?: number;
+  /** Mandate only: ZUS base already earned this year (for the annual emerytalne/rentowe cap). */
+  ytdIncome?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -323,8 +325,8 @@ export function calculateMandatePayroll(
   costRate: number = 0.20,
   opts: PayrollOptions = {},
 ): PayrollCalculation {
-  // 1. ZUS spoleczne - employee (no YTD tracking for mandate by default)
-  const social = calculateZusSocialEmployee(gross, config, 0);
+  // 1. ZUS spoleczne - employee (annual cap shared with other contribution titles at this payer)
+  const social = calculateZusSocialEmployee(gross, config, opts.ytdIncome ?? 0);
 
   // 2. Zdrowotne
   const healthBase = gross - social.socialTotal;
@@ -345,7 +347,7 @@ export function calculateMandatePayroll(
   const net = round2(gross - social.socialTotal - zdrowotne - incomeTax);
 
   // 7. Employer ZUS
-  const employer = calculateZusSocialEmployer(gross, config, 0);
+  const employer = calculateZusSocialEmployer(gross, config, opts.ytdIncome ?? 0);
 
   const totalEmployerCost = round2(gross + employer.total);
 

@@ -23,7 +23,8 @@ Employee management, contract lifecycle, payroll calculations, and absence track
   - The 300 zł monthly reduction applies only with PIT-2: contract field `pit2Filed` (default true) ([SD Worx](https://www.sdworx.pl/pl-pl/blog/place/pit-2-umowa-zlecenie)).
   - Zlecenie KUP 20%/50% is computed from gross minus the employee social ZUS (art. 22 ust. 9 pkt 4) ([money.pl](https://www.money.pl/firma/wiadomosci/koszty-uzyskania-przychodu-umowa-zlecenie-szczegolowe-skladniki-6352175323293313a.html)).
   - Dividend tax (19%) is rounded to full zloty.
-  - ZUS annual cap: year-to-date gross of `employment` and `mandate_contract` payrolls only.
+  - ZUS annual cap: year-to-date gross of `employment` and `mandate_contract` payrolls only, applied to both contract types.
+  - Updates never move a contract or absence to another employee (`employeeId` is dropped in `updateContract` / `updateAbsence`).
   - Not modelled: voluntary chorobowe on zlecenie (always charged), students under 26, ulga dla młodych, FP/FGŚP exemptions, the ≤200 zł flat-tax rule for small contracts, per-company wypadkowe rate.
 - **Paid status** — `paidAt` on `PayrollRecord`; set via `PATCH /api/hr/payroll/:id/paid` (`{ paid?: boolean, paidAt?: date }`) or the `mark_payroll_paid` tool.
 - **Vacation balance** — `get_vacation_balance` takes `entitlementDays` (Labour Code art. 154: 20 days below 10 years of service incl. schooling, 26 from 10 years; default 26) ([infor.pl](https://kadry.infor.pl/kodeks-pracy/urlopy-pracownicze/684394,Jaki-jest-wymiar-urlopu-pracownika-art154.html)).

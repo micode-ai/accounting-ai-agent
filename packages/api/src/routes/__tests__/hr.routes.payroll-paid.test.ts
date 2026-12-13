@@ -41,6 +41,12 @@ describe('PATCH /api/hr/payroll/:id/paid', () => {
     expect(mockHr.markPayrollPaid).toHaveBeenCalledWith('u1', 'pr1', false, undefined);
   });
 
+  it('paidAt null means today, not 1970', async () => {
+    mockHr.markPayrollPaid.mockResolvedValue({ id: 'pr1' });
+    await request(app).patch('/api/hr/payroll/pr1/paid').set(auth).send({ paid: true, paidAt: null });
+    expect(mockHr.markPayrollPaid).toHaveBeenCalledWith('u1', 'pr1', true, undefined);
+  });
+
   it('400 on an invalid body', async () => {
     const res = await request(app).patch('/api/hr/payroll/pr1/paid').set(auth).send({ paid: 'yes' });
     expect(res.status).toBe(400);

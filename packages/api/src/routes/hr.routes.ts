@@ -424,7 +424,7 @@ router.delete('/payroll/:id', async (req: Request, res: Response) => {
 
 const payrollPaidSchema = z.object({
   paid: z.boolean().default(true),
-  paidAt: z.coerce.date().optional(),
+  paidAt: z.preprocess((v) => (v === null || v === '' ? undefined : v), z.coerce.date().optional()),
 });
 
 /**

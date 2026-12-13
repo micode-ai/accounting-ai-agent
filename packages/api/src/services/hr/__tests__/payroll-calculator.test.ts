@@ -106,3 +106,13 @@ describe('calculateDividendPayroll (dywidenda)', () => {
     expect(calculateDividendPayroll(1234.56, C).incomeTax).toBe(235); // 234.57 -> 235
   });
 });
+
+describe('calculateMandatePayroll annual ZUS cap', () => {
+  it('stops emerytalne and rentowe once the year-to-date base reached the cap', () => {
+    const r = calculateMandatePayroll(30000, C, 0.2, { pit2: false, ytdIncome: C.zusAnnualLimit });
+    expect(r.zusEmployee.emerytalne).toBe(0);
+    expect(r.zusEmployee.rentowe).toBe(0);
+    expect(r.zusEmployer.emerytalne).toBe(0);
+    expect(r.zusEmployee.chorobowe).toBe(735);
+  });
+});

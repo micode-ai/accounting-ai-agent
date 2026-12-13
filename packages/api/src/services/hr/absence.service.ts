@@ -92,7 +92,10 @@ export class AbsenceService {
     });
     if (!existing) return null;
 
-    return this.prisma.absence.update({ where: { id }, data, include: { employee: true } });
+    // An absence never moves to another employee (the target could belong to another account)
+    const fields = { ...data };
+    delete fields.employeeId;
+    return this.prisma.absence.update({ where: { id }, data: fields, include: { employee: true } });
   }
 
   async deleteAbsence(userId: string, id: string) {

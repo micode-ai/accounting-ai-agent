@@ -18,7 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `get_financial_summary` no longer reports gross revenue, zero expenses and "taxes unpaid": it sums net sales of revenue documents and booked expenses, paginated, in PLN. (AIA-141)
 - The assistant no longer claims "no salaries paid" from the empty HR module, or "no payments" without checking any source. (AIA-145)
 - Mobile layout of the KSeF invoices header and filters, and the chat input padding. (AIA-140)
-- **Payroll tax advances** follow the statute: employment 32% only above 120,000 zł of year-to-date tax base (was: above 10,000 zł a month); board remuneration, zlecenie and dzieło at a flat 12%; the 300 zł reduction only with PIT-2; zlecenie KUP after social ZUS; dividend tax rounded to full zloty; year-to-date sums per relevant contract types. (AIA-147)
+- **Payroll tax advances** follow the statute: employment 32% only above 120,000 zł of year-to-date tax base (was: above 10,000 zł a month); board remuneration, zlecenie and dzieło at a flat 12%; the 300 zł reduction only with PIT-2; zlecenie KUP after social ZUS; dividend tax rounded to full zloty; year-to-date sums per relevant contract types; the annual ZUS cap also applies to umowa zlecenie. (AIA-147)
+- **Security:** updating an HR contract or absence can no longer reassign it to another employee (`employeeId` was passed through to the update, so a record could be attached to an employee of another account). (AIA-147)
 
 ## [1.1.0] - 2026-06-03
 
