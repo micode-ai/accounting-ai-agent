@@ -26,7 +26,9 @@ export function createGetFinancialSummaryTool(
         const limitError = await checkWFirmaLimit(subscriptionService, userId, 'en');
         if (limitError) return limitError;
 
-        const cacheKey = `financial_${year}`;
+        // v2: document-based totals (net sales + expenses module); older cached
+        // entries summed gross invoices with zero expenses/taxes and must not be served.
+        const cacheKey = `financial_v2_${year}`;
         const cached = await cacheService.getCachedData<FinancialData>(
           userId,
           'financial',
@@ -50,7 +52,8 @@ export function createGetFinancialSummaryTool(
     },
     {
       name: 'get_financial_summary',
-      description: 'Get financial summary for a specific year (revenue, expenses, profit). Use when user asks about their income, expenses, or profit.',
+      description:
+        'Document totals for a year from wFirma: net sales (invoices, bills, receipts, corrections) and net booked expenses. NOT the accounting profit/loss. For "how much did I earn", "profit", "wynik", "ile zarobiłem", "сколько я заработал" call get_current_result first (uploaded wFirma interim RZiS); use this tool only when the user asks for sales/expense totals, or when get_current_result has no data, and then say it is sales minus booked expenses, not profit. Never report taxes or ZUS as unpaid from this tool.',
       schema: z.object({
         year: z.number().describe('Fiscal year (e.g., 2024)'),
       }),
