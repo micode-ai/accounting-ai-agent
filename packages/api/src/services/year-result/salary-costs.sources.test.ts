@@ -8,11 +8,21 @@ function deps(overrides: Partial<SalaryCostsSourceDeps> = {}): SalaryCostsSource
     credentials: { getWFirmaCredentials: jest.fn().mockResolvedValue(null) },
     wfirmaFor: jest.fn(),
     prisma: { payrollRecord: { findMany: jest.fn().mockResolvedValue([]) } },
+    hrAccessFor: jest.fn().mockResolvedValue({ aggregateWhere: { deletedAt: null, userId: U, organizationId: null } }),
     ...overrides,
   } as unknown as SalaryCostsSourceDeps;
 }
 
 describe('salary costs sources', () => {
+  it('hr counts only what the access aggregate filter allows (a member sees only their own card)', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const memberWhere = { deletedAt: null, organizationId: 'o1', linkedUserId: U };
+    const hrAccessFor = jest.fn().mockResolvedValue({ aggregateWhere: memberWhere });
+    await createSalaryCostsSources(deps({ prisma: { payrollRecord: { findMany } } as any, hrAccessFor })).hr(U, 2026);
+    expect(hrAccessFor).toHaveBeenCalledWith(U);
+    expect(findMany.mock.calls[0][0].where).toEqual({ employee: memberWhere, period: { startsWith: '2026-' } });
+  });
+
   it('hr groups the year payroll records by contract type', async () => {
     const findMany = jest.fn().mockResolvedValue([
       { grossAmount: '8000', bonuses: '500', totalEmployerCost: '10200', contract: { type: 'employment' } },
@@ -27,7 +37,7 @@ describe('salary costs sources', () => {
       },
     });
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { employee: { userId: U }, period: { startsWith: '2026-' } },
+      where: { employee: { deletedAt: null, userId: U, organizationId: null }, period: { startsWith: '2026-' } },
     }));
   });
 

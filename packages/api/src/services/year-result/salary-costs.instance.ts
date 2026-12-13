@@ -5,6 +5,7 @@ import { wfirmaServiceFactory } from '../wfirma-integration-factory.instance';
 import { subscriptionService } from '../subscription.instance';
 import { checkWFirmaLimit, incrementWFirmaUsage } from '../ai-chat/tools/usage-tracking';
 import { createSalaryCostsSources } from './salary-costs.sources';
+import { resolveHrAccess } from '../hr/hr-access';
 import { SalaryCostsService } from './salary-costs.service';
 
 export const salaryCostsService = new SalaryCostsService(
@@ -13,6 +14,7 @@ export const salaryCostsService = new SalaryCostsService(
     credentials: credentialsService,
     wfirmaFor: (userId) => wfirmaServiceFactory.getServiceForUser(userId),
     prisma,
+    hrAccessFor: (userId) => resolveHrAccess(prisma, userId),
     canCallWFirma: async (userId) => (await checkWFirmaLimit(subscriptionService, userId, 'en')) === null,
     onWFirmaCall: (userId) => incrementWFirmaUsage(subscriptionService, userId),
   }),

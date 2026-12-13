@@ -2,7 +2,7 @@
  * Real data sources for SalaryCostsService.
  */
 
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import type { CredentialsService } from '../credentials.service';
 import type { FinancialStatementService } from '../financial-statements/financial-statement.service';
 import type { StatementLine } from '../financial-statements/statement.types';
@@ -14,6 +14,8 @@ export interface SalaryCostsSourceDeps {
   credentials: Pick<CredentialsService, 'getWFirmaCredentials'>;
   wfirmaFor(userId: string): Promise<Pick<WFirmaIntegrationService, 'getTaxRegisters'>>;
   prisma: { payrollRecord: Pick<PrismaClient['payrollRecord'], 'findMany'> };
+  /** HR access of the caller: payroll totals count only employees its aggregate filter allows. */
+  hrAccessFor(userId: string): Promise<{ aggregateWhere: Prisma.EmployeeWhereInput }>;
   /** False when the user's plan has no wFirma requests left. */
   canCallWFirma?(userId: string): Promise<boolean>;
   onWFirmaCall?(userId: string): Promise<void>;
@@ -34,8 +36,9 @@ function findLine(lines: StatementLine[] | undefined, code: string): StatementLi
 export function createSalaryCostsSources(deps: SalaryCostsSourceDeps): SalaryCostsSources {
   return {
     async hr(userId, year) {
+      const access = await deps.hrAccessFor(userId);
       const rows = await deps.prisma.payrollRecord.findMany({
-        where: { employee: { userId }, period: { startsWith: `${year}-` } },
+        where: { employee: access.aggregateWhere, period: { startsWith: `${year}-` } },
         select: { grossAmount: true, bonuses: true, totalEmployerCost: true, contract: { select: { type: true } } },
       });
       const byType: HrTotals['byType'] = {};

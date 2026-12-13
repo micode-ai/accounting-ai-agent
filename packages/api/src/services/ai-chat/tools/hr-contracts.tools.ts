@@ -7,6 +7,7 @@ import { tool, StructuredToolInterface } from '@langchain/core/tools';
 import { z } from 'zod';
 import { logger } from '../../../utils/logger';
 import { getHRTranslations, Locale } from '../../../i18n';
+import { hrAccessErrorText } from './hr-access-text';
 import { HRService } from '../../hr';
 import { PaymentType } from '../../../types/hr.types';
 import { formatContractsList } from '../formatters';
@@ -46,6 +47,8 @@ export function createGetHRContractsTool(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         return formatContractsList(result.data as any, locale);
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to get HR contracts', { error });
         const t = getHRTranslations(locale);
         return `Error: ${t.errorFetch}`;
@@ -119,6 +122,8 @@ ${contractsList}
 
 > ${t.createdHint}`;
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to create HR contract', { error, employeeId });
         const t = getHRTranslations(locale);
         if (error instanceof Error) {
@@ -181,6 +186,8 @@ ${contractsList}
 
 > ${t.deletedWarning}`;
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to terminate HR contract', { error, id });
         const t = getHRTranslations(locale);
         if (error instanceof Error) {
@@ -233,6 +240,8 @@ export function createUpdateHRContractTool(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         return `## ${t.contractUpdated}\n\n${formatContractsList([contract] as any, locale)}`;
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to update HR contract', { error, id });
         if (error instanceof Error) return `Error: ${t.errorUpdate} - ${sanitizeForPrompt(error.message)}`;
         return `Error: ${t.errorUpdate}`;
