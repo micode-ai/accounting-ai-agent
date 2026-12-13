@@ -1,6 +1,6 @@
 import { planImport } from '../planner';
 import type { EmployeeRow, ContractRow } from '../types';
-import { emp, con, snap, TODAY } from './snapshot';
+import { emp, con, snap, TODAY } from '../test-helpers/snapshot';
 
 const row = (o: Partial<EmployeeRow> = {}): EmployeeRow => ({
   firstName: 'Jan', lastName: 'Kowalski', pesel: '44051401359', dateOfBirth: null, email: 'jan@example.com',

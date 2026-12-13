@@ -2,7 +2,7 @@ import { parseHrFile, normalizeContractNumber, periodFromList } from '../parse';
 import { HrFileError } from '../types';
 import {
   xlsx, EMPLOYEE_HEADERS, employeeRow, PAYROLL_HEADERS, payrollRow, CONTRACT_HEADERS, contractRow,
-} from './fixtures';
+} from '../test-helpers/fixtures';
 
 describe('parseHrFile', () => {
   it('detects an employees export by headers regardless of column order', async () => {

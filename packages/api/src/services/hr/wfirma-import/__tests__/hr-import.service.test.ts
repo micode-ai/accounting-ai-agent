@@ -1,7 +1,7 @@
 import { HrImportService } from '../hr-import.service';
 import { buildHrAccess } from '../../hr-access';
 import { logger } from '../../../../utils/logger';
-import { xlsx, EMPLOYEE_HEADERS, employeeRow } from './fixtures';
+import { xlsx, EMPLOYEE_HEADERS, employeeRow } from '../test-helpers/fixtures';
 
 jest.mock('../../../../utils/logger', () => ({ logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() } }));
 
