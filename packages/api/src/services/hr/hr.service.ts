@@ -26,6 +26,7 @@ import type {
 import type { PayrollCalculation } from './payroll-calculator';
 import { resolveHrAccess } from './hr-access';
 import { getAccessInfo, type HrAccessInfo } from './hr-access-info';
+import { PayrollMonthService, type BatchRow } from './payroll-month.service';
 import { HrImportService, type ConfirmPayload } from './wfirma-import/hr-import.service';
 import { exportEmployeesCsv } from './wfirma-import/export';
 
@@ -35,6 +36,7 @@ export class HRService {
   readonly payroll: PayrollService;
   readonly absences: AbsenceService;
   readonly imports: HrImportService;
+  readonly payrollMonth: PayrollMonthService;
 
   constructor(private readonly prisma: PrismaClient) {
     this.employees = new EmployeeService(prisma);
@@ -42,6 +44,7 @@ export class HRService {
     this.payroll = new PayrollService(prisma);
     this.absences = new AbsenceService(prisma);
     this.imports = new HrImportService(prisma);
+    this.payrollMonth = new PayrollMonthService(prisma, this.payroll);
   }
 
   private access(userId: string) {
@@ -155,6 +158,16 @@ export class HRService {
     deductions: number = 0,
   ) {
     return this.payroll.savePayrollRecord(await this.access(userId), contractId, period, bonuses, deductions);
+  }
+
+  /** Preview of the month for every monthly contract (admin). */
+  async previewPayrollMonth(userId: string, period: string) {
+    return this.payrollMonth.preview(await this.access(userId), period);
+  }
+
+  /** Saves the chosen month rows all or nothing (admin). */
+  async savePayrollBatch(userId: string, period: string, rows: BatchRow[]) {
+    return this.payrollMonth.saveBatch(await this.access(userId), period, rows);
   }
 
   async getPayrollRecords(userId: string, filters?: Partial<PayrollFilters>) {

@@ -13,6 +13,37 @@ import {
 import type { PayrollFilters } from '../../types/hr.types';
 import { HrAdminOnlyError, HrWfirmaRecordError, type HrAccess } from './hr-access';
 
+/** Row data of our calculated payroll record (shared by a single save and the month batch). */
+export function payrollCreateData(
+  contract: { id: string; employeeId: string },
+  period: string,
+  bonuses: number,
+  deductions: number,
+  calculation: PayrollCalculation,
+): Prisma.PayrollRecordUncheckedCreateInput {
+  return {
+    employeeId: contract.employeeId,
+    contractId: contract.id,
+    period,
+    grossAmount: calculation.gross,
+    bonuses,
+    deductions,
+    zusEmerytalne: calculation.zusEmployee.emerytalne,
+    zusRentowe: calculation.zusEmployee.rentowe,
+    zusChorobowe: calculation.zusEmployee.chorobowe,
+    zusZdrowotne: calculation.zusEmployee.zdrowotne,
+    zusEmerytalneEmployer: calculation.zusEmployer.emerytalne,
+    zusRentoweEmployer: calculation.zusEmployer.rentowe,
+    zusWypadkowe: calculation.zusEmployer.wypadkowe,
+    zusFP: calculation.zusEmployer.fp,
+    zusFGSP: calculation.zusEmployer.fgsp,
+    taxBase: calculation.taxBase,
+    incomeTax: calculation.incomeTax,
+    netAmount: calculation.net,
+    totalEmployerCost: calculation.totalEmployerCost,
+  };
+}
+
 export class PayrollService {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -90,27 +121,7 @@ export class PayrollService {
     const calculation = await this.calculatePayroll(access, contractId, period, bonuses, deductions);
 
     return this.prisma.payrollRecord.create({
-      data: {
-        employeeId: contract.employeeId,
-        contractId,
-        period,
-        grossAmount: calculation.gross,
-        bonuses,
-        deductions,
-        zusEmerytalne: calculation.zusEmployee.emerytalne,
-        zusRentowe: calculation.zusEmployee.rentowe,
-        zusChorobowe: calculation.zusEmployee.chorobowe,
-        zusZdrowotne: calculation.zusEmployee.zdrowotne,
-        zusEmerytalneEmployer: calculation.zusEmployer.emerytalne,
-        zusRentoweEmployer: calculation.zusEmployer.rentowe,
-        zusWypadkowe: calculation.zusEmployer.wypadkowe,
-        zusFP: calculation.zusEmployer.fp,
-        zusFGSP: calculation.zusEmployer.fgsp,
-        taxBase: calculation.taxBase,
-        incomeTax: calculation.incomeTax,
-        netAmount: calculation.net,
-        totalEmployerCost: calculation.totalEmployerCost,
-      },
+      data: payrollCreateData(contract, period, bonuses, deductions, calculation),
       include: { employee: true, contract: true },
     });
   }

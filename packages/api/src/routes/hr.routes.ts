@@ -22,6 +22,7 @@ import {
 import multer from 'multer';
 import { HrAdminOnlyError, HrLinkError, HrWfirmaRecordError } from '../services/hr/hr-access';
 import { HrFileError } from '../services/hr/wfirma-import/types';
+import { PayrollMonthError } from '../services/hr/payroll-month.service';
 import { HrImportError } from '../services/hr/wfirma-import/hr-import.service';
 import { rateLimiter } from '../middleware/rate-limiter.middleware';
 
@@ -42,6 +43,9 @@ function hrAccessError(error: unknown): { status: number; body: { error: string 
   if (error instanceof HrWfirmaRecordError) return { status: 409, body: { error: error.code } };
   if (error instanceof HrFileError) {
     return { status: error.code === 'not_hr_file' ? 422 : 400, body: { error: error.code } };
+  }
+  if (error instanceof PayrollMonthError) {
+    return { status: error.code === 'already_saved' ? 409 : 404, body: { error: error.code } };
   }
   if (error instanceof HrImportError) {
     const status = { hr_import_not_found: 404, hr_import_not_pending: 409, hr_invalid_assignment: 400 }[error.code];
@@ -516,6 +520,51 @@ router.patch('/contracts/:id/terminate', async (req: Request, res: Response) => 
  * GET /api/hr/payroll
  * List payroll records with optional filters
  */
+const PeriodSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+const MonthPreviewSchema = z.object({ period: PeriodSchema });
+const PayrollBatchSchema = z.object({
+  period: PeriodSchema,
+  rows: z.array(z.object({
+    contractId: z.string().uuid(),
+    bonuses: z.number().min(0).optional(),
+    deductions: z.number().min(0).optional(),
+  })).min(1).max(200),
+});
+
+/**
+ * POST /api/hr/payroll/calculate-month { period }
+ * Preview of the month for every monthly contract; skips wFirma months and contracts already saved. Admin only.
+ */
+router.post('/payroll/calculate-month', async (req: Request, res: Response) => {
+  const parsed = MonthPreviewSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid request', details: parsed.error.errors });
+  try {
+    return res.status(200).json(await hrService.previewPayrollMonth(req.user!.userId, parsed.data.period));
+  } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
+    logger.error('HR month preview failed', { userId: req.user!.userId, error: errorKind(error) });
+    return res.status(500).json({ error: 'Failed to calculate the month' });
+  }
+});
+
+/**
+ * POST /api/hr/payroll/batch { period, rows }
+ * Saves the chosen rows in one transaction (all or nothing). Admin only.
+ */
+router.post('/payroll/batch', async (req: Request, res: Response) => {
+  const parsed = PayrollBatchSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid request', details: parsed.error.errors });
+  try {
+    return res.status(201).json(await hrService.savePayrollBatch(req.user!.userId, parsed.data.period, parsed.data.rows));
+  } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
+    logger.error('HR payroll batch failed', { userId: req.user!.userId, error: errorKind(error) });
+    return res.status(500).json({ error: 'Failed to save the month' });
+  }
+});
+
 const PayrollListQuery = z.object({
   employeeId: z.string().optional(),
   period: z.string().regex(/^\d{4}-\d{2}$/).optional(),

@@ -81,3 +81,30 @@ describe('GET /api/hr/payroll limit and year', () => {
     expect((await request(app).get('/api/hr/payroll?limit=501')).status).toBe(400);
   });
 });
+
+describe('calculate month routes', () => {
+  beforeEach(() => {
+    (mockHr as any).previewPayrollMonth = jest.fn().mockResolvedValue({ rows: [], skipped: [] });
+    (mockHr as any).savePayrollBatch = jest.fn().mockResolvedValue({ saved: 1 });
+  });
+
+  it('POST /payroll/calculate-month validates the period', async () => {
+    expect((await request(app).post('/api/hr/payroll/calculate-month').send({ period: '2026-13x' })).status).toBe(400);
+    const res = await request(app).post('/api/hr/payroll/calculate-month').send({ period: '2026-12' });
+    expect(res.status).toBe(200);
+    expect((mockHr as any).previewPayrollMonth).toHaveBeenCalledWith('u1', '2026-12');
+  });
+
+  it('POST /payroll/batch rejects an empty rows array (400)', async () => {
+    expect((await request(app).post('/api/hr/payroll/batch').send({ period: '2026-12', rows: [] })).status).toBe(400);
+  });
+
+  it('POST /payroll/batch maps already_saved to 409', async () => {
+    const { PayrollMonthError } = jest.requireActual('../../services/hr/payroll-month.service');
+    (mockHr as any).savePayrollBatch.mockRejectedValue(new PayrollMonthError('already_saved'));
+    const res = await request(app).post('/api/hr/payroll/batch')
+      .send({ period: '2026-12', rows: [{ contractId: '00000000-0000-0000-0000-000000000001' }] });
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: 'already_saved' });
+  });
+});
