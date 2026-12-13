@@ -56,7 +56,10 @@ export const CreateEmployeeSchema = z.object({
   firedAt: z.coerce.date().optional(),
 });
 
-export const UpdateEmployeeSchema = CreateEmployeeSchema.partial();
+export const UpdateEmployeeSchema = CreateEmployeeSchema.partial().extend({
+  /** Organization member this card describes (admin only); null unlinks. */
+  linkedUserId: z.string().uuid().nullable().optional(),
+});
 
 export const EmployeeFilterSchema = z.object({
   userId: z.string().optional(),

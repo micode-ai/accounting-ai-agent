@@ -24,6 +24,7 @@ import type {
   AbsenceFilters,
 } from '../../types/hr.types';
 import type { PayrollCalculation } from './payroll-calculator';
+import { resolveHrAccess } from './hr-access';
 
 export class HRService {
   readonly employees: EmployeeService;
@@ -38,28 +39,44 @@ export class HRService {
     this.absences = new AbsenceService(prisma);
   }
 
+  private access(userId: string) {
+    return resolveHrAccess(this.prisma, userId);
+  }
+
   // ------------------------------------------
   // EMPLOYEES
   // ------------------------------------------
 
-  getEmployees(userId: string, filters?: Partial<EmployeeFilters>) {
-    return this.employees.getEmployees(userId, filters);
+  async getEmployees(userId: string, filters?: Partial<EmployeeFilters>) {
+    return this.employees.getEmployees(await this.access(userId), filters);
   }
 
-  getEmployeeById(userId: string, id: string) {
-    return this.employees.getEmployeeById(userId, id);
+  async getEmployeeById(userId: string, id: string) {
+    return this.employees.getEmployeeById(await this.access(userId), id);
   }
 
-  createEmployee(userId: string, data: CreateEmployeeData) {
-    return this.employees.createEmployee(userId, data);
+  async createEmployee(userId: string, data: CreateEmployeeData) {
+    return this.employees.createEmployee(await this.access(userId), data);
   }
 
-  updateEmployee(userId: string, id: string, data: UpdateEmployeeData) {
-    return this.employees.updateEmployee(userId, id, data);
+  async updateEmployee(userId: string, id: string, data: UpdateEmployeeData) {
+    return this.employees.updateEmployee(await this.access(userId), id, data);
   }
 
-  deleteEmployee(userId: string, id: string) {
-    return this.employees.deleteEmployee(userId, id);
+  async deleteEmployee(userId: string, id: string) {
+    return this.employees.deleteEmployee(await this.access(userId), id);
+  }
+
+  async linkEmployee(userId: string, employeeId: string, linkedUserId: string | null) {
+    return this.employees.linkEmployee(await this.access(userId), employeeId, linkedUserId);
+  }
+
+  async getLinkSuggestion(userId: string, employeeId: string) {
+    return this.employees.getLinkSuggestion(await this.access(userId), employeeId);
+  }
+
+  async findOrgMemberByEmail(userId: string, email: string) {
+    return this.employees.findOrgMemberByEmail(await this.access(userId), email);
   }
 
   // ------------------------------------------
