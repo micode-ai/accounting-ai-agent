@@ -516,18 +516,27 @@ router.patch('/contracts/:id/terminate', async (req: Request, res: Response) => 
  * GET /api/hr/payroll
  * List payroll records with optional filters
  */
+const PayrollListQuery = z.object({
+  employeeId: z.string().optional(),
+  period: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+  periodFrom: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+  periodTo: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
+  /** The web month table needs every row (the service default is 20). */
+  limit: z.coerce.number().int().min(1).max(500).optional(),
+});
+
 router.get('/payroll', async (req: Request, res: Response) => {
   try {
     const userId = req.user?.userId;
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
-    const { employeeId, period, periodFrom, periodTo } = req.query;
+    const q = PayrollListQuery.safeParse(req.query);
+    if (!q.success) return res.status(400).json({ error: 'Invalid request', details: q.error.errors });
+    const { employeeId, period, year, limit } = q.data;
+    const periodFrom = year ? `${year}-01` : q.data.periodFrom;
+    const periodTo = year ? `${year}-12` : q.data.periodTo;
 
-    const records = await hrService.getPayrollRecords(userId, {
-      employeeId: employeeId as string,
-      period: period as string,
-      periodFrom: periodFrom as string,
-      periodTo: periodTo as string,
-    });
+    const records = await hrService.getPayrollRecords(userId, { employeeId, period, periodFrom, periodTo, limit });
 
     return res.status(200).json(records);
   } catch (error) {

@@ -1,4 +1,5 @@
 import { PrismaClient, Prisma } from '@prisma/client';
+import { redactEmployerCost } from './payroll-redaction';
 import { logger } from '../../utils/logger';
 import { getTaxConfig } from './tax-config';
 import {
@@ -32,6 +33,8 @@ export class PayrollService {
     if (!contract) {
       throw new Error(`Contract ${contractId} not found or does not belong to user`);
     }
+    // A calculation shows employer cost: only those who can write the record may run it.
+    if (!access.canWrite(contract.employee)) throw new HrAdminOnlyError();
 
     const grossAmount = Number(contract.baseSalaryGross) + bonuses - deductions;
     const config = getTaxConfig(Number(period.substring(0, 4)));
@@ -128,8 +131,9 @@ export class PayrollService {
       sortOrder = 'desc',
     } = filters ?? {};
 
+    // History scope: payroll of former (deleted) employees stays visible, also on a member's own payslips.
     const where: Prisma.PayrollRecordWhereInput = {
-      employee: access.employeeWhere,
+      employee: access.historyWhere,
     };
 
     if (employeeId) where.employeeId = employeeId;
@@ -161,7 +165,7 @@ export class PayrollService {
       this.prisma.payrollRecord.count({ where }),
     ]);
 
-    return { data, total, limit, offset };
+    return { data: data.map((r) => redactEmployerCost(r, access)), total, limit, offset };
   }
 
   /** Marks a payroll record as paid (paidAt, default now) or unpaid. Null when it is not the user's. */

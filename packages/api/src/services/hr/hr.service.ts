@@ -199,7 +199,8 @@ export class HRService {
 
   async getHRSummary(userId: string) {
     logger.info('HRService.getHRSummary', { userId });
-    const scope = (await this.access(userId)).aggregateWhere;
+    const access = await this.access(userId);
+    const scope = access.aggregateWhere;
 
     const [employeeCount, activeContracts, latestPayroll] = await Promise.all([
       this.prisma.employee.count({ where: { ...scope, isActive: true } }),
@@ -235,7 +236,8 @@ export class HRService {
       employeeCount,
       activeContractsByType: contractsByType,
       latestPeriod: latestPeriod ?? null,
-      totalMonthlyPayroll,
+      // Employer cost is not shown to a member (their own payslip side only).
+      totalMonthlyPayroll: access.canCreate ? totalMonthlyPayroll : null,
     };
   }
 }

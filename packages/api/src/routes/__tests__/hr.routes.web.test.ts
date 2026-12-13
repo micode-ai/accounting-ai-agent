@@ -65,3 +65,19 @@ describe('PUT /api/hr/employees/:id vacation entitlement', () => {
     expect(mockHr.updateEmployee).not.toHaveBeenCalled();
   });
 });
+
+describe('GET /api/hr/payroll limit and year', () => {
+  beforeEach(() => { (mockHr as any).getPayrollRecords = jest.fn().mockResolvedValue({ data: [], total: 0 }); });
+
+  it('passes limit up to 500 and a year as a period range', async () => {
+    const res = await request(app).get('/api/hr/payroll?limit=500&year=2026');
+    expect(res.status).toBe(200);
+    expect((mockHr as any).getPayrollRecords).toHaveBeenCalledWith('u1', expect.objectContaining({
+      limit: 500, periodFrom: '2026-01', periodTo: '2026-12',
+    }));
+  });
+
+  it('rejects limit 501', async () => {
+    expect((await request(app).get('/api/hr/payroll?limit=501')).status).toBe(400);
+  });
+});

@@ -38,10 +38,10 @@ function makePrisma() {
 }
 
 describe('payroll under HR access', () => {
-  it('a member lists payroll filtered by their access filter', async () => {
+  it('a member lists payroll filtered by their history access filter (former employees kept)', async () => {
     const prisma = makePrisma();
     await new PayrollService(prisma).getPayrollRecords(member, {});
-    expect(prisma.payrollRecord.findMany.mock.calls[0][0].where.employee).toEqual(member.employeeWhere);
+    expect(prisma.payrollRecord.findMany.mock.calls[0][0].where.employee).toEqual(member.historyWhere);
   });
 
   it('a member cannot mark their own organization payroll paid', async () => {
