@@ -19,8 +19,18 @@ import {
   ContractStatus,
   AbsenceType,
 } from '../types/hr.types';
+import { HrAdminOnlyError, HrLinkError } from '../services/hr/hr-access';
 
 const router = Router();
+
+/** Access errors from the HR services: 403 for members writing organization data, 409/400 for linking. */
+function hrAccessError(error: unknown): { status: number; body: { error: string } } | null {
+  if (error instanceof HrAdminOnlyError) return { status: 403, body: { error: error.code } };
+  if (error instanceof HrLinkError) {
+    return { status: error.code === 'hr_link_taken' ? 409 : 400, body: { error: error.code } };
+  }
+  return null;
+}
 
 // All routes require authentication
 router.use(authenticate);
@@ -48,6 +58,8 @@ router.get('/employees', async (req: Request, res: Response) => {
 
     return res.status(200).json(employees);
   } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
     logger.error('Failed to fetch employees', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId: req.user?.userId,
@@ -76,6 +88,8 @@ router.post('/employees', async (req: Request, res: Response) => {
     const employee = await hrService.createEmployee(userId, parsed.data);
     return res.status(201).json(employee);
   } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
     logger.error('Failed to create employee', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId: req.user?.userId,
@@ -101,6 +115,8 @@ router.get('/employees/:id', async (req: Request, res: Response) => {
 
     return res.status(200).json(employee);
   } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
     logger.error('Failed to fetch employee', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId: req.user?.userId,
@@ -135,12 +151,37 @@ router.put('/employees/:id', async (req: Request, res: Response) => {
 
     return res.status(200).json(employee);
   } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
     logger.error('Failed to update employee', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId: req.user?.userId,
       employeeId: req.params.id,
     });
     return res.status(500).json({ error: 'Failed to update employee' });
+  }
+});
+
+/**
+ * GET /api/hr/employees/:id/link-suggestion
+ * Organization member whose email matches the employee's email (admin only)
+ */
+router.get('/employees/:id/link-suggestion', async (req: Request, res: Response) => {
+  try {
+    const userId = req.user?.userId;
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+    const suggestion = await hrService.getLinkSuggestion(userId, req.params.id);
+    return res.status(200).json({ suggestion });
+  } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
+    logger.error('Failed to fetch link suggestion', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      userId: req.user?.userId,
+      employeeId: req.params.id,
+    });
+    return res.status(500).json({ error: 'Failed to fetch link suggestion' });
   }
 });
 
@@ -161,6 +202,8 @@ router.delete('/employees/:id', async (req: Request, res: Response) => {
 
     return res.status(200).json({ success: true, id });
   } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
     logger.error('Failed to delete employee', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId: req.user?.userId,
@@ -192,6 +235,8 @@ router.get('/contracts', async (req: Request, res: Response) => {
 
     return res.status(200).json(contracts);
   } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
     logger.error('Failed to fetch contracts', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId: req.user?.userId,
@@ -220,6 +265,8 @@ router.post('/contracts', async (req: Request, res: Response) => {
     const contract = await hrService.createContract(userId, parsed.data);
     return res.status(201).json(contract);
   } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
     logger.error('Failed to create contract', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId: req.user?.userId,
@@ -253,6 +300,8 @@ router.put('/contracts/:id', async (req: Request, res: Response) => {
 
     return res.status(200).json(contract);
   } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
     logger.error('Failed to update contract', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId: req.user?.userId,
@@ -291,6 +340,8 @@ router.patch('/contracts/:id/terminate', async (req: Request, res: Response) => 
 
     return res.status(200).json(contract);
   } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
     logger.error('Failed to terminate contract', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId: req.user?.userId,
@@ -323,6 +374,8 @@ router.get('/payroll', async (req: Request, res: Response) => {
 
     return res.status(200).json(records);
   } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
     logger.error('Failed to fetch payroll records', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId: req.user?.userId,
@@ -359,6 +412,8 @@ router.post('/payroll/calculate', async (req: Request, res: Response) => {
     const calculation = await hrService.calculatePayroll(userId, contractId, period, bonuses, deductions);
     return res.status(200).json(calculation);
   } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
     logger.error('Failed to calculate payroll', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId: req.user?.userId,
@@ -388,6 +443,8 @@ router.post('/payroll', async (req: Request, res: Response) => {
     const record = await hrService.savePayrollRecord(userId, contractId, period, bonuses, deductions);
     return res.status(201).json(record);
   } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
     logger.error('Failed to create payroll record', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId: req.user?.userId,
@@ -413,6 +470,8 @@ router.delete('/payroll/:id', async (req: Request, res: Response) => {
 
     return res.status(200).json({ success: true, id });
   } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
     logger.error('Failed to delete payroll record', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId: req.user?.userId,
@@ -447,6 +506,8 @@ router.patch('/payroll/:id/paid', async (req: Request, res: Response) => {
 
     return res.status(200).json(record);
   } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
     logger.error('Failed to mark payroll record paid', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId: req.user?.userId,
@@ -478,6 +539,8 @@ router.get('/absences', async (req: Request, res: Response) => {
 
     return res.status(200).json(absences);
   } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
     logger.error('Failed to fetch absences', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId: req.user?.userId,
@@ -506,6 +569,8 @@ router.post('/absences', async (req: Request, res: Response) => {
     const absence = await hrService.createAbsence(userId, parsed.data);
     return res.status(201).json(absence);
   } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
     logger.error('Failed to create absence', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId: req.user?.userId,
@@ -539,6 +604,8 @@ router.put('/absences/:id', async (req: Request, res: Response) => {
 
     return res.status(200).json(absence);
   } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
     logger.error('Failed to update absence', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId: req.user?.userId,
@@ -565,6 +632,8 @@ router.delete('/absences/:id', async (req: Request, res: Response) => {
 
     return res.status(200).json({ success: true, id });
   } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
     logger.error('Failed to delete absence', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId: req.user?.userId,
@@ -590,6 +659,8 @@ router.get('/summary', async (req: Request, res: Response) => {
     const summary = await hrService.getHRSummary(userId);
     return res.status(200).json(summary);
   } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
     logger.error('Failed to fetch HR summary', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId: req.user?.userId,
