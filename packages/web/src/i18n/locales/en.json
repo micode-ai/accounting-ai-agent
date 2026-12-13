@@ -1968,5 +1968,174 @@
     "adminOnly": "Only the organization administrator can import HR data from wFirma.",
     "notHrFile": "This is not a wFirma HR export (employees, Umowy or Listy płac → Pozycje).",
     "error": "Could not import the wFirma file. Please try again."
+  },
+  "hr": {
+    "title": "HR",
+    "navLink": "HR",
+    "tabs": {
+      "payroll": "Payroll",
+      "employees": "Employees",
+      "contracts": "Contracts",
+      "absences": "Absences",
+      "import": "Import",
+      "mine": "My payslips"
+    },
+    "askAdmin": "Your employee card is not linked to your account yet. Ask your organization administrator to link it.",
+    "loading": "Loading…",
+    "loadError": "Could not load HR data.",
+    "retry": "Try again",
+    "save": "Save",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "delete": "Delete",
+    "add": "Add",
+    "close": "Close",
+    "search": "Search",
+    "confirmDelete": "Delete this record?", "shownOf": "Showing {shown} of {total}",
+    "notInFile": "not in the file",
+    "wfirma": "wFirma",
+    "former": "former",
+    "you": "you",
+    "col": {
+      "employee": "Employee",
+      "month": "Month",
+      "gross": "Gross",
+      "net": "Net",
+      "tax": "Tax",
+      "zus": "ZUS",
+      "employerCost": "Employer cost",
+      "paid": "Paid",
+      "total": "Total",
+      "contract": "Contract",
+      "type": "Type",
+      "status": "Status",
+      "from": "From",
+      "to": "To",
+      "days": "Days"
+    },
+    "markPaid": "Mark paid",
+    "unpaid": "unpaid",
+    "year": "Year",
+    "month": "Month",
+    "vacation": {
+      "title": "Vacation",
+      "remaining": "{remaining} days left",
+      "ofDays": "of {total} days, used {used}"
+    },
+    "payroll": {
+      "emptyAdmin": "No payroll yet. Add an employee and a contract, or upload a payroll file from wFirma.",
+      "emptyMonth": "No payroll for this month.",
+      "calculateMonth": "Calculate month",
+      "uploadWfirma": "Upload from wFirma",
+      "deleteConfirm": "Delete this calculated payroll record?"
+    },
+    "calc": {
+      "title": "Calculate {period}",
+      "save": "Save {count} rows",
+      "nothing": "Nothing to calculate for this month.",
+      "skipped": "Skipped",
+      "reason_wfirma_record": "the month is already imported from wFirma",
+      "reason_already_saved": "already saved for this month",
+      "bonuses": "Bonus",
+      "deductions": "Deductions",
+      "recalculate": "Calculate again", "recalculatedOnSave": "recalculated on save",
+      "saved": "Saved {count} rows."
+    },
+    "employees": {
+      "add": "Add employee",
+      "former": "Former employees",
+      "empty": "No employees yet.",
+      "exportCsv": "Export CSV for wFirma",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "pesel": "PESEL",
+      "email": "Email",
+      "phone": "Phone",
+      "street": "Street",
+      "zip": "Postal code",
+      "city": "City",
+      "bankAccount": "Bank account",
+      "taxOffice": "Tax office",
+      "hiredAt": "Hired on",
+      "vacationEntitlement": "Vacation entitlement",
+      "days20": "20 days (under 10 years of service)",
+      "days26": "26 days (10+ years)",
+      "link": "Link to member",
+      "linkedTo": "Linked to {email}",
+      "unlink": "Unlink",
+      "linkEmail": "Member email",
+      "suggestion": "Suggested: {email}"
+    },
+    "contracts": {
+      "add": "Add contract",
+      "empty": "No contracts yet.",
+      "allEmployees": "All employees",
+      "allStatuses": "All statuses",
+      "number": "Number",
+      "baseSalary": "Gross salary",
+      "pit2": "PIT-2 filed", "costDeduction": "Tax-deductible costs", "costDefault": "standard for the contract type", "cost20": "20%", "cost50": "50% (author's rights)",
+      "notes": "Notes",
+      "terminate": "Terminate",
+      "endDate": "End date",
+      "wfirmaReadOnly": "Imported from wFirma: only PIT-2 and notes can be changed."
+    },
+    "absences": {
+      "add": "Add absence",
+      "empty": "No absences.",
+      "notes": "Notes"
+    },
+    "import": {
+      "upload": "Upload a wFirma file",
+      "hint": "Employees, Umowy or Listy płac → Pozycje (.xlsx or .csv).",
+      "history": "Recent imports",
+      "noImports": "No imports yet.",
+      "held": "Rows waiting for you",
+      "thisIs": "This is…",
+      "create": "New person",
+      "skip": "Skip",
+      "apply": "Apply",
+      "reason_unknown_person": "not found",
+      "reason_ambiguous": "several matches",
+      "result": "Added {created}, updated {updated}, unchanged {unchanged}, waiting {held}."
+    },
+    "contractTypes": {
+      "employment": "Employment (umowa o pracę)",
+      "mandate_contract": "Umowa zlecenie",
+      "work_contract": "Umowa o dzieło",
+      "board_resolution": "Board (uchwała)",
+      "dividend": "Dividend"
+    },
+    "statuses": {
+      "draft": "draft",
+      "active": "active",
+      "terminated": "terminated",
+      "expired": "expired"
+    },
+    "absenceTypes": {
+      "vacation": "Vacation",
+      "sick_leave": "Sick leave",
+      "maternity": "Maternity",
+      "unpaid": "Unpaid leave",
+      "other": "Other"
+    },
+    "importKinds": {
+      "employees": "employees",
+      "contracts": "contracts",
+      "payroll": "payroll"
+    },
+    "importStatuses": {
+      "applied": "applied",
+      "needs_confirmation": "waiting for confirmation"
+    },
+    "errors": {
+      "hr_admin_only": "Only the organization administrator can change HR data.",
+      "hr_wfirma_record": "This record comes from wFirma and cannot be changed here.",
+      "hr_link_taken": "This member is already linked to another card.",
+      "hr_link_invalid": "This person is not an active member of the organization.",
+      "hr_contract_not_found": "A contract in this list is no longer available. Calculate the month again.",
+      "already_saved": "Some rows were saved meanwhile. Calculate the month again.",
+      "not_hr_file": "This is not a wFirma HR export.",
+      "generic": "Something went wrong. Please try again."
+    }
   }
 }

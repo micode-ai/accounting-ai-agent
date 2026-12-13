@@ -393,7 +393,7 @@ describe('PayrollService.markPayrollPaid', () => {
 
     const result = await new PayrollService(prisma).markPayrollPaid(personal, 'pr-1', true, paidAt);
 
-    expect(prisma.payrollRecord.findFirst).toHaveBeenCalledWith({ where: { id: 'pr-1', employee: personal.employeeWhere }, include: { employee: { select: { userId: true, organizationId: true } } } });
+    expect(prisma.payrollRecord.findFirst).toHaveBeenCalledWith({ where: { id: 'pr-1', employee: { OR: [personal.historyWhere, personal.employeeWhere] } }, include: { employee: { select: { userId: true, organizationId: true } } } });
     expect(prisma.payrollRecord.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'pr-1' }, data: { paidAt } }));
     expect(result?.paidAt).toEqual(paidAt);
   });

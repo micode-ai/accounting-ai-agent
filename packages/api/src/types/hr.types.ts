@@ -54,9 +54,23 @@ export const CreateEmployeeSchema = z.object({
   isActive: z.boolean().default(true),
   hiredAt: z.coerce.date().optional(),
   firedAt: z.coerce.date().optional(),
+  /** Labour Code art. 154: 20 days below 10 years of service (incl. schooling), 26 from 10 years; null = 26. */
+  vacationEntitlementDays: z.union([z.literal(20), z.literal(26)]).nullable().optional(),
 });
 
 export const UpdateEmployeeSchema = CreateEmployeeSchema.partial().extend({
+  // null clears an optional field (the web form sends null for an emptied input)
+  pesel: z.string().nullable().optional(),
+  nip: z.string().nullable().optional(),
+  phone: z.string().nullable().optional(),
+  street: z.string().nullable().optional(),
+  city: z.string().nullable().optional(),
+  zip: z.string().nullable().optional(),
+  bankAccount: z.string().nullable().optional(),
+  taxOffice: z.string().nullable().optional(),
+  notes: z.string().nullable().optional(),
+  email: z.string().email().nullable().optional().or(z.literal('')),
+  hiredAt: z.coerce.date().nullable().optional(),
   /** Organization member this card describes (admin only); null unlinks. */
   linkedUserId: z.string().uuid().nullable().optional(),
 });
@@ -65,6 +79,8 @@ export const EmployeeFilterSchema = z.object({
   userId: z.string().optional(),
   isActive: z.boolean().optional(),
   search: z.string().optional(), // Search by name, email, PESEL, NIP
+  /** Admin only: also list former (soft-deleted) employees. */
+  includeDeleted: z.boolean().optional(),
   limit: z.number().min(1).max(100).default(20),
   offset: z.number().min(0).default(0),
   sortBy: z.enum(['firstName', 'lastName', 'hiredAt', 'createdAt']).default('createdAt'),
@@ -120,6 +136,9 @@ export const CreateContractSchema = z.object({
 });
 
 export const UpdateContractSchema = CreateContractSchema.partial().extend({
+  endDate: z.coerce.date().nullable().optional(),
+  notes: z.string().nullable().optional(),
+  costDeductionRate: z.number().min(0).max(100).nullable().optional(),
   employeeId: z.string().uuid().optional(),
 });
 
@@ -208,6 +227,8 @@ export const PayrollFilterSchema = z.object({
   periodFrom: z.string().regex(/^\d{4}-\d{2}$/).optional(), // Period range
   periodTo: z.string().regex(/^\d{4}-\d{2}$/).optional(),
   isPaid: z.boolean().optional(), // Filter by paid/unpaid status
+  /** 'hr' = the web /hr page: organization history only; default (chat) also keeps the caller's personal records. */
+  scope: z.enum(['hr']).optional(),
   limit: z.number().min(1).max(100).default(20),
   offset: z.number().min(0).default(0),
   sortBy: z.enum(['period', 'grossAmount', 'netAmount', 'paidAt', 'createdAt']).default('period'),

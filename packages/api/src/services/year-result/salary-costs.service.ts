@@ -12,7 +12,8 @@ export type SalaryKind = 'all' | 'board_resolution';
 
 export interface HrTypeTotals {
   gross: number;
-  employerCost: number;
+  /** Null when the caller may not see employer cost (organization member). */
+  employerCost: number | null;
   count: number;
 }
 
@@ -32,7 +33,7 @@ export interface SalaryCostsSources {
 export type SalarySource = 'hr' | 'rzis' | 'kpir';
 
 export type SalaryCosts = { year: number; kind: SalaryKind; unavailable: SalarySource[] } & (
-  | { level: 'hr'; gross: number; employerCost: number; count: number; byType: HrTotals['byType'] }
+  | { level: 'hr'; gross: number; employerCost: number | null; count: number; byType: HrTotals['byType'] }
   | { level: 'rzis'; payrollYtd: number; asOf: string }
   | { level: 'kpir'; salaries: number }
   | { level: 'none' }
@@ -64,11 +65,15 @@ export class SalaryCostsService {
       );
       if (!types.length) return null;
       const sum = types.reduce(
-        (acc, [, t]) => ({ gross: acc.gross + t!.gross, employerCost: acc.employerCost + t!.employerCost, count: acc.count + t!.count }),
-        { gross: 0, employerCost: 0, count: 0 },
+        (acc, [, t]) => ({
+          gross: acc.gross + t!.gross,
+          employerCost: acc.employerCost === null || t!.employerCost === null ? null : acc.employerCost + t!.employerCost,
+          count: acc.count + t!.count,
+        }),
+        { gross: 0, employerCost: 0 as number | null, count: 0 },
       );
       return {
-        ...base, level: 'hr', gross: round2(sum.gross), employerCost: round2(sum.employerCost), count: sum.count,
+        ...base, level: 'hr', gross: round2(sum.gross), employerCost: sum.employerCost === null ? null : round2(sum.employerCost), count: sum.count,
         byType: Object.fromEntries(types),
       };
     };

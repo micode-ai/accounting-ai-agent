@@ -219,6 +219,7 @@ export function createUpdateEmployeeTool(
       hiredAt,
       isActive,
       linkedUserEmail,
+      vacationEntitlementDays,
     }: {
       id: string;
       firstName?: string;
@@ -236,6 +237,7 @@ export function createUpdateEmployeeTool(
       hiredAt?: string;
       isActive?: boolean;
       linkedUserEmail?: string | null;
+      vacationEntitlementDays?: 20 | 26 | null;
     }) => {
       try {
         const updateData: Record<string, unknown> = {};
@@ -266,6 +268,7 @@ export function createUpdateEmployeeTool(
         if (taxOffice !== undefined) updateData.taxOffice = taxOffice;
         if (hiredAt !== undefined) updateData.hiredAt = new Date(hiredAt);
         if (isActive !== undefined && isActive !== null) updateData.isActive = isActive;
+        if (vacationEntitlementDays !== undefined) updateData.vacationEntitlementDays = vacationEntitlementDays;
 
         if (Object.keys(updateData).length === 0) {
           const t = getHRTranslations(locale);
@@ -316,6 +319,7 @@ export function createUpdateEmployeeTool(
         position: z.string().nullable().optional().describe('New job position/title'),
         hiredAt: z.string().nullable().optional().describe('New hire date (YYYY-MM-DD format)'),
         isActive: z.boolean().nullable().optional().describe('Set active/inactive status'),
+        vacationEntitlementDays: z.union([z.literal(20), z.literal(26)]).nullable().optional().describe('Annual vacation entitlement: 20 days below 10 years of service (incl. schooling), 26 from 10 years; null resets to the default 26'),
         linkedUserEmail: z.string().nullable().optional().describe('Organization admins: email of the organization member this employee card belongs to (they will see their own card and payrolls). Empty string unlinks; omit (or null) to leave the link unchanged.'),
       }),
     }

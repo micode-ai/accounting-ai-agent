@@ -25,6 +25,8 @@ import type {
 } from '../../types/hr.types';
 import type { PayrollCalculation } from './payroll-calculator';
 import { resolveHrAccess } from './hr-access';
+import { getAccessInfo, type HrAccessInfo } from './hr-access-info';
+import { PayrollMonthService, type BatchRow } from './payroll-month.service';
 import { HrImportService, type ConfirmPayload } from './wfirma-import/hr-import.service';
 import { exportEmployeesCsv } from './wfirma-import/export';
 
@@ -34,6 +36,7 @@ export class HRService {
   readonly payroll: PayrollService;
   readonly absences: AbsenceService;
   readonly imports: HrImportService;
+  readonly payrollMonth: PayrollMonthService;
 
   constructor(private readonly prisma: PrismaClient) {
     this.employees = new EmployeeService(prisma);
@@ -41,10 +44,16 @@ export class HRService {
     this.payroll = new PayrollService(prisma);
     this.absences = new AbsenceService(prisma);
     this.imports = new HrImportService(prisma);
+    this.payrollMonth = new PayrollMonthService(prisma, this.payroll);
   }
 
   private access(userId: string) {
     return resolveHrAccess(this.prisma, userId);
+  }
+
+  /** Role and linked card of the caller, for the /hr screen. */
+  async getAccessInfo(userId: string): Promise<HrAccessInfo> {
+    return getAccessInfo(this.prisma, await this.access(userId));
   }
 
   // ------------------------------------------
@@ -151,6 +160,16 @@ export class HRService {
     return this.payroll.savePayrollRecord(await this.access(userId), contractId, period, bonuses, deductions);
   }
 
+  /** Preview of the month for every monthly contract (admin). */
+  async previewPayrollMonth(userId: string, period: string) {
+    return this.payrollMonth.preview(await this.access(userId), period);
+  }
+
+  /** Saves the chosen month rows all or nothing (admin). */
+  async savePayrollBatch(userId: string, period: string, rows: BatchRow[]) {
+    return this.payrollMonth.saveBatch(await this.access(userId), period, rows);
+  }
+
   async getPayrollRecords(userId: string, filters?: Partial<PayrollFilters>) {
     return this.payroll.getPayrollRecords(await this.access(userId), filters);
   }
@@ -193,7 +212,8 @@ export class HRService {
 
   async getHRSummary(userId: string) {
     logger.info('HRService.getHRSummary', { userId });
-    const scope = (await this.access(userId)).aggregateWhere;
+    const access = await this.access(userId);
+    const scope = access.aggregateWhere;
 
     const [employeeCount, activeContracts, latestPayroll] = await Promise.all([
       this.prisma.employee.count({ where: { ...scope, isActive: true } }),
@@ -229,7 +249,8 @@ export class HRService {
       employeeCount,
       activeContractsByType: contractsByType,
       latestPeriod: latestPeriod ?? null,
-      totalMonthlyPayroll,
+      // Employer cost is not shown to a member (their own payslip side only).
+      totalMonthlyPayroll: access.canCreate ? totalMonthlyPayroll : null,
     };
   }
 }

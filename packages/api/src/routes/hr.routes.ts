@@ -22,6 +22,7 @@ import {
 import multer from 'multer';
 import { HrAdminOnlyError, HrLinkError, HrWfirmaRecordError } from '../services/hr/hr-access';
 import { HrFileError } from '../services/hr/wfirma-import/types';
+import { PayrollMonthError } from '../services/hr/payroll-month.service';
 import { HrImportError } from '../services/hr/wfirma-import/hr-import.service';
 import { rateLimiter } from '../middleware/rate-limiter.middleware';
 
@@ -42,6 +43,9 @@ function hrAccessError(error: unknown): { status: number; body: { error: string 
   if (error instanceof HrWfirmaRecordError) return { status: 409, body: { error: error.code } };
   if (error instanceof HrFileError) {
     return { status: error.code === 'not_hr_file' ? 422 : 400, body: { error: error.code } };
+  }
+  if (error instanceof PayrollMonthError) {
+    return { status: error.code === 'already_saved' ? 409 : 404, body: { error: error.code } };
   }
   if (error instanceof HrImportError) {
     const status = { hr_import_not_found: 404, hr_import_not_pending: 409, hr_invalid_assignment: 400 }[error.code];
@@ -163,15 +167,53 @@ router.get('/employees/export/wfirma', async (req: Request, res: Response) => {
  * GET /api/hr/employees
  * List employees with optional filters
  */
+/**
+ * GET /api/hr/access
+ * Role of the caller in HR (admin | member | personal) and the card linked to them.
+ */
+router.get('/access', async (req: Request, res: Response) => {
+  try {
+    return res.status(200).json(await hrService.getAccessInfo(req.user!.userId));
+  } catch (error) {
+    logger.error('HR access info failed', { userId: req.user!.userId, error: errorKind(error) });
+    return res.status(500).json({ error: 'Failed to load HR access' });
+  }
+});
+
+const VacationBalanceQuery = z.object({
+  employeeId: z.string().uuid(),
+  year: z.coerce.number().int().min(2000).max(2100),
+});
+
+/**
+ * GET /api/hr/vacation-balance?employeeId&year
+ * Vacation balance from the employee's stored entitlement (20/26, default 26).
+ */
+router.get('/vacation-balance', async (req: Request, res: Response) => {
+  const parsed = VacationBalanceQuery.safeParse(req.query);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid request', details: parsed.error.errors });
+  try {
+    const balance = await hrService.getVacationBalance(req.user!.userId, parsed.data.employeeId, parsed.data.year, undefined);
+    if (!balance) return res.status(404).json({ error: 'Employee not found' });
+    return res.status(200).json(balance);
+  } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
+    logger.error('HR vacation balance failed', { userId: req.user!.userId, error: errorKind(error) });
+    return res.status(500).json({ error: 'Failed to load vacation balance' });
+  }
+});
+
 router.get('/employees', async (req: Request, res: Response) => {
   try {
     const userId = req.user?.userId;
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
-    const { search, isActive, limit, offset } = req.query;
+    const { search, isActive, limit, offset, includeDeleted } = req.query;
 
     const employees = await hrService.getEmployees(userId, {
       search: search as string,
       isActive: isActive !== undefined ? isActive === 'true' : undefined,
+      includeDeleted: includeDeleted === 'true',
       limit: limit ? parseInt(limit as string, 10) : 20,
       offset: offset ? parseInt(offset as string, 10) : 0,
     });
@@ -256,15 +298,29 @@ router.put('/employees/:id', async (req: Request, res: Response) => {
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
     const { id } = req.params;
 
-    const parsed = UpdateEmployeeSchema.safeParse(req.body);
+    const { linkedUserEmail, ...body } = (req.body ?? {}) as { linkedUserEmail?: unknown } & Record<string, unknown>;
+    const parsed = UpdateEmployeeSchema.safeParse(body);
     if (!parsed.success) {
       return res.status(400).json({
         error: 'Invalid request',
         details: parsed.error.errors,
       });
     }
+    const data = { ...parsed.data };
+    // The web links a card by the member's email; '' or null unlinks.
+    if (linkedUserEmail !== undefined) {
+      if (linkedUserEmail === null || (typeof linkedUserEmail === 'string' && linkedUserEmail.trim() === '')) {
+        data.linkedUserId = null;
+      } else if (typeof linkedUserEmail === 'string') {
+        const memberMatch = await hrService.findOrgMemberByEmail(userId, linkedUserEmail.trim());
+        if (!memberMatch) return res.status(400).json({ error: 'hr_link_invalid' });
+        data.linkedUserId = memberMatch.userId;
+      } else {
+        return res.status(400).json({ error: 'Invalid request' });
+      }
+    }
 
-    const employee = await hrService.updateEmployee(userId, id, parsed.data);
+    const employee = await hrService.updateEmployee(userId, id, data);
     if (!employee) {
       return res.status(404).json({ error: 'Employee not found' });
     }
@@ -345,12 +401,13 @@ router.get('/contracts', async (req: Request, res: Response) => {
   try {
     const userId = req.user?.userId;
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
-    const { employeeId, status, type } = req.query;
+    const { employeeId, status, type, limit } = req.query;
 
     const contracts = await hrService.getContracts(userId, {
       employeeId: employeeId as string,
       status: status as ContractStatus,
       type: type as PaymentType,
+      limit: listLimit(limit),
     });
 
     return res.status(200).json(contracts);
@@ -479,18 +536,79 @@ router.patch('/contracts/:id/terminate', async (req: Request, res: Response) => 
  * GET /api/hr/payroll
  * List payroll records with optional filters
  */
+/** ?limit=N for list routes: 1..100, otherwise the service default. */
+function listLimit(raw: unknown): number | undefined {
+  const n = typeof raw === 'string' ? parseInt(raw, 10) : NaN;
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 100) : undefined;
+}
+
+const PeriodSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+const MonthPreviewSchema = z.object({ period: PeriodSchema });
+const PayrollBatchSchema = z.object({
+  period: PeriodSchema,
+  rows: z.array(z.object({
+    contractId: z.string().uuid(),
+    bonuses: z.number().min(0).optional(),
+    deductions: z.number().min(0).optional(),
+  })).min(1).max(200),
+});
+
+/**
+ * POST /api/hr/payroll/calculate-month { period }
+ * Preview of the month for every monthly contract; skips wFirma months and contracts already saved. Admin only.
+ */
+router.post('/payroll/calculate-month', async (req: Request, res: Response) => {
+  const parsed = MonthPreviewSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid request', details: parsed.error.errors });
+  try {
+    return res.status(200).json(await hrService.previewPayrollMonth(req.user!.userId, parsed.data.period));
+  } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
+    logger.error('HR month preview failed', { userId: req.user!.userId, error: errorKind(error) });
+    return res.status(500).json({ error: 'Failed to calculate the month' });
+  }
+});
+
+/**
+ * POST /api/hr/payroll/batch { period, rows }
+ * Saves the chosen rows in one transaction (all or nothing). Admin only.
+ */
+router.post('/payroll/batch', async (req: Request, res: Response) => {
+  const parsed = PayrollBatchSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid request', details: parsed.error.errors });
+  try {
+    return res.status(201).json(await hrService.savePayrollBatch(req.user!.userId, parsed.data.period, parsed.data.rows));
+  } catch (error) {
+    const accessError = hrAccessError(error);
+    if (accessError) return res.status(accessError.status).json(accessError.body);
+    logger.error('HR payroll batch failed', { userId: req.user!.userId, error: errorKind(error) });
+    return res.status(500).json({ error: 'Failed to save the month' });
+  }
+});
+
+const PayrollListQuery = z.object({
+  employeeId: z.string().optional(),
+  period: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+  periodFrom: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+  periodTo: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
+  /** The web month table needs every row (the service default is 20). */
+  limit: z.coerce.number().int().min(1).max(500).optional(),
+  scope: z.enum(['hr']).optional(),
+});
+
 router.get('/payroll', async (req: Request, res: Response) => {
   try {
     const userId = req.user?.userId;
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
-    const { employeeId, period, periodFrom, periodTo } = req.query;
+    const q = PayrollListQuery.safeParse(req.query);
+    if (!q.success) return res.status(400).json({ error: 'Invalid request', details: q.error.errors });
+    const { employeeId, period, year, limit, scope } = q.data;
+    const periodFrom = year ? `${year}-01` : q.data.periodFrom;
+    const periodTo = year ? `${year}-12` : q.data.periodTo;
 
-    const records = await hrService.getPayrollRecords(userId, {
-      employeeId: employeeId as string,
-      period: period as string,
-      periodFrom: periodFrom as string,
-      periodTo: periodTo as string,
-    });
+    const records = await hrService.getPayrollRecords(userId, { employeeId, period, periodFrom, periodTo, limit, scope });
 
     return res.status(200).json(records);
   } catch (error) {
@@ -649,12 +767,13 @@ router.get('/absences', async (req: Request, res: Response) => {
   try {
     const userId = req.user?.userId;
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
-    const { employeeId, type, year } = req.query;
+    const { employeeId, type, year, limit } = req.query;
 
     const absences = await hrService.getAbsences(userId, {
       employeeId: employeeId as string,
       type: type as AbsenceType,
       year: year ? parseInt(year as string, 10) : undefined,
+      limit: listLimit(limit),
     });
 
     return res.status(200).json(absences);

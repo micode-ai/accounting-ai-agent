@@ -1968,5 +1968,174 @@
     "adminOnly": "Tylko administrator organizacji może importować dane kadrowe z wFirma.",
     "notHrFile": "To nie jest eksport kadrowy z wFirma (pracownicy, Umowy albo Listy płac → Pozycje).",
     "error": "Nie udało się zaimportować pliku z wFirma. Spróbuj ponownie."
+  },
+  "hr": {
+    "title": "Kadry",
+    "navLink": "Kadry",
+    "tabs": {
+      "payroll": "Listy płac",
+      "employees": "Pracownicy",
+      "contracts": "Umowy",
+      "absences": "Nieobecności",
+      "import": "Import",
+      "mine": "Moje paski"
+    },
+    "askAdmin": "Twoja karta pracownika nie jest jeszcze połączona z Twoim kontem. Poproś administratora organizacji o jej połączenie.",
+    "loading": "Ładowanie…",
+    "loadError": "Nie udało się wczytać danych kadrowych.",
+    "retry": "Spróbuj ponownie",
+    "save": "Zapisz",
+    "cancel": "Anuluj",
+    "edit": "Edytuj",
+    "delete": "Usuń",
+    "add": "Dodaj",
+    "close": "Zamknij",
+    "search": "Szukaj",
+    "confirmDelete": "Usunąć ten zapis?", "shownOf": "Pokazano {shown} z {total}",
+    "notInFile": "brak w pliku",
+    "wfirma": "wFirma",
+    "former": "były",
+    "you": "Ty",
+    "col": {
+      "employee": "Pracownik",
+      "month": "Miesiąc",
+      "gross": "Brutto",
+      "net": "Netto",
+      "tax": "Podatek",
+      "zus": "ZUS",
+      "employerCost": "Koszt pracodawcy",
+      "paid": "Wypłacono",
+      "total": "Razem",
+      "contract": "Umowa",
+      "type": "Rodzaj",
+      "status": "Status",
+      "from": "Od",
+      "to": "Do",
+      "days": "Dni"
+    },
+    "markPaid": "Oznacz jako wypłacone",
+    "unpaid": "niewypłacone",
+    "year": "Rok",
+    "month": "Miesiąc",
+    "vacation": {
+      "title": "Urlop",
+      "remaining": "Zostało {remaining} dni",
+      "ofDays": "z {total} dni, wykorzystano {used}"
+    },
+    "payroll": {
+      "emptyAdmin": "Brak list płac. Dodaj pracownika i umowę albo wgraj listę płac z wFirma.",
+      "emptyMonth": "Brak list płac w tym miesiącu.",
+      "calculateMonth": "Policz miesiąc",
+      "uploadWfirma": "Wgraj z wFirma",
+      "deleteConfirm": "Usunąć ten wyliczony zapis listy płac?"
+    },
+    "calc": {
+      "title": "Wyliczenie {period}",
+      "save": "Zapisz {count} wierszy",
+      "nothing": "Nie ma czego liczyć w tym miesiącu.",
+      "skipped": "Pominięte",
+      "reason_wfirma_record": "miesiąc już zaimportowany z wFirma",
+      "reason_already_saved": "już zapisane w tym miesiącu",
+      "bonuses": "Premia",
+      "deductions": "Potrącenia",
+      "recalculate": "Policz ponownie", "recalculatedOnSave": "przeliczone przy zapisie",
+      "saved": "Zapisano {count} wierszy."
+    },
+    "employees": {
+      "add": "Dodaj pracownika",
+      "former": "Byli pracownicy",
+      "empty": "Brak pracowników.",
+      "exportCsv": "Eksport CSV do wFirma",
+      "firstName": "Imię",
+      "lastName": "Nazwisko",
+      "pesel": "PESEL",
+      "email": "E-mail",
+      "phone": "Telefon",
+      "street": "Ulica",
+      "zip": "Kod pocztowy",
+      "city": "Miasto",
+      "bankAccount": "Rachunek bankowy",
+      "taxOffice": "Urząd skarbowy",
+      "hiredAt": "Data zatrudnienia",
+      "vacationEntitlement": "Wymiar urlopu",
+      "days20": "20 dni (staż poniżej 10 lat)",
+      "days26": "26 dni (staż od 10 lat)",
+      "link": "Połącz z członkiem",
+      "linkedTo": "Połączono z {email}",
+      "unlink": "Rozłącz",
+      "linkEmail": "E-mail członka",
+      "suggestion": "Sugestia: {email}"
+    },
+    "contracts": {
+      "add": "Dodaj umowę",
+      "empty": "Brak umów.",
+      "allEmployees": "Wszyscy pracownicy",
+      "allStatuses": "Wszystkie statusy",
+      "number": "Numer",
+      "baseSalary": "Wynagrodzenie brutto",
+      "pit2": "Złożony PIT-2", "costDeduction": "Koszty uzyskania przychodu", "costDefault": "standardowe dla rodzaju umowy", "cost20": "20%", "cost50": "50% (prawa autorskie)",
+      "notes": "Notatki",
+      "terminate": "Rozwiąż",
+      "endDate": "Data zakończenia",
+      "wfirmaReadOnly": "Zaimportowano z wFirma: można zmienić tylko PIT-2 i notatki."
+    },
+    "absences": {
+      "add": "Dodaj nieobecność",
+      "empty": "Brak nieobecności.",
+      "notes": "Notatki"
+    },
+    "import": {
+      "upload": "Wgraj plik z wFirma",
+      "hint": "Pracownicy, Umowy albo Listy płac → Pozycje (.xlsx lub .csv).",
+      "history": "Ostatnie importy",
+      "noImports": "Brak importów.",
+      "held": "Wiersze czekające na Ciebie",
+      "thisIs": "To jest…",
+      "create": "Nowa osoba",
+      "skip": "Pomiń",
+      "apply": "Zastosuj",
+      "reason_unknown_person": "nie znaleziono",
+      "reason_ambiguous": "kilka dopasowań",
+      "result": "Dodano {created}, zaktualizowano {updated}, bez zmian {unchanged}, czeka {held}."
+    },
+    "contractTypes": {
+      "employment": "Umowa o pracę",
+      "mandate_contract": "Umowa zlecenie",
+      "work_contract": "Umowa o dzieło",
+      "board_resolution": "Zarząd (uchwała)",
+      "dividend": "Dywidenda"
+    },
+    "statuses": {
+      "draft": "szkic",
+      "active": "aktywna",
+      "terminated": "rozwiązana",
+      "expired": "wygasła"
+    },
+    "absenceTypes": {
+      "vacation": "Urlop",
+      "sick_leave": "Zwolnienie lekarskie",
+      "maternity": "Urlop macierzyński",
+      "unpaid": "Urlop bezpłatny",
+      "other": "Inna"
+    },
+    "importKinds": {
+      "employees": "pracownicy",
+      "contracts": "umowy",
+      "payroll": "listy płac"
+    },
+    "importStatuses": {
+      "applied": "zastosowany",
+      "needs_confirmation": "czeka na potwierdzenie"
+    },
+    "errors": {
+      "hr_admin_only": "Tylko administrator organizacji może zmieniać dane kadrowe.",
+      "hr_wfirma_record": "Ten zapis pochodzi z wFirma i nie można go tu zmienić.",
+      "hr_link_taken": "Ten członek jest już połączony z inną kartą.",
+      "hr_link_invalid": "Ta osoba nie jest aktywnym członkiem organizacji.",
+      "hr_contract_not_found": "Umowa z tej listy nie jest już dostępna. Policz miesiąc ponownie.",
+      "already_saved": "Część wierszy została w międzyczasie zapisana. Policz miesiąc ponownie.",
+      "not_hr_file": "To nie jest eksport kadrowy z wFirma.",
+      "generic": "Coś poszło nie tak. Spróbuj ponownie."
+    }
   }
 }

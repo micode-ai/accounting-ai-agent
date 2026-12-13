@@ -248,6 +248,7 @@ export function createGetVacationBalanceTool(
       try {
         const y = year ?? now().getFullYear();
         const b = await hrService.getVacationBalance(userId, employeeId, y, entitlementDays ?? undefined);
+        if (!b) return t.notFound;
         logger.info('Fetched vacation balance for AI tool', { employeeId, year: y });
         return [
           `## ${t.vacationBalanceTitle} ${b.year}`,

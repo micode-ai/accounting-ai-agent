@@ -1968,5 +1968,174 @@
     "adminOnly": "Импортировать кадровые данные из wFirma может только администратор организации.",
     "notHrFile": "Это не кадровая выгрузка из wFirma (сотрудники, Umowy или Listy płac → Pozycje).",
     "error": "Не удалось импортировать файл из wFirma. Попробуйте ещё раз."
+  },
+  "hr": {
+    "title": "Кадры",
+    "navLink": "Кадры",
+    "tabs": {
+      "payroll": "Ведомости",
+      "employees": "Сотрудники",
+      "contracts": "Договоры",
+      "absences": "Отсутствия",
+      "import": "Импорт",
+      "mine": "Мои листки"
+    },
+    "askAdmin": "Ваша карточка сотрудника ещё не привязана к вашему аккаунту. Попросите администратора организации привязать её.",
+    "loading": "Загрузка…",
+    "loadError": "Не удалось загрузить кадровые данные.",
+    "retry": "Повторить",
+    "save": "Сохранить",
+    "cancel": "Отмена",
+    "edit": "Изменить",
+    "delete": "Удалить",
+    "add": "Добавить",
+    "close": "Закрыть",
+    "search": "Поиск",
+    "confirmDelete": "Удалить эту запись?", "shownOf": "Показано {shown} из {total}",
+    "notInFile": "нет в файле",
+    "wfirma": "wFirma",
+    "former": "уволен",
+    "you": "вы",
+    "col": {
+      "employee": "Сотрудник",
+      "month": "Месяц",
+      "gross": "Брутто",
+      "net": "Нетто",
+      "tax": "Налог",
+      "zus": "ZUS",
+      "employerCost": "Стоимость для работодателя",
+      "paid": "Выплачено",
+      "total": "Итого",
+      "contract": "Договор",
+      "type": "Вид",
+      "status": "Статус",
+      "from": "С",
+      "to": "По",
+      "days": "Дней"
+    },
+    "markPaid": "Отметить выплату",
+    "unpaid": "не выплачено",
+    "year": "Год",
+    "month": "Месяц",
+    "vacation": {
+      "title": "Отпуск",
+      "remaining": "Осталось {remaining} дн.",
+      "ofDays": "из {total} дн., использовано {used}"
+    },
+    "payroll": {
+      "emptyAdmin": "Ведомостей пока нет. Добавьте сотрудника и договор или загрузите ведомость из wFirma.",
+      "emptyMonth": "За этот месяц ведомостей нет.",
+      "calculateMonth": "Рассчитать месяц",
+      "uploadWfirma": "Загрузить из wFirma",
+      "deleteConfirm": "Удалить эту рассчитанную запись ведомости?"
+    },
+    "calc": {
+      "title": "Расчёт за {period}",
+      "save": "Сохранить строк: {count}",
+      "nothing": "За этот месяц нечего рассчитывать.",
+      "skipped": "Пропущено",
+      "reason_wfirma_record": "месяц уже загружен из wFirma",
+      "reason_already_saved": "уже сохранено за этот месяц",
+      "bonuses": "Премия",
+      "deductions": "Удержания",
+      "recalculate": "Рассчитать заново", "recalculatedOnSave": "пересчитается при сохранении",
+      "saved": "Сохранено строк: {count}."
+    },
+    "employees": {
+      "add": "Добавить сотрудника",
+      "former": "Уволенные",
+      "empty": "Сотрудников пока нет.",
+      "exportCsv": "Выгрузить CSV для wFirma",
+      "firstName": "Имя",
+      "lastName": "Фамилия",
+      "pesel": "PESEL",
+      "email": "Email",
+      "phone": "Телефон",
+      "street": "Улица",
+      "zip": "Индекс",
+      "city": "Город",
+      "bankAccount": "Банковский счёт",
+      "taxOffice": "Налоговая",
+      "hiredAt": "Дата приёма",
+      "vacationEntitlement": "Норма отпуска",
+      "days20": "20 дней (стаж меньше 10 лет)",
+      "days26": "26 дней (стаж от 10 лет)",
+      "link": "Привязать к участнику",
+      "linkedTo": "Привязана к {email}",
+      "unlink": "Отвязать",
+      "linkEmail": "Email участника",
+      "suggestion": "Предложение: {email}"
+    },
+    "contracts": {
+      "add": "Добавить договор",
+      "empty": "Договоров пока нет.",
+      "allEmployees": "Все сотрудники",
+      "allStatuses": "Все статусы",
+      "number": "Номер",
+      "baseSalary": "Зарплата брутто",
+      "pit2": "Подан PIT-2", "costDeduction": "Расходы (KUP)", "costDefault": "стандартные для вида договора", "cost20": "20%", "cost50": "50% (авторские права)",
+      "notes": "Заметки",
+      "terminate": "Расторгнуть",
+      "endDate": "Дата окончания",
+      "wfirmaReadOnly": "Загружен из wFirma: менять можно только PIT-2 и заметки."
+    },
+    "absences": {
+      "add": "Добавить отсутствие",
+      "empty": "Отсутствий нет.",
+      "notes": "Заметки"
+    },
+    "import": {
+      "upload": "Загрузить файл из wFirma",
+      "hint": "Сотрудники, Umowy или Listy płac → Pozycje (.xlsx или .csv).",
+      "history": "Последние загрузки",
+      "noImports": "Загрузок пока нет.",
+      "held": "Строки ждут вашего решения",
+      "thisIs": "Это…",
+      "create": "Новый человек",
+      "skip": "Пропустить",
+      "apply": "Применить",
+      "reason_unknown_person": "не найден",
+      "reason_ambiguous": "несколько совпадений",
+      "result": "Добавлено {created}, обновлено {updated}, без изменений {unchanged}, ждёт {held}."
+    },
+    "contractTypes": {
+      "employment": "Трудовой (umowa o pracę)",
+      "mandate_contract": "Umowa zlecenie",
+      "work_contract": "Umowa o dzieło",
+      "board_resolution": "Правление (uchwała)",
+      "dividend": "Дивиденды"
+    },
+    "statuses": {
+      "draft": "черновик",
+      "active": "действует",
+      "terminated": "расторгнут",
+      "expired": "истёк"
+    },
+    "absenceTypes": {
+      "vacation": "Отпуск",
+      "sick_leave": "Больничный",
+      "maternity": "Декрет",
+      "unpaid": "Отпуск за свой счёт",
+      "other": "Другое"
+    },
+    "importKinds": {
+      "employees": "сотрудники",
+      "contracts": "договоры",
+      "payroll": "ведомости"
+    },
+    "importStatuses": {
+      "applied": "применена",
+      "needs_confirmation": "ждёт подтверждения"
+    },
+    "errors": {
+      "hr_admin_only": "Менять кадровые данные может только администратор организации.",
+      "hr_wfirma_record": "Эта запись из wFirma, здесь её менять нельзя.",
+      "hr_link_taken": "Этот участник уже привязан к другой карточке.",
+      "hr_link_invalid": "Этот человек не активный участник организации.",
+      "hr_contract_not_found": "Договор из этого списка больше недоступен. Рассчитайте месяц заново.",
+      "already_saved": "Часть строк за это время уже сохранили. Рассчитайте месяц заново.",
+      "not_hr_file": "Это не кадровая выгрузка из wFirma.",
+      "generic": "Что-то пошло не так. Попробуйте ещё раз."
+    }
   }
 }

@@ -73,7 +73,7 @@ routes/      → controllers/      → services/      → Prisma/Redis
 - **TaxCalendarService** - Polish statutory tax deadlines (VAT, CIT, PIT, ZUS, PCC, dividends) with weekend/holiday shifting
 
 ### Frontend Structure (packages/web/src/)
-- `app/` - Next.js App Router pages
+- `app/` - Next.js App Router pages (`app/hr` = HR section: admin tabs or a member's own payslips, `components/hr/`)
 - `components/` - React components (chat/, auth/, ui/)
 - `contexts/` - React contexts (Auth, Locale, TTS)
 - `hooks/` - Custom hooks (useChat, useAuth, useTextToSpeech, useVoiceDictation)

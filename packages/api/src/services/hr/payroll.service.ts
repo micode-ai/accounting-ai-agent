@@ -1,4 +1,5 @@
 import { PrismaClient, Prisma } from '@prisma/client';
+import { redactEmployerCost } from './payroll-redaction';
 import { logger } from '../../utils/logger';
 import { getTaxConfig } from './tax-config';
 import {
@@ -12,6 +13,42 @@ import {
 import type { PayrollFilters } from '../../types/hr.types';
 import { HrAdminOnlyError, HrWfirmaRecordError, type HrAccess } from './hr-access';
 
+/** Row data of our calculated payroll record (shared by a single save and the month batch). */
+/** Payroll the caller may reach by id or in the chat: organization history (former employees too) plus visible cards. */
+function payrollReadScope(access: HrAccess): Prisma.EmployeeWhereInput {
+  return { OR: [access.historyWhere, access.employeeWhere] };
+}
+
+export function payrollCreateData(
+  contract: { id: string; employeeId: string },
+  period: string,
+  bonuses: number,
+  deductions: number,
+  calculation: PayrollCalculation,
+): Prisma.PayrollRecordUncheckedCreateInput {
+  return {
+    employeeId: contract.employeeId,
+    contractId: contract.id,
+    period,
+    grossAmount: calculation.gross,
+    bonuses,
+    deductions,
+    zusEmerytalne: calculation.zusEmployee.emerytalne,
+    zusRentowe: calculation.zusEmployee.rentowe,
+    zusChorobowe: calculation.zusEmployee.chorobowe,
+    zusZdrowotne: calculation.zusEmployee.zdrowotne,
+    zusEmerytalneEmployer: calculation.zusEmployer.emerytalne,
+    zusRentoweEmployer: calculation.zusEmployer.rentowe,
+    zusWypadkowe: calculation.zusEmployer.wypadkowe,
+    zusFP: calculation.zusEmployer.fp,
+    zusFGSP: calculation.zusEmployer.fgsp,
+    taxBase: calculation.taxBase,
+    incomeTax: calculation.incomeTax,
+    netAmount: calculation.net,
+    totalEmployerCost: calculation.totalEmployerCost,
+  };
+}
+
 export class PayrollService {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -22,7 +59,7 @@ export class PayrollService {
     bonuses: number = 0,
     deductions: number = 0,
   ): Promise<PayrollCalculation> {
-    logger.info('PayrollService.calculatePayroll', { userId: access.userId, contractId, period, bonuses, deductions });
+    logger.info('PayrollService.calculatePayroll', { userId: access.userId, contractId, period });
 
     const contract = await this.prisma.employmentContract.findFirst({
       where: { id: contractId, employee: access.employeeWhere },
@@ -32,6 +69,8 @@ export class PayrollService {
     if (!contract) {
       throw new Error(`Contract ${contractId} not found or does not belong to user`);
     }
+    // A calculation shows employer cost: only those who can write the record may run it.
+    if (!access.canWrite(contract.employee)) throw new HrAdminOnlyError();
 
     const grossAmount = Number(contract.baseSalaryGross) + bonuses - deductions;
     const config = getTaxConfig(Number(period.substring(0, 4)));
@@ -87,27 +126,7 @@ export class PayrollService {
     const calculation = await this.calculatePayroll(access, contractId, period, bonuses, deductions);
 
     return this.prisma.payrollRecord.create({
-      data: {
-        employeeId: contract.employeeId,
-        contractId,
-        period,
-        grossAmount: calculation.gross,
-        bonuses,
-        deductions,
-        zusEmerytalne: calculation.zusEmployee.emerytalne,
-        zusRentowe: calculation.zusEmployee.rentowe,
-        zusChorobowe: calculation.zusEmployee.chorobowe,
-        zusZdrowotne: calculation.zusEmployee.zdrowotne,
-        zusEmerytalneEmployer: calculation.zusEmployer.emerytalne,
-        zusRentoweEmployer: calculation.zusEmployer.rentowe,
-        zusWypadkowe: calculation.zusEmployer.wypadkowe,
-        zusFP: calculation.zusEmployer.fp,
-        zusFGSP: calculation.zusEmployer.fgsp,
-        taxBase: calculation.taxBase,
-        incomeTax: calculation.incomeTax,
-        netAmount: calculation.net,
-        totalEmployerCost: calculation.totalEmployerCost,
-      },
+      data: payrollCreateData(contract, period, bonuses, deductions, calculation),
       include: { employee: true, contract: true },
     });
   }
@@ -128,8 +147,10 @@ export class PayrollService {
       sortOrder = 'desc',
     } = filters ?? {};
 
+    // History scope: payroll of former (deleted) employees stays visible, also on a member's own payslips.
+    // The chat also keeps an org user's personal records; /hr shows the organization only.
     const where: Prisma.PayrollRecordWhereInput = {
-      employee: access.employeeWhere,
+      employee: filters?.scope === 'hr' ? access.historyWhere : payrollReadScope(access),
     };
 
     if (employeeId) where.employeeId = employeeId;
@@ -161,7 +182,7 @@ export class PayrollService {
       this.prisma.payrollRecord.count({ where }),
     ]);
 
-    return { data, total, limit, offset };
+    return { data: data.map((r) => redactEmployerCost(r, access)), total, limit, offset };
   }
 
   /** Marks a payroll record as paid (paidAt, default now) or unpaid. Null when it is not the user's. */
@@ -169,7 +190,7 @@ export class PayrollService {
     logger.info('PayrollService.markPayrollPaid', { userId: access.userId, id, paid });
 
     const existing = await this.prisma.payrollRecord.findFirst({
-      where: { id, employee: access.employeeWhere },
+      where: { id, employee: payrollReadScope(access) },
       include: { employee: { select: { userId: true, organizationId: true } } },
     });
     if (!existing) return null;
@@ -186,7 +207,7 @@ export class PayrollService {
     logger.info('PayrollService.deletePayrollRecord', { userId: access.userId, id });
 
     const existing = await this.prisma.payrollRecord.findFirst({
-      where: { id, employee: access.employeeWhere },
+      where: { id, employee: payrollReadScope(access) },
       include: { employee: { select: { userId: true, organizationId: true } } },
     });
     if (!existing) return null;

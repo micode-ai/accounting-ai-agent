@@ -304,7 +304,8 @@ export function formatAbsencesList(absences: AbsenceWithEmployee[], locale: Loca
 interface HRSummaryData {
   totalEmployees: number;
   activeContractsByType: Record<string, number>;
-  totalPayrollFund: number;
+  /** Null for an organization member: employer cost is not shown to them. */
+  totalPayrollFund: number | null;
 }
 
 export function formatHRSummary(summary: HRSummaryData, locale: Locale = 'pl'): string {
@@ -326,7 +327,9 @@ export function formatHRSummary(summary: HRSummaryData, locale: Locale = 'pl'): 
   }
 
   result += `| | |\n`;
-  result += `| **${t.totalPayrollFund}** | ${formatMoney(summary.totalPayrollFund)} |\n`;
+  if (summary.totalPayrollFund != null) {
+    result += `| **${t.totalPayrollFund}** | ${formatMoney(summary.totalPayrollFund)} |\n`;
+  }
 
   return result;
 }

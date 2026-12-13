@@ -28,9 +28,13 @@ export function formatSalaryCosts(r: SalaryCosts, now: Date = new Date()): strin
 
   switch (r.level) {
     case 'hr':
-      out.push(`- Gross paid: ${pln(r.gross)} (${r.count} payroll records)`, `- Total employer cost (incl. employer ZUS): ${pln(r.employerCost)}`);
+      out.push(`- Gross paid: ${pln(r.gross)} (${r.count} payroll records)`);
+      if (r.employerCost !== null) out.push(`- Total employer cost (incl. employer ZUS): ${pln(r.employerCost)}`);
       for (const [type, t] of Object.entries(r.byType)) {
-        if (t) out.push(`  - ${TYPE_NAMES[type] ?? type}: gross ${pln(t.gross)}, employer cost ${pln(t.employerCost)} (${t.count})`);
+        if (t) {
+          const cost = t.employerCost === null ? '' : `, employer cost ${pln(t.employerCost)}`;
+          out.push(`  - ${TYPE_NAMES[type] ?? type}: gross ${pln(t.gross)}${cost} (${t.count})`);
+        }
       }
       out.push(
         'Source: payroll records saved in this app (HR module)',
