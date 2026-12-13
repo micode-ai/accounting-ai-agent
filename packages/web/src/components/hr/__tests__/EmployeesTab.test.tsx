@@ -34,8 +34,7 @@ beforeEach(() => {
     isLoading: false,
   });
   fetchLinkSuggestion.mockResolvedValue({ suggestion: { userId: 'u9', email: 'anna@firma.pl' } });
-  (global as any).URL.createObjectURL = jest.fn(() => 'blob:x');
-  (global as any).URL.revokeObjectURL = jest.fn();
+  Object.assign(URL, { createObjectURL: jest.fn(() => 'blob:x'), revokeObjectURL: jest.fn() });
 });
 
 describe('EmployeesTab', () => {
@@ -97,5 +96,28 @@ describe('EmployeesTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Export CSV for wFirma' }));
     await waitFor(() => expect(downloadEmployeesCsv).toHaveBeenCalled());
     expect(URL.createObjectURL).toHaveBeenCalled();
+  });
+  it("editing clears an emptied field with null and shows who the card is linked to after linking", async () => {
+    useEmployees.mockReturnValue({ data: { data: [emp({ phone: "+48 600 000 000" })], total: 1 }, isLoading: false });
+    render(<EmployeesTab role="admin" />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mutations.updateEmployee.mutateAsync).toHaveBeenCalledWith({ id: "e1", data: expect.objectContaining({ phone: null }) }));
+  });
+
+  it("linking shows the linked member and an Unlink button", async () => {
+    render(<EmployeesTab role="admin" />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]);
+    fireEvent.change(await screen.findByLabelText("Member email"), { target: { value: "jan@firma.pl" } });
+    fireEvent.click(screen.getByRole("button", { name: "Link to member" }));
+    expect(await screen.findByText("Linked to jan@firma.pl")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Unlink" })).toBeInTheDocument();
+  });
+
+  it("says when the list is cut at the loaded page", () => {
+    useEmployees.mockReturnValue({ data: { data: [emp()], total: 140 }, isLoading: false });
+    render(<EmployeesTab role="admin" />);
+    expect(screen.getByText("Showing 1 of 140")).toBeInTheDocument();
   });
 });

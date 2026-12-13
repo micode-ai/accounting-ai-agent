@@ -14,7 +14,11 @@ interface Props {
   role?: string;
 }
 
-const currentPeriod = () => new Date().toISOString().slice(0, 7);
+/** The local calendar month (UTC would still say last month in the first hour of a month in Poland). */
+const currentPeriod = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
 const sum = (rows: HrPayrollRow[], f: (r: HrPayrollRow) => unknown) =>
   round2(rows.reduce((s, r) => s + (num(f(r) as string) ?? 0), 0));
 

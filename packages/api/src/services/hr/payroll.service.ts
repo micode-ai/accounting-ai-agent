@@ -59,7 +59,7 @@ export class PayrollService {
     bonuses: number = 0,
     deductions: number = 0,
   ): Promise<PayrollCalculation> {
-    logger.info('PayrollService.calculatePayroll', { userId: access.userId, contractId, period, bonuses, deductions });
+    logger.info('PayrollService.calculatePayroll', { userId: access.userId, contractId, period });
 
     const contract = await this.prisma.employmentContract.findFirst({
       where: { id: contractId, employee: access.employeeWhere },

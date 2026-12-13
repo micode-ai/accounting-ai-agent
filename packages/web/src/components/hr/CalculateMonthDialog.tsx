@@ -29,7 +29,8 @@ export function CalculateMonthDialog({ period, onClose }: Props) {
     try {
       const p = await previewPayrollMonth(period);
       setPreview(p);
-      setEdits(Object.fromEntries(p.rows.map((r) => [r.contractId, { checked: true, bonuses: 0, deductions: 0 }])));
+      // Keep what the admin typed for rows that are still unsaved (e.g. after a 409 and "Calculate again").
+      setEdits((prev) => Object.fromEntries(p.rows.map((r) => [r.contractId, prev[r.contractId] ?? { checked: true, bonuses: 0, deductions: 0 }])));
     } catch (e) {
       setError(errorText(t, e));
     }

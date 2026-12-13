@@ -44,6 +44,7 @@ export interface HrContract {
   endDate: string | null;
   baseSalaryGross: Num;
   agreedNet: Num;
+  costDeductionRate?: Num;
   pit2Filed: boolean;
   notes: string | null;
   employee?: Pick<HrEmployee, 'id' | 'firstName' | 'lastName'>;

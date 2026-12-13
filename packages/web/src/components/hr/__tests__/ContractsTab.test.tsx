@@ -81,4 +81,16 @@ describe('ContractsTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mutations.terminateContract.mutateAsync).toHaveBeenCalledWith({ id: 'c1', endDate: '2026-12-31' }));
   });
+  it("editing can clear the end date and set 50% author costs", async () => {
+    useContracts.mockReturnValue({ data: { data: [contract({ type: "work_contract", endDate: "2026-12-31T00:00:00.000Z" })], total: 1 }, isLoading: false });
+    render(<ContractsTab />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const form = screen.getByRole("form");
+    fireEvent.change(within(form).getByLabelText("To"), { target: { value: "" } });
+    fireEvent.change(within(form).getByLabelText("Tax-deductible costs"), { target: { value: "50" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mutations.updateContract.mutateAsync).toHaveBeenCalledWith({
+      id: "c1", data: expect.objectContaining({ endDate: null, costDeductionRate: 50 }),
+    }));
+  });
 });

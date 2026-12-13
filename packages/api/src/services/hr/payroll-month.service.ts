@@ -112,6 +112,12 @@ export class PayrollMonthService {
 
     try {
       await this.prisma.$transaction(async (tx) => {
+        // An import may have committed since the pre-check: wFirma still wins.
+        const imported = await tx.payrollRecord.findFirst({
+          where: { period, source: 'wfirma', employeeId: { in: [...new Set(data.map((d) => d.employeeId))] } },
+          select: { id: true },
+        });
+        if (imported) throw new HrWfirmaRecordError();
         for (const d of data) await tx.payrollRecord.create({ data: d });
       }, { timeout: 60_000, maxWait: 10_000 });
     } catch (error) {

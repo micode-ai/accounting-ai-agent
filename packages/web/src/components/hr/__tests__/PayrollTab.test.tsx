@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import { PayrollTab } from '../PayrollTab';
 
-let mockRows: any[] = [];
+let mockRows: Record<string, unknown>[] = [];
 let mockEmployeesTotal = 3;
 const usePayroll = jest.fn();
 const mutations = {
@@ -94,5 +94,11 @@ describe('PayrollTab', () => {
     mockEmployeesTotal = 0;
     render(<PayrollTab onNavigate={jest.fn()} linkedEmployeeId={null} role="admin" />);
     expect(screen.getByText(/No payroll yet\. Add an employee/)).toBeInTheDocument();
+  });
+  it("the default month is the local calendar month", () => {
+    jest.useFakeTimers().setSystemTime(new Date(2026, 11, 1, 0, 30));
+    render(<PayrollTab onNavigate={jest.fn()} linkedEmployeeId={null} role="admin" />);
+    expect(usePayroll).toHaveBeenCalledWith(expect.objectContaining({ period: "2026-12" }));
+    jest.useRealTimers();
   });
 });

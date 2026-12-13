@@ -73,4 +73,22 @@ describe('CalculateMonthDialog', () => {
     render(<CalculateMonthDialog period="2026-12" onClose={jest.fn()} />);
     expect(await screen.findByText('Nothing to calculate for this month.')).toBeInTheDocument();
   });
+  it("Calculate again after a 409 keeps the bonus typed for a row that is still unsaved", async () => {
+    saveBatch.mutateAsync.mockRejectedValue(Object.assign(new Error("x"), { code: "already_saved", statusCode: 409 }));
+    render(<CalculateMonthDialog period="2026-12" onClose={jest.fn()} />);
+    await screen.findByText("Anna Nowak");
+    fireEvent.change(screen.getByLabelText("Bonus Anna Nowak"), { target: { value: "300" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save 2 rows" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Calculate again" }));
+    await waitFor(() => expect(previewPayrollMonth).toHaveBeenCalledTimes(2));
+    expect(await screen.findByLabelText("Bonus Anna Nowak")).toHaveValue(300);
+  });
+
+  it("a batch for a contract that disappeared shows its own message", async () => {
+    saveBatch.mutateAsync.mockRejectedValue(Object.assign(new Error("x"), { code: "hr_contract_not_found", statusCode: 404 }));
+    render(<CalculateMonthDialog period="2026-12" onClose={jest.fn()} />);
+    await screen.findByText("Anna Nowak");
+    fireEvent.click(screen.getByRole("button", { name: "Save 2 rows" }));
+    expect(await screen.findByText(/no longer available/)).toBeInTheDocument();
+  });
 });

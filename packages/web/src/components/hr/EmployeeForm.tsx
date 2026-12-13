@@ -24,6 +24,7 @@ export function EmployeeForm({ employee, canLink, onDone }: Props) {
   const [vacation, setVacation] = useState<string>(employee?.vacationEntitlementDays ? String(employee.vacationEntitlementDays) : '');
   const [linkEmail, setLinkEmail] = useState('');
   const [suggestion, setSuggestion] = useState<string | null>(null);
+  const [linked, setLinked] = useState<string | null | undefined>(undefined); // undefined = unchanged in this form
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -34,8 +35,9 @@ export function EmployeeForm({ employee, canLink, onDone }: Props) {
   const save = async () => {
     setError(null);
     const data: Partial<HrEmployee> = {
-      ...Object.fromEntries(FIELDS.map((f) => [f, form[f].trim() || undefined])),
-      ...(hiredAt ? { hiredAt } : {}),
+      // On edit an emptied input clears the field (null); on create it is simply left out.
+      ...Object.fromEntries(FIELDS.map((f) => [f, form[f].trim() || (employee ? null : undefined)])),
+      ...(hiredAt ? { hiredAt } : employee ? { hiredAt: null } : {}),
       vacationEntitlementDays: vacation ? (Number(vacation) as 20 | 26) : null,
     };
     try {
@@ -52,6 +54,8 @@ export function EmployeeForm({ employee, canLink, onDone }: Props) {
     setError(null);
     try {
       await updateEmployee.mutateAsync({ id: employee.id, data: { linkedUserEmail: email } });
+      setLinked(email);
+      setLinkEmail('');
     } catch (e) {
       setError(errorText(t, e));
     }
@@ -85,7 +89,8 @@ export function EmployeeForm({ employee, canLink, onDone }: Props) {
 
       {employee && canLink && (
         <div className="border-t border-gray-100 dark:border-gray-700 pt-3 space-y-2 text-sm">
-          {employee.linkedUserId && (
+          {linked && <p className="text-green-700 dark:text-green-300">{fill(t.employees.linkedTo, { email: linked })}</p>}
+          {(linked ?? (linked === undefined && employee.linkedUserId)) && (
             <button className="text-gray-600 underline" onClick={() => void link(null)}>{t.employees.unlink}</button>
           )}
           {suggestion && (

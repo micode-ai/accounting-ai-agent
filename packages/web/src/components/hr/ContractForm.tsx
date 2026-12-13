@@ -25,6 +25,7 @@ export function ContractForm({ contract, onDone }: Props) {
   const [salary, setSalary] = useState(contract?.baseSalaryGross != null ? String(contract.baseSalaryGross) : '');
   const [pit2, setPit2] = useState(contract?.pit2Filed ?? true);
   const [notes, setNotes] = useState(contract?.notes ?? '');
+  const [cost, setCost] = useState(contract?.costDeductionRate != null ? String(Number(contract.costDeductionRate)) : '');
   const [error, setError] = useState<string | null>(null);
 
   const save = async (e: React.FormEvent) => {
@@ -32,11 +33,15 @@ export function ContractForm({ contract, onDone }: Props) {
     setError(null);
     try {
       if (wfirma && contract) {
-        await updateContract.mutateAsync({ id: contract.id, data: { pit2Filed: pit2, notes } });
+        await updateContract.mutateAsync({ id: contract.id, data: { pit2Filed: pit2, notes: notes || null } });
       } else {
         const data = {
-          employeeId, type, startDate, ...(endDate ? { endDate } : {}),
-          baseSalaryGross: Number(salary), pit2Filed: pit2, ...(notes ? { notes } : {}),
+          employeeId, type, startDate,
+          // On edit an emptied date or note clears it; on create it is left out.
+          ...(endDate ? { endDate } : contract ? { endDate: null } : {}),
+          baseSalaryGross: Number(salary), pit2Filed: pit2,
+          ...(notes ? { notes } : contract ? { notes: null } : {}),
+          ...(cost ? { costDeductionRate: Number(cost) } : contract ? { costDeductionRate: null } : {}),
         };
         if (contract) await updateContract.mutateAsync({ id: contract.id, data });
         else await createContract.mutateAsync({ ...data, status: 'active' });
@@ -81,6 +86,16 @@ export function ContractForm({ contract, onDone }: Props) {
             <input type="number" min={0} step="0.01" className={input} aria-label={t.contracts.baseSalary} value={salary}
               onChange={(e) => setSalary(e.target.value)} />
           </label>
+          {(type === 'mandate_contract' || type === 'work_contract') && (
+            <label className="text-sm">
+              <span className="block text-gray-600 dark:text-gray-300">{t.contracts.costDeduction}</span>
+              <select className={input} aria-label={t.contracts.costDeduction} value={cost} onChange={(e) => setCost(e.target.value)}>
+                <option value="">{t.contracts.costDefault}</option>
+                <option value="20">{t.contracts.cost20}</option>
+                <option value="50">{t.contracts.cost50}</option>
+              </select>
+            </label>
+          )}
         </div>
       )}
       <label className="flex items-center gap-2 text-sm">

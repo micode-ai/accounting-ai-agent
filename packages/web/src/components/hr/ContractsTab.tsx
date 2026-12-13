@@ -7,6 +7,7 @@ import { useHrT, errorText } from './i18n';
 import { formatPln } from './money';
 import { formatDate } from './payroll-cells';
 import { ContractForm } from './ContractForm';
+import { ShownOf } from './ShownOf';
 
 const STATUSES: ContractStatus[] = ['draft', 'active', 'terminated', 'expired'];
 
@@ -51,6 +52,7 @@ export function ContractsTab() {
         <button className="px-3 py-2 text-sm rounded-md bg-blue-600 text-white" onClick={() => setEditing('new')}>{t.contracts.add}</button>
       </div>
       {error && <p className="text-sm text-red-600">{error}</p>}
+      <ShownOf shown={rows.length} total={data?.total ?? 0} />
       {editing && <ContractForm contract={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />}
 
       {isLoading ? <p className="text-sm text-gray-500">{t.loading}</p> : rows.length === 0 ? (

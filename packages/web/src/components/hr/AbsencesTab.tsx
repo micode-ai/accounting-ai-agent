@@ -6,6 +6,7 @@ import type { HrAbsence } from '@/types/hr.types';
 import { useHrT, fill, errorText } from './i18n';
 import { formatDate } from './payroll-cells';
 import { AbsenceForm } from './AbsenceForm';
+import { ShownOf } from './ShownOf';
 
 /** Absences for a year, the add/edit form and the selected employee's vacation balance. */
 export function AbsencesTab() {
@@ -52,6 +53,7 @@ export function AbsencesTab() {
         </div>
       )}
 
+      <ShownOf shown={rows.length} total={data?.total ?? 0} />
       {editing && <AbsenceForm absence={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />}
 
       {isLoading ? <p className="text-sm text-gray-500">{t.loading}</p> : rows.length === 0 ? (

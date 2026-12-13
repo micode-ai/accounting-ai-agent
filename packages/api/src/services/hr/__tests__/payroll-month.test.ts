@@ -16,7 +16,7 @@ const contract = (o: Record<string, unknown> = {}) => ({
 });
 
 function makePrisma(contracts: unknown[], payrolls: unknown[] = []) {
-  const tx = { payrollRecord: { create: jest.fn().mockResolvedValue({}) } };
+  const tx = { payrollRecord: { create: jest.fn().mockResolvedValue({}), findFirst: jest.fn().mockResolvedValue(null) } };
   const prisma: any = {
     employmentContract: {
       findMany: jest.fn().mockResolvedValue(contracts),

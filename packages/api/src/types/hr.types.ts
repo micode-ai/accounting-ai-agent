@@ -59,6 +59,18 @@ export const CreateEmployeeSchema = z.object({
 });
 
 export const UpdateEmployeeSchema = CreateEmployeeSchema.partial().extend({
+  // null clears an optional field (the web form sends null for an emptied input)
+  pesel: z.string().nullable().optional(),
+  nip: z.string().nullable().optional(),
+  phone: z.string().nullable().optional(),
+  street: z.string().nullable().optional(),
+  city: z.string().nullable().optional(),
+  zip: z.string().nullable().optional(),
+  bankAccount: z.string().nullable().optional(),
+  taxOffice: z.string().nullable().optional(),
+  notes: z.string().nullable().optional(),
+  email: z.string().email().nullable().optional().or(z.literal('')),
+  hiredAt: z.coerce.date().nullable().optional(),
   /** Organization member this card describes (admin only); null unlinks. */
   linkedUserId: z.string().uuid().nullable().optional(),
 });
@@ -124,6 +136,9 @@ export const CreateContractSchema = z.object({
 });
 
 export const UpdateContractSchema = CreateContractSchema.partial().extend({
+  endDate: z.coerce.date().nullable().optional(),
+  notes: z.string().nullable().optional(),
+  costDeductionRate: z.number().min(0).max(100).nullable().optional(),
   employeeId: z.string().uuid().optional(),
 });
 

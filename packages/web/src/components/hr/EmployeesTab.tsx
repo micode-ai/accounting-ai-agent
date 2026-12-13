@@ -6,6 +6,7 @@ import { downloadEmployeesCsv } from '@/lib/api/hr';
 import type { HrEmployee } from '@/types/hr.types';
 import { useHrT, errorText } from './i18n';
 import { EmployeeForm } from './EmployeeForm';
+import { ShownOf } from './ShownOf';
 
 const maskPesel = (p: string | null) => (p ? `${'•'.repeat(Math.max(0, p.length - 4))}${p.slice(-4)}` : '');
 
@@ -57,6 +58,7 @@ export function EmployeesTab({ role }: { role?: string }) {
         <button className={btn} onClick={() => void exportCsv()}>{t.employees.exportCsv}</button>
       </div>
       {error && <p className="text-sm text-red-600">{error}</p>}
+      <ShownOf shown={data?.data.length ?? 0} total={data?.total ?? 0} />
 
       {editing && (
         <EmployeeForm employee={editing === 'new' ? null : editing} canLink={canLink} onDone={() => setEditing(null)} />
