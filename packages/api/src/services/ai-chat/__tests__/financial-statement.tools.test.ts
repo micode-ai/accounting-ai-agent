@@ -194,6 +194,9 @@ describe('get_current_result', () => {
     const out = norm(await tools('pl', '2026-12-12T10:00:00Z').get_current_result.invoke({}));
     expect(out).toContain(pl.interimNone.replace('{year}', '2026'));
     expect(out).toContain(pl.interimHowTo);
+    // Still answers: tells the model to fall back to the document-based estimate.
+    expect(out).toContain('call get_financial_summary for 2026');
+    expect(out).toContain('not the accounting result');
   });
 
   test('default year follows Warsaw time', async () => {

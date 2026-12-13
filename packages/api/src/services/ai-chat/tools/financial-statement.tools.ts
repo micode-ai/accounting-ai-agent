@@ -30,6 +30,13 @@ export const FINANCIAL_STATEMENT_TOOL_NAMES = [
 const SOURCE_NOTE =
   "Data comes from the e-sprawozdanie finansowe XML the user uploaded; the wFirma API cannot provide RZiS (income statement) or bilans (balance sheet). If nothing is stored, tell the user to upload the XML via the paperclip -> \"Sprawozdanie finansowe (XML)\" in the chat.";
 
+/**
+ * Instruction appended when no interim RZiS is stored: the user still gets an
+ * answer, as a clearly labelled estimate from wFirma documents.
+ */
+export const NO_INTERIM_FALLBACK =
+  "No interim RZiS, so give the user an estimate instead of only the steps: call get_financial_summary for {year} and report net sales minus booked expenses from wFirma documents. Say clearly that it is an estimate, not the accounting result (payroll, depreciation, ZUS and manual postings are not included), and never report taxes or ZUS as unpaid. Then offer the steps below for the exact result. If get_financial_summary is not available (wFirma not connected), give only the steps.";
+
 /** Statements of more than one company (distinct NIP) cannot be mixed without an explicit choice. */
 function companyChoice(rows: StatementSummary[], locale: Locale): string | null {
   const companies = new Map<string, string>();
@@ -130,7 +137,13 @@ export function createFinancialStatementTools(
         const today = now();
         const fiscalYear = year ?? Number(warsawToday(today).slice(0, 4));
         const statement = await service.getLatestInterim(userId, fiscalYear, nip || undefined);
-        if (!statement) return `${t.interimNone.replace('{year}', String(fiscalYear))}\n\n${t.interimHowTo}`;
+        if (!statement) {
+          return [
+            t.interimNone.replace('{year}', String(fiscalYear)),
+            NO_INTERIM_FALLBACK.replace('{year}', String(fiscalYear)),
+            t.interimHowTo,
+          ].join('\n\n');
+        }
         const lines = statement.parsed.incomeStatement?.children;
         const payroll = payrollEstimate(
           statement.periodTo,
@@ -145,7 +158,7 @@ export function createFinancialStatementTools(
     {
       name: FINANCIAL_STATEMENT_TOOL_NAMES[3],
       description:
-        'Year-to-date profit or loss from the newest interim RZiS (wFirma XLSX export) the user uploaded: net result and main lines, the same period last year, and the as-of date. THE tool for "am I in profit or loss now", "how much did I earn this year", "jaki mam wynik w tym roku", "ile zarobiłem", "я в плюсе или в минусе", "сколько я заработал". It uses only the uploaded wFirma interim RZiS; never estimate the result from invoices or expenses. Always repeat the as-of date and the caveat about unposted documents; if the result says the data is old or missing, pass on the export steps.',
+        'Year-to-date profit or loss from the newest interim RZiS (wFirma XLSX export) the user uploaded: net result and main lines, the same period last year, and the as-of date. THE tool for "am I in profit or loss now", "how much did I earn this year", "jaki mam wynik w tym roku", "ile zarobiłem", "я в плюсе или в минусе", "сколько я заработал". It uses only the uploaded wFirma interim RZiS; if none is uploaded, follow its result and give the get_financial_summary estimate, labelled as an estimate. Always repeat the as-of date and the caveat about unposted documents; if the result says the data is old or missing, pass on the export steps.',
       schema: z.object({
         year: z.number().int().min(2000).max(2100).nullable().optional().describe('Fiscal year; default is the current year'),
         nip: z.string().nullable().optional().describe('Company NIP, only if several companies have statements'),
