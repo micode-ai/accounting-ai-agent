@@ -54,6 +54,7 @@ const TOOL_CATEGORIES: Record<string, string> = {
   get_expense_details: 'expenses',
   get_financial_summary: 'financial',
   estimate_year_result: 'financial',
+  get_salary_costs: 'financial',
   get_company_info: 'company',
   get_employees: 'hr',
   get_employee_details: 'hr',

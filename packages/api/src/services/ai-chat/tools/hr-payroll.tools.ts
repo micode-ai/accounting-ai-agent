@@ -245,6 +245,10 @@ export function createDeletePayrollRecordTool(
   );
 }
 
+/** Appended to an empty payroll list so the model does not read it as "nothing was paid". */
+const EMPTY_PAYROLL_NOTE =
+  'Note: this tool shows only payroll saved in this app (HR module). An empty list does not mean that no salaries were paid; for salary totals call get_salary_costs.';
+
 export function createGetPayrollRecordsTool(
   hrService: HRService,
   userId: string,
@@ -278,7 +282,8 @@ export function createGetPayrollRecordsTool(
 
         logger.info('Fetched payroll records for AI tool', { count: result.data.length, total: result.total });
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return formatPayrollRecords(result.data as any, locale);
+        const text = formatPayrollRecords(result.data as any, locale);
+        return result.data.length ? text : `${text}\n\n${EMPTY_PAYROLL_NOTE}`;
       } catch (error) {
         logger.error('Failed to get payroll records', { error });
         const t = getHRTranslations(locale);
@@ -287,7 +292,7 @@ export function createGetPayrollRecordsTool(
     },
     {
       name: 'get_payroll_records',
-      description: 'Get list of saved payroll records. Can filter by employee, specific period, or period range. Shows gross, net amounts and payment status.',
+      description: 'Get list of payroll records saved in this app (HR module): only payroll saved in this app, not salaries booked in wFirma or the accounts. Can filter by employee, specific period, or period range. Shows gross, net amounts and payment status. For "how much did I pay in salaries" or board remuneration under uchwała use get_salary_costs.',
       schema: z.object({
         employeeId: z.string().nullable().optional().describe('Filter by employee ID (UUID)'),
         period: z.string().nullable().optional().describe('Filter by exact period (YYYY-MM format)'),
