@@ -1,0 +1,115 @@
+/**
+ * Real data sources for the year result orchestrator.
+ */
+
+import type { PrismaClient } from '@prisma/client';
+import type { CredentialsService } from '../credentials.service';
+import type { FinancialStatementService } from '../financial-statements/financial-statement.service';
+import type { WFirmaCacheService } from '../wfirma-cache.service';
+import type { WFirmaIntegrationService } from '../wfirma';
+import type { FinancialData } from '../../types/wfirma.types';
+import type { YearResultSources } from './year-result.service';
+
+export interface YearResultSourceDeps {
+  statements: Pick<FinancialStatementService, 'getLatestInterim'>;
+  credentials: Pick<CredentialsService, 'getWFirmaCredentials'>;
+  wfirmaFor(userId: string): Promise<Pick<WFirmaIntegrationService, 'getTaxRegisters' | 'getFinancialData'>>;
+  cache: Pick<WFirmaCacheService, 'getCachedData' | 'cacheData'>;
+  prisma: {
+    kSeFInvoiceStatus: Pick<PrismaClient['kSeFInvoiceStatus'], 'findMany'>;
+    aiBudgetExpense: Pick<PrismaClient['aiBudgetExpense'], 'findMany'>;
+  };
+  /** The AI Budget company account; null when AI Budget is not configured or connected. */
+  companyAccount(userId: string): Promise<{ id: string } | null>;
+  /** Usage tracking for a real wFirma request. */
+  onWFirmaCall?(userId: string): Promise<void>;
+}
+
+/** KSeF statuses that mean the invoice exists in KSeF. */
+const KSEF_COUNTED_STATUSES = ['sent', 'accepted', 'completed'] as const;
+
+const yearRange = (year: number) => ({
+  gte: new Date(`${year}-01-01T00:00:00Z`),
+  lt: new Date(`${year + 1}-01-01T00:00:00Z`),
+});
+
+const num = (v: unknown) => Number(v ?? 0) || 0;
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+export function createYearResultSources(deps: YearResultSourceDeps): YearResultSources {
+  const tracked = async (userId: string) => {
+    await deps.onWFirmaCall?.(userId);
+    return deps.wfirmaFor(userId);
+  };
+
+  return {
+    async interim(userId, year) {
+      const s = await deps.statements.getLatestInterim(userId, year);
+      if (!s) return null;
+      return { netResult: s.metrics.netResult, revenue: s.metrics.revenue, periodTo: s.periodTo };
+    },
+
+    async wfirmaConnected(userId) {
+      // Not the presence of a service: the factory falls back to an env-configured default account.
+      return (await deps.credentials.getWFirmaCredentials(userId)) !== null;
+    },
+
+    async kpir(userId, year) {
+      const wf = await tracked(userId);
+      const { sums } = await wf.getTaxRegisters({ year });
+      return sums.reduce(
+        (acc, s) => ({ income: acc.income + num(s.income), expense: acc.expense + num(s.expense) }),
+        { income: 0, expense: 0 },
+      );
+    },
+
+    async documents(userId, year) {
+      const key = `financial_v2_${year}`;
+      const cached = await deps.cache.getCachedData<FinancialData>(userId, 'financial', key);
+      if (cached) return { revenue: cached.revenue, expenses: cached.expenses };
+      const wf = await tracked(userId);
+      const data = await wf.getFinancialData(year);
+      await deps.cache.cacheData(userId, 'financial', key, data);
+      return { revenue: data.revenue, expenses: data.expenses };
+    },
+
+    async ksef(userId, year) {
+      const rows = await deps.prisma.kSeFInvoiceStatus.findMany({
+        where: { userId, invoiceDate: yearRange(year), status: { in: [...KSEF_COUNTED_STATUSES] } },
+        select: { direction: true, totalGross: true },
+      });
+      const totals = { salesGross: 0, salesCount: 0, purchasesGross: 0, purchasesCount: 0 };
+      for (const r of rows) {
+        if (r.direction === 'received') {
+          totals.purchasesGross += num(r.totalGross);
+          totals.purchasesCount++;
+        } else {
+          totals.salesGross += num(r.totalGross);
+          totals.salesCount++;
+        }
+      }
+      return { ...totals, salesGross: round2(totals.salesGross), purchasesGross: round2(totals.purchasesGross) };
+    },
+
+    async companyExpenses(userId, year) {
+      const account = await deps.companyAccount(userId);
+      if (!account) return null;
+      const rows = await deps.prisma.aiBudgetExpense.findMany({
+        where: { accountId: account.id, date: yearRange(year), isDebt: false, isSplitReceivable: false },
+        select: { amount: true, currency: true },
+      });
+      let totalPln = 0;
+      let count = 0;
+      const other = new Set<string>();
+      for (const r of rows) {
+        if (r.currency === 'PLN') {
+          totalPln += num(r.amount);
+          count++;
+        } else {
+          other.add(r.currency);
+        }
+      }
+      return { totalPln: round2(totalPln), count, otherCurrencies: [...other].sort() };
+    },
+  };
+}
