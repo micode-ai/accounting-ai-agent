@@ -1978,7 +1978,43 @@
       "contracts": "Umowy",
       "absences": "Nieobecności",
       "import": "Import",
-      "mine": "Moje paski"
+      "mine": "Moje paski",
+      "checks": "Kontrole"
+    },
+    "checks": {
+      "empty": "Nic do sprawdzenia",
+      "dismiss": "Sprawdzone, wszystko w porządku",
+      "mute": "Nie porównuj tego pracownika",
+      "unmute": "Porównuj ponownie",
+      "open": "Otwórz",
+      "mutedTitle": "Bez porównania z naszym wyliczeniem",
+      "banner": "Kontrole w tym miesiącu: {n}",
+      "urgent": "Pilne",
+      "ourRow": "nasze wyliczenie",
+      "list": "lista {list}",
+      "wfirmaVsOurs": "{field}: wFirma {a} / nasze {b}",
+      "change": "{field}: {a} → {b}",
+      "jump": "brutto bez premii: {a} → {b}",
+      "stale": "status wypłat z {date}: wgraj świeży plik Pozycje",
+      "staleNever": "brak pliku listy płac za ten miesiąc: wgraj Pozycje",
+      "rows": "niewypłacone wiersze: {n}",
+      "held": "wiersze czekające na Ciebie: {n}",
+      "types": {
+        "reconciliation": "Kwoty z wFirmy różnią się od naszego wyliczenia",
+        "missing_month": "Brak listy płac za miesiąc",
+        "unknown_person": "Import czeka na potwierdzenie osób",
+        "gross_jump": "Brutto zmieniło się o ponad 20%",
+        "unpaid": "Wynagrodzenie niewypłacone do 10.",
+        "unpaid_stale": "Status wypłat jest nieaktualny",
+        "reimport_changed": "Ponowny import zmienił kwoty"
+      },
+      "fields": {
+        "gross": "brutto",
+        "net": "netto",
+        "tax": "podatek",
+        "zusEmployee": "ZUS pracownika",
+        "zusEmployer": "ZUS pracodawcy"
+      }
     },
     "askAdmin": "Twoja karta pracownika nie jest jeszcze połączona z Twoim kontem. Poproś administratora organizacji o jej połączenie.",
     "loading": "Ładowanie…",

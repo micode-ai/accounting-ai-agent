@@ -2,8 +2,7 @@ import { apiClient } from './api-client';
 import { API_ENDPOINTS } from './endpoints';
 import type {
   ConfirmImportPayload, HrAbsence, HrAccessInfo, HrContract, HrEmployee, HrImportItem, HrImportResult, HrPayrollRow,
-  MonthPreview, Paged, VacationBalance,
-} from '@/types/hr.types';
+  MonthPreview, Paged, VacationBalance, HrChecksResult } from '@/types/hr.types';
 
 import { uploadHrImport as uploadFile } from './hr-import';
 
@@ -54,6 +53,13 @@ export const fetchVacationBalance = (employeeId: string, year: number) =>
 
 /** Upload of a wFirma HR file; the server also returns the summary and the held rows. */
 export const uploadHrImport = (file: File, locale: string) => uploadFile(file, locale) as Promise<HrImportResult>;
+
+// Payroll checks (admin only)
+export const fetchHrChecks = () => apiClient.get<HrChecksResult>(H.CHECKS);
+export const dismissHrCheck = (key: string) => apiClient.post<unknown>(H.CHECK_DISMISS(key), {}, W);
+export const undismissHrCheck = (key: string) => apiClient.delete<unknown>(H.CHECK_DISMISS(key), W);
+export const muteReconciliation = (employeeId: string) => apiClient.post<unknown>(H.CHECK_MUTE(employeeId), {}, W);
+export const unmuteReconciliation = (employeeId: string) => apiClient.delete<unknown>(H.CHECK_MUTE(employeeId), W);
 
 export const fetchHrImports = () => apiClient.get<HrImportItem[]>(H.IMPORTS);
 export const confirmHrImport = (id: string, payload: ConfirmImportPayload) =>

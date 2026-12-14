@@ -29,12 +29,20 @@ export const useVacationBalance = (employeeId: string | null | undefined, year: 
 
 export const useHrImports = () => useQuery({ queryKey: [KEY, 'imports'], queryFn: api.fetchHrImports });
 
+/** Payroll checks; only admins and JDG owners may load them. */
+export const useHrChecks = (enabled = true) =>
+  useQuery({ queryKey: [KEY, 'checks'], queryFn: api.fetchHrChecks, enabled, staleTime: 30_000 });
+
 /** All HR writes; each invalidates every HR query (lists are small and interdependent). */
 export function useHrMutations() {
   const qc = useQueryClient();
   const onSuccess = () => qc.invalidateQueries({ queryKey: [KEY] });
   const m = <A, R>(fn: (a: A) => Promise<R>) => useMutation({ mutationFn: fn, onSuccess }); // eslint-disable-line react-hooks/rules-of-hooks
   return {
+    dismissCheck: m((key: string) => api.dismissHrCheck(key)),
+    undismissCheck: m((key: string) => api.undismissHrCheck(key)),
+    muteReconciliation: m((employeeId: string) => api.muteReconciliation(employeeId)),
+    unmuteReconciliation: m((employeeId: string) => api.unmuteReconciliation(employeeId)),
     markPaid: m(({ id, paid }: { id: string; paid: boolean }) => api.markPayrollPaid(id, paid)),
     deletePayroll: m((id: string) => api.deletePayroll(id)),
     saveBatch: m(({ period, rows }: { period: string; rows: { contractId: string; bonuses?: number; deductions?: number }[] }) =>

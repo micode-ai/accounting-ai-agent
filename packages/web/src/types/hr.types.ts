@@ -162,3 +162,33 @@ export interface ConfirmImportPayload {
   create?: number[];
   skip?: number[];
 }
+
+export type HrCheckType = 'reconciliation' | 'missing_month' | 'unknown_person' | 'gross_jump' | 'unpaid' | 'unpaid_stale' | 'reimport_changed';
+export type HrCheckField = 'gross' | 'net' | 'tax' | 'zusEmployee' | 'zusEmployer';
+
+/** A payroll check from GET /api/hr/checks (admin only). */
+export interface HrCheckItem {
+  key: string;
+  type: HrCheckType;
+  severity: 'urgent' | 'normal';
+  employeeId: string | null;
+  employeeName: string | null;
+  contractId: string | null;
+  period: string | null;
+  importId: string | null;
+  payrollRecordId: string | null;
+  mismatches?: { field: HrCheckField; wfirma: number; ours: number }[];
+  changes?: { field: HrCheckField; before: number | null; after: number | null }[];
+  grossPrev?: number;
+  grossNow?: number;
+  list?: string;
+  asOf?: string | null;
+  rows?: number;
+  held?: number;
+}
+
+export interface HrChecksResult {
+  items: HrCheckItem[];
+  counts: { urgent: number; normal: number };
+  muted: { employeeId: string; name: string }[];
+}
