@@ -43,11 +43,11 @@ const viewOpts = (call = 0) => (buildPayslipView as jest.Mock).mock.calls[call][
 beforeEach(() => jest.clearAllMocks());
 
 describe('PayslipService downloads', () => {
-  it('single loads the record within historyWhere', async () => {
+  it("single loads the record within visibleHistoryWhere", async () => {
     const p = makePrisma();
     await svcOf(p).single(admin, ID);
     expect(p.payrollRecord.findFirst).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: ID, employee: admin.historyWhere },
+      where: { id: ID, employee: admin.visibleHistoryWhere },
       include: { employee: true, contract: true },
     }));
   });

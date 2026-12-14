@@ -22,6 +22,8 @@ export interface HrAccess {
   aggregateWhere: Prisma.EmployeeWhereInput;
   /** Like aggregateWhere but keeps deleted employees: past payroll still counts in yearly totals. */
   historyWhere: Prisma.EmployeeWhereInput;
+  /** Like employeeWhere but keeps deleted employees: every card whose payslip the caller may read (personal ones included). */
+  visibleHistoryWhere: Prisma.EmployeeWhereInput;
   canCreate: boolean;
   createData: { userId: string; organizationId: string | null };
   canWrite(employee: { userId: string | null; organizationId: string | null }): boolean;
@@ -66,6 +68,7 @@ export function buildHrAccess(userId: string, scope: DataScope): HrAccess {
       employeeWhere: { deletedAt: null, ...personal },
       aggregateWhere: { deletedAt: null, ...personal },
       historyWhere: { ...personal },
+      visibleHistoryWhere: { ...personal },
       canCreate: true,
       createData: { userId, organizationId: null },
       canWrite: ownsPersonal,
@@ -81,6 +84,7 @@ export function buildHrAccess(userId: string, scope: DataScope): HrAccess {
       employeeWhere: { deletedAt: null, OR: [{ organizationId: orgId }, personal] },
       aggregateWhere: { deletedAt: null, organizationId: orgId },
       historyWhere: { organizationId: orgId },
+      visibleHistoryWhere: { OR: [{ organizationId: orgId }, personal] },
       canCreate: true,
       createData: { userId, organizationId: orgId },
       canWrite: (e) => e.organizationId === orgId || ownsPersonal(e),
@@ -94,6 +98,7 @@ export function buildHrAccess(userId: string, scope: DataScope): HrAccess {
     employeeWhere: { deletedAt: null, OR: [{ organizationId: orgId, linkedUserId: userId }, personal] },
     aggregateWhere: { deletedAt: null, organizationId: orgId, linkedUserId: userId },
     historyWhere: { organizationId: orgId, linkedUserId: userId },
+    visibleHistoryWhere: { OR: [{ organizationId: orgId, linkedUserId: userId }, personal] },
     canCreate: false,
     createData: { userId, organizationId: orgId },
     canWrite: ownsPersonal,

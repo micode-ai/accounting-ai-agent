@@ -68,10 +68,10 @@ export class PayslipService {
     return { name, nip, nipInvalid: !!ksef?.ksefNip && nip === null };
   }
 
-  /** One payslip; history scope, so payroll of former employees stays downloadable. Not visible = not found. */
+  /** One payslip; every card the caller can see, former ones included (payroll of former employees stays downloadable). Not visible = not found. */
   async single(access: HrAccess, recordId: string): Promise<PayslipFile> {
     const record = (await this.prisma.payrollRecord.findFirst({
-      where: { id: recordId, employee: access.historyWhere },
+      where: { id: recordId, employee: access.visibleHistoryWhere },
       include: { employee: true, contract: true },
     })) as unknown as LoadedRecord | null;
     if (!record) throw new PayslipError('hr_payslip_not_found');
