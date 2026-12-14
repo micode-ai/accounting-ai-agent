@@ -4,53 +4,11 @@
  */
 
 import type { CheckSnapshot, HrCheckItem } from './types';
-import { monthsBetween, overlapsMonth, payoutDeadline, periodOf, prevPeriod } from './periods';
+import { monthsBetween, payoutDeadline, periodOf, prevPeriod } from './periods';
+import { CheckContext, MONTHLY_TYPES, monthKey, type Row } from './detector-context';
+import { reconcileItems } from './reconcile';
 
-const MONTHLY_TYPES = new Set(['employment', 'mandate_contract', 'board_resolution']);
-const SICK_TYPES = new Set(['sick_leave', 'maternity']);
 const JUMP_RATIO = 0.2;
-
-type Row = CheckSnapshot['payrolls'][number];
-type Contract = CheckSnapshot['contracts'][number];
-
-export class CheckContext {
-  readonly names = new Map<string, string>();
-  readonly deleted = new Set<string>();
-  readonly contracts = new Map<string, Contract>();
-  /** employee|contract|period → rows */
-  readonly byMonth = new Map<string, Row[]>();
-
-  constructor(readonly s: CheckSnapshot) {
-    for (const e of s.employees) {
-      this.names.set(e.id, `${e.firstName} ${e.lastName}`.trim());
-      if (e.deleted) this.deleted.add(e.id);
-    }
-    for (const c of s.contracts) this.contracts.set(c.id, c);
-    for (const r of s.payrolls) {
-      const k = monthKey(r.employeeId, r.contractId, r.period);
-      const list = this.byMonth.get(k);
-      if (list) list.push(r);
-      else this.byMonth.set(k, [r]);
-    }
-  }
-
-  base(type: HrCheckItem['type'], severity: HrCheckItem['severity'], key: string, p: Partial<HrCheckItem> = {}): HrCheckItem {
-    const employeeId = p.employeeId ?? null;
-    return {
-      key, type, severity,
-      employeeId,
-      employeeName: employeeId ? this.names.get(employeeId) ?? null : null,
-      contractId: null, period: null, importId: null, payrollRecordId: null,
-      ...p,
-    };
-  }
-
-  sickIn(employeeId: string, period: string): boolean {
-    return this.s.absences.some((a) => a.employeeId === employeeId && SICK_TYPES.has(a.type) && overlapsMonth(a.startDate, a.endDate, period));
-  }
-}
-
-export const monthKey = (employeeId: string, contractId: string, period: string) => `${employeeId}|${contractId}|${period}`;
 
 /** The latest period whose payout deadline has passed. */
 function lastDuePeriod(today: Date): string {
@@ -122,5 +80,5 @@ export function sortItems(items: HrCheckItem[]): HrCheckItem[] {
 
 export function detectChecks(s: CheckSnapshot): HrCheckItem[] {
   const ctx = new CheckContext(s);
-  return sortItems([...missingMonths(ctx), ...unknownPeople(ctx), ...grossJumps(ctx)]);
+  return sortItems([...missingMonths(ctx), ...unknownPeople(ctx), ...grossJumps(ctx), ...reconcileItems(s, ctx)]);
 }

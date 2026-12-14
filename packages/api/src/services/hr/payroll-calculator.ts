@@ -21,6 +21,7 @@
  */
 
 import { TaxConfig } from './tax-config';
+import type { PaymentType } from '@prisma/client';
 
 // ---------------------------------------------------------------------------
 // Result interface
@@ -481,6 +482,34 @@ export function calculateBoardResolutionPayroll(
  * @param config  - Tax configuration
  * @returns Full payroll breakdown
  */
+/**
+ * One month for a contract type: the dispatch shared by our payroll calculation and the
+ * reconciliation check. `ytd` is what was earned at this payer since 1 January, before this month.
+ */
+export function calculateForContract(
+  type: PaymentType,
+  gross: number,
+  config: TaxConfig,
+  costRate: number,
+  pit2: boolean,
+  ytd: { income: number; taxBase: number },
+): PayrollCalculation {
+  switch (type) {
+    case 'employment':
+      return calculateEmploymentPayroll(gross, config, ytd.income, { ytdTaxBase: ytd.taxBase, pit2 });
+    case 'mandate_contract':
+      return calculateMandatePayroll(gross, config, costRate, { pit2, ytdIncome: ytd.income });
+    case 'work_contract':
+      return calculateWorkContractPayroll(gross, config, costRate, { pit2 });
+    case 'board_resolution':
+      return calculateBoardResolutionPayroll(gross, config, { pit2 });
+    case 'dividend':
+      return calculateDividendPayroll(gross, config);
+    default:
+      throw new Error(`Unsupported contract type: ${type as string}`);
+  }
+}
+
 export function calculateDividendPayroll(
   gross: number,
   config: TaxConfig,
