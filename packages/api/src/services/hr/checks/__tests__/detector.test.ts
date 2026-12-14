@@ -91,3 +91,67 @@ describe('gross jump', () => {
     expect(jumps(s(6100, { contracts: [contract({ endDate: d(2026, 11, 20) })] }))).toEqual([]);
   });
 });
+
+describe('unpaid by the 10th', () => {
+  const imp = (createdAt: Date, periods = ['2026-11']) => ({ id: 'i1', kind: 'payroll' as const, status: 'applied' as const, createdAt, periods, held: 0, changes: [] });
+  const unpaid = (x: ReturnType<typeof snap>) => detectChecks(x).filter((i) => i.type === 'unpaid' || i.type === 'unpaid_stale');
+
+  it('calculated unpaid row is urgent after the 10th', () => {
+    const r = row('2026-11', { paidAt: null });
+    expect(unpaid(snap({ payrolls: [r] }))).toEqual([expect.objectContaining({ key: `unpaid:${r.id}`, severity: 'urgent', list: '', payrollRecordId: r.id, period: '2026-11' })]);
+    expect(unpaid(snap({ today: d(2026, 12, 10), payrolls: [r] }))).toEqual([]);
+    expect(unpaid(snap({ payrolls: [{ ...r, paidAt: d(2026, 12, 9) }] }))).toEqual([]);
+  });
+
+  it('wfirma unpaid with fresh import is urgent', () => {
+    const r = row('2026-11', { paidAt: null, source: 'wfirma', externalList: '1/11/2026' });
+    expect(unpaid(snap({ today: d(2026, 12, 13), payrolls: [r], imports: [imp(d(2026, 12, 12))] })))
+      .toEqual([expect.objectContaining({ key: `unpaid:${r.id}`, severity: 'urgent', list: '1/11/2026' })]);
+  });
+
+  it('wfirma unpaid with stale import gives one nudge per month', () => {
+    const rows = [row('2026-11', { paidAt: null, source: 'wfirma', externalList: '1/11/2026' }), row('2026-11', { paidAt: null, source: 'wfirma', externalList: '2/11/2026' })];
+    expect(unpaid(snap({ payrolls: rows, imports: [imp(d(2026, 11, 30))] })))
+      .toEqual([expect.objectContaining({ key: 'unpaid_stale:2026-11', severity: 'normal', rows: 2, asOf: '2026-11-30', employeeId: null })]);
+  });
+
+  it('stale with no import at all', () => {
+    const r = row('2026-11', { paidAt: null, source: 'wfirma', externalList: '1/11/2026' });
+    expect(unpaid(snap({ payrolls: [r] }))).toEqual([expect.objectContaining({ key: 'unpaid_stale:2026-11', asOf: null })]);
+  });
+
+  it('unpaid looks back 6 months only', () => {
+    expect(unpaid(snap({ payrolls: [row('2026-04', { paidAt: null })] }))).toEqual([]);
+    expect(unpaid(snap({ payrolls: [row('2026-06', { paidAt: null })] }))).toHaveLength(1);
+  });
+
+  it('deleted employee unpaid row still flagged', () => {
+    const s = snap({ employees: [{ id: 'e1', firstName: 'Anna', lastName: 'Testowa', deleted: true }], payrolls: [row('2026-11', { paidAt: null })] });
+    expect(unpaid(s)).toHaveLength(1);
+  });
+});
+
+describe('re-import changes', () => {
+  const change = { payrollRecordId: 'px', employeeId: 'e1', period: '2026-10', before: { gross: 5000 }, after: { gross: 5200 } };
+  const imp = { id: 'i9', kind: 'payroll' as const, status: 'applied' as const, createdAt: d(2026, 12, 1), periods: ['2026-10'], held: 0, changes: [change] };
+
+  it('reimport change is urgent with before and after', () => {
+    const s = snap({ payrolls: [row('2026-10', { id: 'px', source: 'wfirma' })], imports: [imp] });
+    expect(detectChecks(s).filter((i) => i.type === 'reimport_changed')).toEqual([expect.objectContaining({
+      key: 'reimport_changed:i9:px', severity: 'urgent', importId: 'i9', payrollRecordId: 'px', employeeId: 'e1', period: '2026-10',
+      changes: [{ field: 'gross', before: 5000, after: 5200 }],
+    })]);
+  });
+
+  it('reimport change for a deleted payroll row is dropped', () => {
+    expect(detectChecks(snap({ imports: [imp] }))).toEqual([]);
+  });
+
+  it('sorting', () => {
+    const s = snap({
+      payrolls: [row('2026-10', { id: 'px', source: 'wfirma' })],
+      imports: [imp, { ...imp, id: 'i8', status: 'needs_confirmation', held: 1, changes: [] }],
+    });
+    expect(detectChecks(s).map((i) => i.severity)).toEqual(['urgent', 'normal']);
+  });
+});

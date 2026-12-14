@@ -3,7 +3,7 @@
  * See docs/superpowers/specs/2026-12-14-hr-payroll-checks-design.md.
  */
 
-import type { CheckSnapshot, HrCheckItem } from './types';
+import type { CheckField, CheckSnapshot, HrCheckItem } from './types';
 import { monthsBetween, payoutDeadline, periodOf, prevPeriod } from './periods';
 import { CheckContext, MONTHLY_TYPES, monthKey, type Row } from './detector-context';
 import { reconcileItems } from './reconcile';
@@ -68,6 +68,63 @@ function grossJumps(ctx: CheckContext): HrCheckItem[] {
   return out;
 }
 
+const UNPAID_LOOKBACK_MS = 183 * 24 * 60 * 60 * 1000;
+const isoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Check 5: unpaid after the 10th of M+1. wFirma rows are urgent only when a fresh file still shows them unpaid. */
+function unpaid(ctx: CheckContext): HrCheckItem[] {
+  const { s } = ctx;
+  const out: HrCheckItem[] = [];
+  const stale = new Map<string, number>();
+  for (const r of s.payrolls) {
+    if (r.paidAt) continue;
+    const deadline = payoutDeadline(r.period);
+    if (s.today < deadline || s.today.getTime() - deadline.getTime() > UNPAID_LOOKBACK_MS) continue;
+    if (r.source === 'wfirma') {
+      const last = latestPayrollImport(s, r.period);
+      if (!last || last.createdAt < deadline) {
+        stale.set(r.period, (stale.get(r.period) ?? 0) + 1);
+        continue;
+      }
+    }
+    out.push(ctx.base('unpaid', 'urgent', `unpaid:${r.id}`, {
+      employeeId: r.employeeId, contractId: r.contractId, period: r.period, payrollRecordId: r.id, list: r.externalList,
+    }));
+  }
+  for (const [period, rows] of stale) {
+    const last = latestPayrollImport(s, period);
+    out.push(ctx.base('unpaid_stale', 'normal', `unpaid_stale:${period}`, { period, rows, asOf: last ? isoDate(last.createdAt) : null }));
+  }
+  return out;
+}
+
+function latestPayrollImport(s: CheckSnapshot, period: string) {
+  let best: CheckSnapshot['imports'][number] | null = null;
+  for (const i of s.imports) {
+    if (i.kind !== 'payroll' || !i.periods.includes(period)) continue;
+    if (!best || i.createdAt > best.createdAt) best = i;
+  }
+  return best;
+}
+
+/** Check 6: amounts an import overwrote, while the row still exists. */
+function reimportChanges(ctx: CheckContext): HrCheckItem[] {
+  const ids = new Set(ctx.s.payrolls.map((r) => r.id));
+  const out: HrCheckItem[] = [];
+  for (const imp of ctx.s.imports) {
+    for (const c of imp.changes) {
+      if (!ids.has(c.payrollRecordId)) continue;
+      const fields = [...new Set([...Object.keys(c.before), ...Object.keys(c.after)])] as CheckField[];
+      out.push(ctx.base('reimport_changed', 'urgent', `reimport_changed:${imp.id}:${c.payrollRecordId}`, {
+        employeeId: c.employeeId, period: c.period, importId: imp.id, payrollRecordId: c.payrollRecordId,
+        contractId: ctx.s.payrolls.find((r) => r.id === c.payrollRecordId)?.contractId ?? null,
+        changes: fields.map((field) => ({ field, before: c.before[field] ?? null, after: c.after[field] ?? null })),
+      }));
+    }
+  }
+  return out;
+}
+
 export function sortItems(items: HrCheckItem[]): HrCheckItem[] {
   return items.sort((a, b) => {
     if (a.severity !== b.severity) return a.severity === 'urgent' ? -1 : 1;
@@ -80,5 +137,5 @@ export function sortItems(items: HrCheckItem[]): HrCheckItem[] {
 
 export function detectChecks(s: CheckSnapshot): HrCheckItem[] {
   const ctx = new CheckContext(s);
-  return sortItems([...missingMonths(ctx), ...unknownPeople(ctx), ...grossJumps(ctx), ...reconcileItems(s, ctx)]);
+  return sortItems([...missingMonths(ctx), ...unknownPeople(ctx), ...grossJumps(ctx), ...reconcileItems(s, ctx), ...unpaid(ctx), ...reimportChanges(ctx)]);
 }
