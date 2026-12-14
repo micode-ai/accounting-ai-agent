@@ -33,6 +33,8 @@ const mockPrisma = {
   telegramLink: { findUnique: jest.fn() },
   financialStatement: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
   employee: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
+  hrImport: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
+  hrCheckState: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
   $queryRaw: jest.fn().mockResolvedValue([]),
 } as unknown as PrismaClient;
 // hardDeleteUser runs its deletes in one transaction; the tests read them from the same mocks.
@@ -189,6 +191,7 @@ describe('AdminService.hardDeleteUser', () => {
     (mockPrisma.user.count as jest.Mock).mockResolvedValue(0);
     const tx = {
       financialStatement: { deleteMany: jest.fn() }, employee: { deleteMany: jest.fn() },
+      hrImport: { deleteMany: jest.fn() }, hrCheckState: { deleteMany: jest.fn() },
       user: { count: jest.fn().mockResolvedValue(0), delete: jest.fn() },
     };
     const withTx = { ...mockPrisma, $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)) } as any;
@@ -200,6 +203,10 @@ describe('AdminService.hardDeleteUser', () => {
     expect(withTx.$transaction).toHaveBeenCalledTimes(1);
     expect(tx.user.delete).toHaveBeenCalledWith({ where: { id: TARGET_ID } });
     expect(tx.employee.deleteMany).toHaveBeenCalledWith({ where: { organizationId: 'o1' } });
+    // The organization's imports (held rows, re-import changes) and check marks go too, else an orphan is claimable with them.
+    expect(tx.hrImport.deleteMany).toHaveBeenCalledWith({ where: { organizationId: 'o1' } });
+    expect(tx.hrCheckState.deleteMany).toHaveBeenCalledWith({ where: { scopeType: 'organization', scopeId: 'o1' } });
+    expect(withTx.$transaction).toHaveBeenCalledWith(expect.any(Function), { timeout: 30000 });
     expect(tx.financialStatement.deleteMany).toHaveBeenCalled();
     expect(mockPrisma.user.delete).not.toHaveBeenCalled();
     expect(mockPrisma.employee.deleteMany).not.toHaveBeenCalled();

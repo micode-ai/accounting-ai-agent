@@ -48,7 +48,8 @@ export class EmployeeService {
     const [data, total] = await Promise.all([
       this.prisma.employee.findMany({
         where,
-        orderBy: { [sortBy]: sortOrder },
+        // id breaks ties (one import creates many cards at the same instant), so pages never overlap.
+        orderBy: [{ [sortBy]: sortOrder }, { id: sortOrder }],
         skip: offset,
         take: limit,
       }),

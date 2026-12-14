@@ -425,6 +425,9 @@ model WFirmaCache {
 // HR & PAYROLL
 // ============================================
 
+/// Raw-SQL partial unique index (migration 20261218100000): "employees_org_linked_user_active_key" on
+/// (organizationId, linkedUserId) WHERE linkedUserId IS NOT NULL AND deletedAt IS NULL. Prisma cannot express it:
+/// delete any DROP INDEX of it from a generated migration.
 model Employee {
   id            String    @id @default(uuid()) @db.Uuid
   userId        String?   @db.Uuid
@@ -909,6 +912,8 @@ model AiBudgetConnection {
   @@map("ai_budget_connections")
 }
 
+/// Raw-SQL partial unique index (migration 20261102000000): one company account per connection
+/// (WHERE label = 'company'). Prisma cannot express it: delete any DROP INDEX of it from a generated migration.
 model AiBudgetAccount {
   id             String              @id @default(uuid()) @db.Uuid
   connectionId   String              @db.Uuid

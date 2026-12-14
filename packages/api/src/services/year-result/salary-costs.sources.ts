@@ -70,13 +70,14 @@ export function createSalaryCostsSources(deps: SalaryCostsSourceDeps): SalaryCos
     },
 
     async kpirSalaries(userId, year) {
-      if (await knownNoKpir(deps.cache, userId, year)) return 0;
+      const companyId = (await deps.credentials.getWFirmaCredentials(userId))?.companyId ?? null;
+      if (await knownNoKpir(deps.cache, userId, companyId, year)) return 0;
       if (deps.canCallWFirma && !(await deps.canCallWFirma(userId))) {
         throw new Error('wFirma plan limit reached');
       }
       await deps.onWFirmaCall?.(userId);
       const wf = await deps.wfirmaFor(userId);
-      return readKpir(deps.cache, userId, year, 0, async () => {
+      return readKpir(deps.cache, userId, companyId, year, 0, async () => {
         const { sums, totalSums } = await wf.getTaxRegisters({ year });
         const last = totalSums?.[totalSums.length - 1];
         if (last) return num(last.expenseSalaries);

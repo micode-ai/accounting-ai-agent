@@ -25,6 +25,13 @@ describe('wFirma import — old minors', () => {
     expect((await payrollOf({ 'Brutto': '1 234,56 zł' })).gross).toBe(1234.56);
     expect((await payrollOf({ 'Brutto': '1,234,567.5' })).gross).toBe(1234567.5);
     expect((await payrollOf({ 'Brutto': '1,5' })).gross).toBe(1.5);
+    // One kind of separator in groups of three is thousands (amounts in zł have two decimals).
+    expect((await payrollOf({ 'Brutto': '1.234' })).gross).toBe(1234);
+    expect((await payrollOf({ 'Brutto': '1,234' })).gross).toBe(1234);
+    expect((await payrollOf({ 'Brutto': '1.234.567' })).gross).toBe(1234567);
+    expect((await payrollOf({ 'Brutto': '1,234,567' })).gross).toBe(1234567);
+    expect((await payrollOf({ 'Brutto': '-1 234,56' })).gross).toBe(-1234.56);
+    expect((await payrollOf({ 'Brutto': '12,50' })).gross).toBe(12.5);
   });
 
   it('an empty tax or ZUS cell is not in the file, not 0', async () => {
@@ -41,13 +48,26 @@ describe('wFirma import — old minors', () => {
     expect(c.data).toMatchObject({ endDate: null, status: 'active' });
   });
 
-  it('two rows of one person, contract and month without a list number are not merged', () => {
-    const plan = planImport(
-      file([prow({ list: '' }), prow({ list: '', gross: 1000, net: 800, cost: 1000 })]),
-      snap({ employees: [emp()], contracts: [con()] }), { today: TODAY },
-    );
+  it('rows of one person, contract and month without a list number are all held back, in any order', () => {
+    for (const rows of [
+      [prow({ list: '' }), prow({ list: '', gross: 1000, net: 800, cost: 1000 })],
+      [prow({ list: '', gross: 1000, net: 800, cost: 1000 }), prow({ list: '' })],
+    ]) {
+      const plan = planImport(file(rows), snap({ employees: [emp()], contracts: [con()] }), { today: TODAY });
+      expect(plan.ops.filter((o) => o.op === 'createPayroll' || o.op === 'updatePayroll')).toHaveLength(0);
+      expect(plan.summary.skipped).toEqual([{ reason: 'duplicate_without_list', count: 2 }]);
+    }
+  });
+
+  it('a single row without a list number is imported as before', () => {
+    const plan = planImport(file([prow({ list: '' })]), snap({ employees: [emp()], contracts: [con()] }), { today: TODAY });
     expect(plan.ops.filter((o) => o.op === 'createPayroll')).toHaveLength(1);
-    expect(plan.ops.filter((o) => o.op === 'updatePayroll')).toHaveLength(0);
-    expect(plan.summary.skipped).toEqual([{ reason: 'duplicate_without_list', count: 1 }]);
+  });
+
+  it('a file whose tax column is there but empty in a row still reports missing tax', () => {
+    const f2: ParsedHrFile = { kind: 'payroll', rows: [prow({ tax: null, zusEmployee: 100 })], hasTax: true, hasZus: true };
+    expect(planImport(f2, snap({ employees: [emp()], contracts: [con()] }), { today: TODAY }).summary.missingTaxZus).toBe(true);
+    const f3: ParsedHrFile = { kind: 'payroll', rows: [prow({ tax: 0, zusEmployee: 0 })], hasTax: true, hasZus: true };
+    expect(planImport(f3, snap({ employees: [emp()], contracts: [con()] }), { today: TODAY }).summary.missingTaxZus).toBe(false);
   });
 });

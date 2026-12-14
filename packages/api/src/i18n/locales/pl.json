@@ -717,7 +717,7 @@
       "skipped": "Pominięto: {n}",
       "reason_unsupported_contract_type": "rodzaj umowy jeszcze nieobsługiwany (np. kontrakt menedżerski)",
       "reason_no_period": "brak miesiąca listy płac",
-      "reason_duplicate_without_list": "kolejny wiersz tej samej osoby i miesiąca bez numeru listy (sprawdź plik)",
+      "reason_duplicate_without_list": "wiersze tej samej osoby i miesiąca bez numeru listy (sprawdź plik)",
       "reason_unknown_contract_type": "nieznany rodzaj umowy (najpierw zaimportuj eksport Umów)",
       "held": "Czeka na Twoje potwierdzenie ({n}):",
       "heldUnknown": "#{index} {name} — nie ma wśród pracowników",

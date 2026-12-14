@@ -1,5 +1,15 @@
 -- One active card per organization member. The service already checks this; the index closes the race
 -- between two concurrent links. Any duplicate left by such a race keeps its earliest card linked.
+DO $$
+DECLARE n integer;
+BEGIN
+  SELECT count(*) INTO n FROM "employees" e
+  WHERE e."linkedUserId" IS NOT NULL AND e."deletedAt" IS NULL AND e."organizationId" IS NOT NULL
+    AND EXISTS (SELECT 1 FROM "employees" o WHERE o."organizationId" = e."organizationId" AND o."linkedUserId" = e."linkedUserId"
+      AND o."deletedAt" IS NULL AND (o."createdAt", o."id") < (e."createdAt", e."id"));
+  IF n > 0 THEN RAISE NOTICE 'hr link dedupe: % duplicate card link(s) cleared', n; END IF;
+END $$;
+
 UPDATE "employees" e SET "linkedUserId" = NULL
 WHERE e."linkedUserId" IS NOT NULL AND e."deletedAt" IS NULL AND e."organizationId" IS NOT NULL
   AND EXISTS (

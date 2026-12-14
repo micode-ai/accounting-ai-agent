@@ -60,8 +60,10 @@ export class OrganizationService {
 
         // An orphaned organization that still holds HR records (e.g. its admin was soft-deleted)
         // must not be handed to whoever types the same company name: join as pending instead.
+        // Imports count too: held rows and re-import changes carry names and amounts.
         const hrRecords = activeMemberCount === 0
-          ? await prisma.employee.count({ where: { organizationId: existingOrg.id } })
+          ? (await prisma.employee.count({ where: { organizationId: existingOrg.id } })) +
+            (await prisma.hrImport.count({ where: { organizationId: existingOrg.id } }))
           : 0;
         if (hrRecords > 0) {
           logger.warn('Orphaned organization holds HR records; joining as pending', { userId, orgId: existingOrg.id });
@@ -428,6 +430,12 @@ export class OrganizationService {
         where: { organizationId: user.organizationId },
         data: { organizationId: null, userId, linkedUserId: null },
       });
+      await prisma.hrImport.updateMany({
+        where: { organizationId: user.organizationId },
+        data: { organizationId: null, userId },
+      });
+      // Only dismissals and notification marks: recomputed for the personal scope from the records.
+      await prisma.hrCheckState.deleteMany({ where: { scopeType: 'organization', scopeId: user.organizationId } });
     }
 
     logger.info('User left organization', { userId });

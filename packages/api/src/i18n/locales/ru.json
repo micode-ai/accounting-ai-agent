@@ -717,7 +717,7 @@
       "skipped": "Пропущено: {n}",
       "reason_unsupported_contract_type": "вид договора пока не поддерживается (например, kontrakt menedżerski)",
       "reason_no_period": "нет месяца ведомости",
-      "reason_duplicate_without_list": "повторная строка того же человека и месяца без номера списка (проверьте файл)",
+      "reason_duplicate_without_list": "строки одного человека и месяца без номера списка (проверьте файл)",
       "reason_unknown_contract_type": "неизвестный вид договора (сначала загрузите выгрузку Umowy)",
       "held": "Ждёт вашего подтверждения ({n}):",
       "heldUnknown": "#{index} {name} — нет среди сотрудников",

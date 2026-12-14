@@ -274,10 +274,13 @@ export class AdminService {
         });
         if (othersActive === 0) {
           await tx.employee.deleteMany({ where: { organizationId: user.organizationId } });
+          await tx.hrImport.deleteMany({ where: { organizationId: user.organizationId } });
+          await tx.hrCheckState.deleteMany({ where: { scopeType: 'organization', scopeId: user.organizationId } });
         }
       }
       await tx.user.delete({ where: { id: params.targetUserId } });
-    });
+      // Deleting a user cascades into many tables: more than the 5 s default for a large account.
+    }, { timeout: 30000 });
     await this.auditLog.create({
       userId: params.actorId,
       action: 'admin.user.hardDelete',

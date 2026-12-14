@@ -62,9 +62,10 @@ export function createYearResultSources(deps: YearResultSourceDeps): YearResultS
 
     async kpir(userId, year) {
       const empty = { income: 0, expense: 0 };
-      if (await knownNoKpir(deps.cache, userId, year)) return empty;
+      const companyId = (await deps.credentials.getWFirmaCredentials(userId))?.companyId ?? null;
+      if (await knownNoKpir(deps.cache, userId, companyId, year)) return empty;
       const wf = await tracked(userId);
-      return readKpir(deps.cache, userId, year, empty, async () => {
+      return readKpir(deps.cache, userId, companyId, year, empty, async () => {
         const { sums, totalSums } = await wf.getTaxRegisters({ year });
         // Same rule as get_tax_registers: the last year-to-date total row wins.
         const last = totalSums?.[totalSums.length - 1];
