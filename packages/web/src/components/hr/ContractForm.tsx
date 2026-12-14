@@ -15,7 +15,7 @@ interface Props {
 /** Add or edit a contract; a wFirma contract only exposes PIT-2 and notes (the server enforces the same). */
 export function ContractForm({ contract, onDone }: Props) {
   const { t } = useHrT();
-  const employees = useEmployees({ limit: 100 }).data?.data.filter((e) => !e.deletedAt) ?? [];
+  const employees = useEmployees({ all: true }).data?.data.filter((e) => !e.deletedAt) ?? [];
   const { createContract, updateContract } = useHrMutations();
   const wfirma = contract?.source === 'wfirma';
   const [employeeId, setEmployeeId] = useState(contract?.employeeId ?? '');

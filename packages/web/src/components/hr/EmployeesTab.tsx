@@ -13,7 +13,7 @@ const maskPesel = (p: string | null) => (p ? `${'•'.repeat(Math.max(0, p.lengt
 /** Employees of the organization (or JDG): list, form, member link, CSV for wFirma. */
 export function EmployeesTab({ role }: { role?: string }) {
   const { t } = useHrT();
-  const { data, isLoading } = useEmployees({ includeDeleted: true, limit: 100 });
+  const { data, isLoading } = useEmployees({ includeDeleted: true, all: true });
   const { deleteEmployee } = useHrMutations();
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<HrEmployee | 'new' | null>(null);

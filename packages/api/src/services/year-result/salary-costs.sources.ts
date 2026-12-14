@@ -8,6 +8,7 @@ import type { FinancialStatementService } from '../financial-statements/financia
 import type { StatementLine } from '../financial-statements/statement.types';
 import type { WFirmaIntegrationService } from '../wfirma';
 import type { HrTotals, SalaryCostsSources } from './salary-costs.service';
+import { knownNoKpir, readKpir, type KpirNoneCache } from './kpir-none';
 
 export interface SalaryCostsSourceDeps {
   statements: Pick<FinancialStatementService, 'getLatestInterim'>;
@@ -19,6 +20,8 @@ export interface SalaryCostsSourceDeps {
   /** False when the user's plan has no wFirma requests left. */
   canCallWFirma?(userId: string): Promise<boolean>;
   onWFirmaCall?(userId: string): Promise<void>;
+  /** Remembers "no KPiR" (full accounting) so it is not asked again. */
+  cache?: KpirNoneCache;
 }
 
 const num = (v: unknown) => Number(v ?? 0) || 0;
@@ -67,15 +70,18 @@ export function createSalaryCostsSources(deps: SalaryCostsSourceDeps): SalaryCos
     },
 
     async kpirSalaries(userId, year) {
+      if (await knownNoKpir(deps.cache, userId, year)) return 0;
       if (deps.canCallWFirma && !(await deps.canCallWFirma(userId))) {
         throw new Error('wFirma plan limit reached');
       }
       await deps.onWFirmaCall?.(userId);
       const wf = await deps.wfirmaFor(userId);
-      const { sums, totalSums } = await wf.getTaxRegisters({ year });
-      const last = totalSums?.[totalSums.length - 1];
-      if (last) return num(last.expenseSalaries);
-      return sums.reduce((acc, s) => acc + num(s.expenseSalaries), 0);
+      return readKpir(deps.cache, userId, year, 0, async () => {
+        const { sums, totalSums } = await wf.getTaxRegisters({ year });
+        const last = totalSums?.[totalSums.length - 1];
+        if (last) return num(last.expenseSalaries);
+        return sums.reduce((acc, s) => acc + num(s.expenseSalaries), 0);
+      });
     },
   };
 }

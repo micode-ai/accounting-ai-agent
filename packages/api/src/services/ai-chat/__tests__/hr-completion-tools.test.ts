@@ -85,3 +85,11 @@ describe('get_vacation_balance', () => {
     expect(out).toMatch(/10 years/);
   });
 });
+
+describe('get_vacation_balance year', () => {
+  it('the default year is the Warsaw year (00:30 on 1 January in Poland is still 31 December UTC)', async () => {
+    const hr = { getVacationBalance: jest.fn().mockResolvedValue(null) };
+    await createGetVacationBalanceTool(hr as any, 'u1', 'en', () => new Date('2026-12-31T23:30:00Z')).invoke({ employeeId: 'e1' });
+    expect(hr.getVacationBalance).toHaveBeenCalledWith('u1', 'e1', 2027, undefined);
+  });
+});

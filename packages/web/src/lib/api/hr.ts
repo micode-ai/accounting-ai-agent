@@ -30,8 +30,24 @@ export const previewPayrollMonth = (period: string) => apiClient.post<MonthPrevi
 export const savePayrollBatch = (period: string, rows: { contractId: string; bonuses?: number; deductions?: number }[]) =>
   apiClient.post<{ saved: number }>(H.PAYROLL_BATCH, { period, rows }, W);
 
-export interface EmployeeQuery { search?: string; includeDeleted?: boolean; limit?: number }
-export const fetchEmployees = (q: EmployeeQuery = {}) => apiClient.get<Paged<HrEmployee>>(`${H.EMPLOYEES}${qs({ limit: 100, ...q })}`);
+/** `all`: every employee, page by page (the API serves at most 100 a page) - for pickers and name lookups. */
+export interface EmployeeQuery { search?: string; includeDeleted?: boolean; limit?: number; all?: boolean }
+const EMPLOYEE_PAGE = 100;
+export async function fetchEmployees(q: EmployeeQuery = {}): Promise<Paged<HrEmployee>> {
+  const { all, ...rest } = q;
+  const page = (offset: number) =>
+    apiClient.get<Paged<HrEmployee>>(`${H.EMPLOYEES}${qs({ limit: EMPLOYEE_PAGE, ...rest, ...(offset ? { offset } : {}) })}`);
+  const first = await page(0);
+  if (!all) return first;
+  const data = [...first.data];
+  // Bounded: 50 pages = 5000 employees; the loop also stops on an empty page.
+  for (let i = 1; data.length < first.total && i < 50; i++) {
+    const next = await page(data.length);
+    if (!next.data.length) break;
+    data.push(...next.data);
+  }
+  return { data, total: first.total };
+}
 export const createEmployee = (data: Partial<HrEmployee>) => apiClient.post<HrEmployee>(H.EMPLOYEES, data, W);
 export const updateEmployee = (id: string, data: Partial<HrEmployee> & { linkedUserEmail?: string | null }) => apiClient.put<HrEmployee>(H.EMPLOYEE(id), data, W);
 export const deleteEmployee = (id: string) => apiClient.delete<unknown>(H.EMPLOYEE(id), W);

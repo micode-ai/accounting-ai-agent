@@ -71,6 +71,8 @@ export const UpdateEmployeeSchema = CreateEmployeeSchema.partial().extend({
   notes: z.string().nullable().optional(),
   email: z.string().email().nullable().optional().or(z.literal('')),
   hiredAt: z.coerce.date().nullable().optional(),
+  dateOfBirth: z.coerce.date().nullable().optional(),
+  firedAt: z.coerce.date().nullable().optional(),
   /** Organization member this card describes (admin only); null unlinks. */
   linkedUserId: z.string().uuid().nullable().optional(),
 });

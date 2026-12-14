@@ -38,7 +38,7 @@ describe('formatYearResult', () => {
     }, HOWTO));
     expect(out).toContain('Confidence: rough');
     expect(out).toContain('gross');
-    expect(out).toContain('Missing: business account expenses (AI Budget not connected)');
+    expect(out).toContain('Missing: business account expenses (no AI Budget business account: not connected, or no account labelled company)');
     expect(out).toMatch(NEVER_UNPAID);
   });
 

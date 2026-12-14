@@ -94,7 +94,10 @@ export function formatYearResult(r: YearResult, howTo: string, now: Date = new D
         out.push('KSeF purchase invoices and business account expenses overlap (invoices are paid from that account): do not subtract both. Any profit figure from this data must be called gross and rough.');
       }
       if (!r.ksef) out.push('Missing: sales (no KSeF invoices this year); connect wFirma for a better estimate.');
-      if (!r.bank) out.push('Missing: business account expenses (AI Budget not connected)');
+      // A failed lookup is already listed as unavailable; otherwise say both reasons it can be missing.
+      if (!r.bank && !r.unavailable.includes('ai_budget')) {
+        out.push('Missing: business account expenses (no AI Budget business account: not connected, or no account labelled company)');
+      }
       out.push(NOT_ACCOUNTING, NO_UNPAID);
       break;
     }

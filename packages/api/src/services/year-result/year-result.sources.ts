@@ -6,6 +6,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { CredentialsService } from '../credentials.service';
 import type { FinancialStatementService } from '../financial-statements/financial-statement.service';
 import type { WFirmaCacheService } from '../wfirma-cache.service';
+import { knownNoKpir, readKpir } from './kpir-none';
 import type { WFirmaIntegrationService } from '../wfirma';
 import type { FinancialData } from '../../types/wfirma.types';
 import type { YearResultSources } from './year-result.service';
@@ -60,15 +61,19 @@ export function createYearResultSources(deps: YearResultSourceDeps): YearResultS
     },
 
     async kpir(userId, year) {
+      const empty = { income: 0, expense: 0 };
+      if (await knownNoKpir(deps.cache, userId, year)) return empty;
       const wf = await tracked(userId);
-      const { sums, totalSums } = await wf.getTaxRegisters({ year });
-      // Same rule as get_tax_registers: the last year-to-date total row wins.
-      const last = totalSums?.[totalSums.length - 1];
-      if (last) return { income: num(last.income), expense: num(last.expense) };
-      return sums.reduce(
-        (acc, s) => ({ income: acc.income + num(s.income), expense: acc.expense + num(s.expense) }),
-        { income: 0, expense: 0 },
-      );
+      return readKpir(deps.cache, userId, year, empty, async () => {
+        const { sums, totalSums } = await wf.getTaxRegisters({ year });
+        // Same rule as get_tax_registers: the last year-to-date total row wins.
+        const last = totalSums?.[totalSums.length - 1];
+        if (last) return { income: num(last.income), expense: num(last.expense) };
+        return sums.reduce(
+          (acc, s) => ({ income: acc.income + num(s.income), expense: acc.expense + num(s.expense) }),
+          empty,
+        );
+      });
     },
 
     async documents(userId, year) {
