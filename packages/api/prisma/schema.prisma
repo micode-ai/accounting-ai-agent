@@ -425,6 +425,9 @@ model WFirmaCache {
 // HR & PAYROLL
 // ============================================
 
+/// Raw-SQL partial unique index (migration 20261218100000): "employees_org_linked_user_active_key" on
+/// (organizationId, linkedUserId) WHERE linkedUserId IS NOT NULL AND deletedAt IS NULL. Prisma cannot express it:
+/// delete any DROP INDEX of it from a generated migration.
 model Employee {
   id            String    @id @default(uuid()) @db.Uuid
   userId        String?   @db.Uuid
@@ -458,7 +461,7 @@ model Employee {
   // Relations
   user          User?     @relation("EmployeeCreator", fields: [userId], references: [id], onDelete: SetNull)
   linkedUser    User?     @relation("EmployeeLinkedUser", fields: [linkedUserId], references: [id], onDelete: SetNull)
-  organization  Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  organization  Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   contracts     EmploymentContract[]
   payrolls      PayrollRecord[]
   absences      Absence[]
@@ -909,6 +912,8 @@ model AiBudgetConnection {
   @@map("ai_budget_connections")
 }
 
+/// Raw-SQL partial unique index (migration 20261102000000): one company account per connection
+/// (WHERE label = 'company'). Prisma cannot express it: delete any DROP INDEX of it from a generated migration.
 model AiBudgetAccount {
   id             String              @id @default(uuid()) @db.Uuid
   connectionId   String              @db.Uuid
@@ -1141,7 +1146,7 @@ model HrImport {
   updatedAt      DateTime       @updatedAt
 
   user           User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
-  organization   Organization?  @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  organization   Organization?  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, createdAt])
   @@index([userId, createdAt])

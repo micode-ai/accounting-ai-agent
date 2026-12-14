@@ -8,6 +8,7 @@ import type { FinancialStatementService } from '../financial-statements/financia
 import type { StatementLine } from '../financial-statements/statement.types';
 import type { WFirmaIntegrationService } from '../wfirma';
 import type { HrTotals, SalaryCostsSources } from './salary-costs.service';
+import { knownNoKpir, readKpir, type KpirNoneCache } from './kpir-none';
 
 export interface SalaryCostsSourceDeps {
   statements: Pick<FinancialStatementService, 'getLatestInterim'>;
@@ -19,6 +20,8 @@ export interface SalaryCostsSourceDeps {
   /** False when the user's plan has no wFirma requests left. */
   canCallWFirma?(userId: string): Promise<boolean>;
   onWFirmaCall?(userId: string): Promise<void>;
+  /** Remembers "no KPiR" (full accounting) so it is not asked again. */
+  cache?: KpirNoneCache;
 }
 
 const num = (v: unknown) => Number(v ?? 0) || 0;
@@ -37,17 +40,18 @@ export function createSalaryCostsSources(deps: SalaryCostsSourceDeps): SalaryCos
   return {
     async hr(userId, year) {
       const access = await deps.hrAccessFor(userId);
+      // A member sees only their own card: that is not the company's salary cost, so the chain moves on.
+      if (access.canCreate === false) return { byType: {} };
       const rows = await deps.prisma.payrollRecord.findMany({
         where: { employee: access.historyWhere, period: { startsWith: `${year}-` } },
         select: { grossAmount: true, totalEmployerCost: true, contract: { select: { type: true } } },
       });
-      const showCost = access.canCreate !== false; // a member never sees employer cost
       const byType: HrTotals['byType'] = {};
       for (const r of rows) {
         const type = r.contract.type;
         const t = byType[type] ?? { gross: 0, employerCost: 0, count: 0 };
         t.gross = round2(t.gross + num(r.grossAmount)); // gross already includes bonuses
-        t.employerCost = showCost ? round2((t.employerCost ?? 0) + num(r.totalEmployerCost)) : null;
+        t.employerCost = round2((t.employerCost ?? 0) + num(r.totalEmployerCost));
         t.count++;
         byType[type] = t;
       }
@@ -66,15 +70,19 @@ export function createSalaryCostsSources(deps: SalaryCostsSourceDeps): SalaryCos
     },
 
     async kpirSalaries(userId, year) {
+      const companyId = (await deps.credentials.getWFirmaCredentials(userId))?.companyId ?? null;
+      if (await knownNoKpir(deps.cache, userId, companyId, year)) return 0;
       if (deps.canCallWFirma && !(await deps.canCallWFirma(userId))) {
         throw new Error('wFirma plan limit reached');
       }
       await deps.onWFirmaCall?.(userId);
       const wf = await deps.wfirmaFor(userId);
-      const { sums, totalSums } = await wf.getTaxRegisters({ year });
-      const last = totalSums?.[totalSums.length - 1];
-      if (last) return num(last.expenseSalaries);
-      return sums.reduce((acc, s) => acc + num(s.expenseSalaries), 0);
+      return readKpir(deps.cache, userId, companyId, year, 0, async () => {
+        const { sums, totalSums } = await wf.getTaxRegisters({ year });
+        const last = totalSums?.[totalSums.length - 1];
+        if (last) return num(last.expenseSalaries);
+        return sums.reduce((acc, s) => acc + num(s.expenseSalaries), 0);
+      });
     },
   };
 }

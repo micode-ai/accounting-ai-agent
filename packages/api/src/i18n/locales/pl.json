@@ -717,6 +717,7 @@
       "skipped": "Pominięto: {n}",
       "reason_unsupported_contract_type": "rodzaj umowy jeszcze nieobsługiwany (np. kontrakt menedżerski)",
       "reason_no_period": "brak miesiąca listy płac",
+      "reason_duplicate_without_list": "wiersze tej samej osoby i miesiąca bez numeru listy (sprawdź plik)",
       "reason_unknown_contract_type": "nieznany rodzaj umowy (najpierw zaimportuj eksport Umów)",
       "held": "Czeka na Twoje potwierdzenie ({n}):",
       "heldUnknown": "#{index} {name} — nie ma wśród pracowników",
@@ -740,6 +741,7 @@
     "linked": "Powiązano z członkiem organizacji {email}: widzi teraz tę kartę i jej listy płac.",
     "unlinked": "Odłączono: żaden członek organizacji nie widzi już tej karty jako swojej.",
     "linkTaken": "Ten członek organizacji jest już powiązany z inną kartą pracownika. Najpierw go tam odłącz.",
+    "noOrganization": "Powiązanie wymaga organizacji: najpierw utwórz ją lub dołącz w Ustawieniach.",
     "linkInvalid": "Ta osoba nie jest aktywnym członkiem Twojej organizacji albo karta nie należy do organizacji.",
     "memberNotFound": "Żaden aktywny członek Twojej organizacji nie ma tego adresu e-mail. Najpierw poproś go o dołączenie do organizacji.",
 

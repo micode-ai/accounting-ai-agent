@@ -48,7 +48,8 @@ export class EmployeeService {
     const [data, total] = await Promise.all([
       this.prisma.employee.findMany({
         where,
-        orderBy: { [sortBy]: sortOrder },
+        // id breaks ties (one import creates many cards at the same instant), so pages never overlap.
+        orderBy: [{ [sortBy]: sortOrder }, { id: sortOrder }],
         skip: offset,
         take: limit,
       }),
@@ -93,7 +94,7 @@ export class EmployeeService {
     }
 
     if (Object.keys(fields).length === 0) return existing;
-    return this.prisma.employee.update({ where: { id }, data: fields });
+    return linkGuard(this.prisma.employee.update({ where: { id }, data: fields }));
   }
 
   async deleteEmployee(access: HrAccess, id: string) {
@@ -120,7 +121,7 @@ export class EmployeeService {
     if (!existing) return null;
     if (linkedUserId === null && existing.linkedUserId === null) return existing;
     await this.assertLinkable(access, existing, employeeId, linkedUserId);
-    return this.prisma.employee.update({ where: { id: employeeId }, data: { linkedUserId } });
+    return linkGuard(this.prisma.employee.update({ where: { id: employeeId }, data: { linkedUserId } }));
   }
 
   private async assertLinkable(
@@ -129,6 +130,7 @@ export class EmployeeService {
     employeeId: string,
     linkedUserId: string | null,
   ): Promise<void> {
+    if (!access.organizationId) throw new HrLinkError('hr_no_organization');
     if (!access.canWrite(existing)) throw new HrAdminOnlyError();
     if (existing.organizationId === null) throw new HrLinkError('hr_link_invalid');
 
@@ -159,6 +161,7 @@ export class EmployeeService {
 
   /** Active organization member whose email equals the employee's email (admin only). */
   async getLinkSuggestion(access: HrAccess, employeeId: string): Promise<OrgMemberMatch | null> {
+    if (!access.organizationId) throw new HrLinkError('hr_no_organization');
     if (!access.isOrgAdmin) throw new HrAdminOnlyError();
     const employee = await this.prisma.employee.findFirst({
       where: { id: employeeId, organizationId: access.organizationId, deletedAt: null },
@@ -169,7 +172,8 @@ export class EmployeeService {
 
   /** Active member of the caller's organization with this email, case-insensitive (admin only). */
   async findOrgMemberByEmail(access: HrAccess, email: string): Promise<OrgMemberMatch | null> {
-    if (!access.isOrgAdmin || !access.organizationId) throw new HrAdminOnlyError();
+    if (!access.organizationId) throw new HrLinkError('hr_no_organization');
+    if (!access.isOrgAdmin) throw new HrAdminOnlyError();
     const user = await this.prisma.user.findFirst({
       where: {
         organizationId: access.organizationId,
@@ -186,5 +190,15 @@ export class EmployeeService {
 
   private findVisible(access: HrAccess, id: string) {
     return this.prisma.employee.findFirst({ where: { id, ...access.employeeWhere } });
+  }
+}
+
+/** The partial unique index (organization, linked member) closes the race between two concurrent links. */
+async function linkGuard<T>(write: Promise<T>): Promise<T> {
+  try {
+    return await write;
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new HrLinkError('hr_link_taken');
+    throw e;
   }
 }

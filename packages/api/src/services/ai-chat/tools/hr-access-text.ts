@@ -6,6 +6,9 @@ export function hrAccessErrorText(error: unknown, locale: Locale): string | null
   const t = getHRTranslations(locale);
   if (error instanceof HrAdminOnlyError) return t.adminOnly;
   if (error instanceof HrWfirmaRecordError) return t.wfirmaRecord;
-  if (error instanceof HrLinkError) return error.code === 'hr_link_taken' ? t.linkTaken : t.linkInvalid;
+  if (error instanceof HrLinkError) {
+    if (error.code === 'hr_link_taken') return t.linkTaken;
+    return error.code === 'hr_no_organization' ? t.noOrganization : t.linkInvalid;
+  }
   return null;
 }

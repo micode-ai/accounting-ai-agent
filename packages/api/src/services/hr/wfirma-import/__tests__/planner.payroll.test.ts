@@ -76,7 +76,7 @@ describe('planImport — payroll', () => {
     const c = plan.ops.find((o) => o.op === 'createContract') as any;
     expect(c.data).toMatchObject({
       type: 'board_resolution', externalNumber: 'OZ 30/2026', source: 'wfirma', pit2Filed: false,
-      startDate: new Date(Date.UTC(2026, 11, 1)), endDate: new Date(Date.UTC(2026, 11, 31)),
+      startDate: new Date(Date.UTC(2026, 11, 1)), endDate: null, status: 'active',
     });
     expect(creates(plan)[0].data.contractId).toBe(c.id);
   });

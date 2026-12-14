@@ -21,7 +21,7 @@ export function ContractsTab() {
   const [endDate, setEndDate] = useState('');
   const [error, setError] = useState<string | null>(null);
   const { data, isLoading } = useContracts({ employeeId: employeeId || undefined, status: status || undefined, limit: 100 });
-  const employees = useEmployees({ includeDeleted: true, limit: 100 }).data?.data ?? [];
+  const employees = useEmployees({ includeDeleted: true, all: true }).data?.data ?? [];
   const { terminateContract } = useHrMutations();
   const rows = data?.data ?? [];
 

@@ -114,8 +114,11 @@ function num(v: Cell): number | null {
   if (v instanceof Date) return null;
   let s = v.replace(/[\s\u00a0]/g, '').replace(/zł|pln/gi, '');
   if (s === '') return null;
-  if (s.includes(',') && !s.includes('.')) s = s.replace(',', '.');
-  else if (s.includes(',') && s.includes('.')) s = s.replace(/\./g, '').replace(',', '.');
+  // One kind of separator in groups of three is thousands ("1.234", "1,234,567"): amounts in zł have two decimals.
+  if (/^-?\d{1,3}([.,])\d{3}(\1\d{3})*$/.test(s)) s = s.replace(/[.,]/g, '');
+  // Otherwise the last separator is the decimal one: "1.234,56" (Polish) and "1,234.56" (US) both mean 1234.56.
+  else if (s.includes(',') && s.lastIndexOf(',') > s.lastIndexOf('.')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (s.includes(',')) s = s.replace(/,/g, '');
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
 }
@@ -215,9 +218,10 @@ export async function parseHrFile(buffer: Buffer, fileName: string): Promise<Par
         gross: num(col(r, 'brutto')) ?? 0,
         cost: num(col(r, 'koszt')) ?? num(col(r, 'brutto')) ?? 0,
         bonus: num(col(r, 'premia')),
-        tax: hasTax ? (num(col(r, 'podatek')) ?? 0) : null,
-        zusEmployee: hasZus ? (num(col(r, 'zus pracownika')) ?? 0) : null,
-        zusEmployer: index.has('zus platnika') ? (num(col(r, 'zus platnika')) ?? 0) : null,
+        // An empty cell is "not in the file" (null) like a missing column, never a known 0.
+        tax: hasTax ? num(col(r, 'podatek')) : null,
+        zusEmployee: hasZus ? num(col(r, 'zus pracownika')) : null,
+        zusEmployer: index.has('zus platnika') ? num(col(r, 'zus platnika')) : null,
       });
     }
     return { kind: 'payroll', rows, hasTax, hasZus };

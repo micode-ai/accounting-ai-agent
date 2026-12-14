@@ -18,7 +18,7 @@ export function AbsencesTab() {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { data, isLoading } = useAbsences({ employeeId: employeeId || undefined, year, limit: 100 });
-  const employees = useEmployees({ includeDeleted: true, limit: 100 }).data?.data ?? [];
+  const employees = useEmployees({ includeDeleted: true, all: true }).data?.data ?? [];
   const vacation = useVacationBalance(employeeId || null, year).data;
   const { deleteAbsence } = useHrMutations();
   const rows = data?.data ?? [];

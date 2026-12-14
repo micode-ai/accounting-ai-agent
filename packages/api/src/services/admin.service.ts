@@ -260,21 +260,27 @@ export class AdminService {
       (err as any).statusCode = 404;
       throw err;
     }
-    // Statements uploaded into the user's personal scope have no FK to the user, so they would be orphaned.
-    await this.prisma.financialStatement.deleteMany({ where: { scopeType: 'user', scopeId: params.targetUserId } });
-    // Personal HR records go with the user; organization HR records stay (creator FK is SET NULL).
-    await this.prisma.employee.deleteMany({ where: { userId: params.targetUserId, organizationId: null } });
-    // Organization HR records go too when nobody active is left to own them (else the orphaned
-    // organization could be claimed by name together with its salary data).
-    if (user.organizationId) {
-      const othersActive = await this.prisma.user.count({
-        where: { organizationId: user.organizationId, orgMembershipStatus: 'active', deletedAt: null, id: { not: params.targetUserId } },
-      });
-      if (othersActive === 0) {
-        await this.prisma.employee.deleteMany({ where: { organizationId: user.organizationId } });
+    // One transaction: a failure part-way never leaves HR data deleted while the user remains.
+    await this.prisma.$transaction(async (tx) => {
+      // Statements uploaded into the user's personal scope have no FK to the user, so they would be orphaned.
+      await tx.financialStatement.deleteMany({ where: { scopeType: 'user', scopeId: params.targetUserId } });
+      // Personal HR records go with the user; organization HR records stay (creator FK is SET NULL).
+      await tx.employee.deleteMany({ where: { userId: params.targetUserId, organizationId: null } });
+      // Organization HR records go too when nobody active is left to own them (else the orphaned
+      // organization could be claimed by name together with its salary data).
+      if (user.organizationId) {
+        const othersActive = await tx.user.count({
+          where: { organizationId: user.organizationId, orgMembershipStatus: 'active', deletedAt: null, id: { not: params.targetUserId } },
+        });
+        if (othersActive === 0) {
+          await tx.employee.deleteMany({ where: { organizationId: user.organizationId } });
+          await tx.hrImport.deleteMany({ where: { organizationId: user.organizationId } });
+          await tx.hrCheckState.deleteMany({ where: { scopeType: 'organization', scopeId: user.organizationId } });
+        }
       }
-    }
-    await this.prisma.user.delete({ where: { id: params.targetUserId } });
+      await tx.user.delete({ where: { id: params.targetUserId } });
+      // Deleting a user cascades into many tables: more than the 5 s default for a large account.
+    }, { timeout: 30000 });
     await this.auditLog.create({
       userId: params.actorId,
       action: 'admin.user.hardDelete',

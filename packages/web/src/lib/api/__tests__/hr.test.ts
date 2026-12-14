@@ -30,4 +30,17 @@ describe('HR API client', () => {
     await hr.fetchPdf('/api/hr/payroll/payslips.pdf?period=2026-11');
     expect(apiClient.getBlob).toHaveBeenCalledWith('/api/hr/payroll/payslips.pdf?period=2026-11', NO_RETRY);
   });
+
+  it('all employees: pages through more than 100 (pickers must offer everyone)', async () => {
+    const page = (n: number, from: number) => ({ data: Array.from({ length: n }, (_, i) => ({ id: String(from + i) })), total: 230 });
+    (apiClient.get as jest.Mock)
+      .mockResolvedValueOnce(page(100, 0)).mockResolvedValueOnce(page(100, 100)).mockResolvedValueOnce(page(30, 200));
+    const r = await hr.fetchEmployees({ all: true });
+    expect(r.data).toHaveLength(230);
+    expect(r.total).toBe(230);
+    const urls = (apiClient.get as jest.Mock).mock.calls.map((c) => c[0]);
+    expect(urls[1]).toContain('offset=100');
+    expect(urls[2]).toContain('offset=200');
+    expect(urls[0]).not.toContain('all=');
+  });
 });

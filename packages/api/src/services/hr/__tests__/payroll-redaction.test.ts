@@ -76,6 +76,8 @@ describe('employer cost redaction', () => {
       hrAccessFor: jest.fn().mockResolvedValue(member),
       statements: {} as any, wfirma: {} as any,
     } as any);
-    await expect(sources.hr('u2', 2026)).resolves.toEqual({ byType: { employment: { gross: 8000, employerCost: null, count: 1 } } });
+    // A member's own payslip is not the company's salary cost: nothing is returned, so no employer cost either.
+    await expect(sources.hr('u2', 2026)).resolves.toEqual({ byType: {} });
+    expect(findMany).not.toHaveBeenCalled();
   });
 });

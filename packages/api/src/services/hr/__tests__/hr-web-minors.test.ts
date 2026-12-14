@@ -20,6 +20,12 @@ describe('clearing optional fields from the web', () => {
     expect(r.success && r.data).toMatchObject({ phone: null, street: null, bankAccount: null, hiredAt: null });
   });
 
+  it('an employee update clears the birth and leave dates too (null, never 1970)', () => {
+    const r = UpdateEmployeeSchema.safeParse({ dateOfBirth: null, firedAt: null });
+    expect(r.success).toBe(true);
+    expect(r.success && r.data).toMatchObject({ dateOfBirth: null, firedAt: null });
+  });
+
   it('a contract update accepts endDate null (and does not turn it into 1970)', () => {
     const r = UpdateContractSchema.safeParse({ endDate: null, notes: null });
     expect(r.success && r.data).toMatchObject({ endDate: null, notes: null });

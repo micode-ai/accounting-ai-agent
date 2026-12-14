@@ -11,6 +11,7 @@ import { hrAccessErrorText } from './hr-access-text';
 import { HRService } from '../../hr';
 import { AbsenceType } from '../../../types/hr.types';
 import { formatAbsencesList, formatHRSummary } from '../formatters';
+import { warsawToday } from '../formatters/financial-statement.formatter';
 import { sanitizeForPrompt } from '../utils';
 
 export function createAddAbsenceTool(
@@ -246,7 +247,7 @@ export function createGetVacationBalanceTool(
     async ({ employeeId, year, entitlementDays }: { employeeId: string; year?: number | null; entitlementDays?: number | null }) => {
       const t = getHRTranslations(locale);
       try {
-        const y = year ?? now().getFullYear();
+        const y = year ?? Number(warsawToday(now()).slice(0, 4));
         const b = await hrService.getVacationBalance(userId, employeeId, y, entitlementDays ?? undefined);
         if (!b) return t.notFound;
         logger.info('Fetched vacation balance for AI tool', { employeeId, year: y });

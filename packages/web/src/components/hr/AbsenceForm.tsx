@@ -26,7 +26,7 @@ interface Props {
 /** Add or edit an absence; business days default to the weekdays in the range and can be corrected. */
 export function AbsenceForm({ absence, onDone }: Props) {
   const { t } = useHrT();
-  const employees = useEmployees({ limit: 100 }).data?.data.filter((e) => !e.deletedAt) ?? [];
+  const employees = useEmployees({ all: true }).data?.data.filter((e) => !e.deletedAt) ?? [];
   const { createAbsence, updateAbsence } = useHrMutations();
   const [employeeId, setEmployeeId] = useState(absence?.employeeId ?? '');
   const [type, setType] = useState<AbsenceType>(absence?.type ?? 'vacation');

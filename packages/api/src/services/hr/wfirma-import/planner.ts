@@ -63,7 +63,7 @@ export interface ScopeSnapshot {
   payrolls: SnapPayroll[];
 }
 
-export type SkipReason = 'unsupported_contract_type' | 'no_period' | 'unknown_contract_type';
+export type SkipReason = 'unsupported_contract_type' | 'no_period' | 'unknown_contract_type' | 'duplicate_without_list';
 
 export interface ImportSummary {
   /** Records of the file's kind created */
@@ -343,6 +343,10 @@ class Planner {
     this.summary.updated++;
   }
 
+  skipDuplicateWithoutList() {
+    this.skip('duplicate_without_list');
+  }
+
   payroll(index: number, r: PayrollRow) {
     if (!r.period) return this.skip('no_period');
     const period = r.period;
@@ -358,9 +362,10 @@ class Planner {
     let contract = this.s.contracts.find((c) => c.employeeId === employeeId && c.externalNumber === r.contractNumber);
     if (!contract) {
       if (!board) return this.skip('unknown_contract_type');
-      const { start, end } = monthBounds(period);
+      // Open-ended: a board appointment does not end with the month of its first payroll row.
+      const { start } = monthBounds(period);
       contract = this.resolveContract(employeeId, r.contractNumber, 'board_resolution', {
-        from: start, to: end, gross: r.gross, net: null,
+        from: start, to: null, gross: r.gross, net: null,
       }).contract;
     }
     const contractId = contract.id;
@@ -440,9 +445,22 @@ export function planImport(parsed: ParsedHrFile, snapshot: ScopeSnapshot, opts: 
   const idx = (i: number) => opts.indexes?.[i] ?? i;
   if (parsed.kind === 'employees') parsed.rows.forEach((r, i) => p.employee(idx(i), r));
   else if (parsed.kind === 'contracts') parsed.rows.forEach((r, i) => p.contract(idx(i), r));
-  else parsed.rows.forEach((r, i) => p.payroll(idx(i), r));
+  else {
+    // Without a list number two rows of one person, contract and month cannot be told apart: all of them are
+    // held back (counted as skipped), never merged and never "first wins", which would depend on row order.
+    const key = (r: PayrollRow) => `${r.person.trim().toLowerCase()}|${r.contractNumber}|${r.period}`;
+    const unlisted = new Map<string, number>();
+    for (const r of parsed.rows) if (r.list === '') unlisted.set(key(r), (unlisted.get(key(r)) ?? 0) + 1);
+    parsed.rows.forEach((r, i) => {
+      if (r.list === '' && (unlisted.get(key(r)) ?? 0) > 1) p.skipDuplicateWithoutList();
+      else p.payroll(idx(i), r);
+    });
+  }
   const plan = p.result();
-  if (parsed.kind === 'payroll') plan.summary.missingTaxZus = !parsed.hasTax || !parsed.hasZus;
+  // A column that is there but empty in a row is missing for that row too.
+  if (parsed.kind === 'payroll') {
+    plan.summary.missingTaxZus = !parsed.hasTax || !parsed.hasZus || parsed.rows.some((r) => r.tax == null || r.zusEmployee == null);
+  }
   return plan;
 }
 

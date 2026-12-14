@@ -44,7 +44,7 @@ export class HrWfirmaRecordError extends Error {
   }
 }
 
-export type HrLinkErrorCode = 'hr_link_taken' | 'hr_link_invalid';
+export type HrLinkErrorCode = 'hr_link_taken' | 'hr_link_invalid' | 'hr_no_organization';
 
 export class HrLinkError extends Error {
   constructor(readonly code: HrLinkErrorCode) {

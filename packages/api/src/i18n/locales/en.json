@@ -717,6 +717,7 @@
       "skipped": "Skipped: {n}",
       "reason_unsupported_contract_type": "contract type not supported yet (e.g. kontrakt menedżerski)",
       "reason_no_period": "no payroll month",
+      "reason_duplicate_without_list": "rows of the same person and month without a list number (check the file)",
       "reason_unknown_contract_type": "unknown contract type (import the Umowy export first)",
       "held": "Waiting for your confirmation ({n}):",
       "heldUnknown": "#{index} {name} — not found among employees",
@@ -740,6 +741,7 @@
     "linked": "Linked to organization member {email}: they now see this card and its payrolls.",
     "unlinked": "Unlinked: no organization member sees this card as their own any more.",
     "linkTaken": "This organization member is already linked to another employee card. Unlink it there first.",
+    "noOrganization": "Linking needs an organization: create or join one in Settings first.",
     "linkInvalid": "This person is not an active member of your organization, or the card is not an organization card.",
     "memberNotFound": "No active member of your organization has this email. Ask them to join the organization first.",
 
