@@ -145,7 +145,7 @@ export class AIChatService {
           }
         }
 
-        return { userMessage, assistantMessage, toolsUsed, tts };
+        return { userMessage, assistantMessage, toolsUsed, tts, locale };
       },
       {
         name: 'ai_chat_message',

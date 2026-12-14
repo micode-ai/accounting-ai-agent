@@ -225,4 +225,6 @@ export interface ProcessMessageResult {
   assistantMessage: ChatMessage;
   toolsUsed?: string[];
   tts?: TTSMetadata;
+  /** Language of the answer (follow-up texts such as Telegram file errors use it). */
+  locale?: Locale;
 }
