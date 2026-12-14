@@ -24,15 +24,16 @@ RUN npm run build
 # Production stage
 FROM node:20-alpine
 
-# openssl is required by Prisma at runtime. Retry to ride out transient Alpine
+# openssl is required by Prisma at runtime; font-dejavu gives PDFs (payslips, KSeF invoices) Polish letters.
+# Retry to ride out transient Alpine
 # mirror/DNS hiccups (e.g. "fetching APKINDEX...: DNS: transient error") that
 # would otherwise fail the whole on-VPS deploy build.
 RUN for i in 1 2 3 4 5; do \
-      apk add --no-cache openssl && break; \
-      echo "apk add openssl failed (attempt $i/5); retrying in 5s..."; \
+      apk add --no-cache openssl font-dejavu && break; \
+      echo "apk add openssl font-dejavu failed (attempt $i/5); retrying in 5s..."; \
       sleep 5; \
     done; \
-    apk info -e openssl > /dev/null
+    apk info -e openssl font-dejavu > /dev/null
 
 WORKDIR /app
 

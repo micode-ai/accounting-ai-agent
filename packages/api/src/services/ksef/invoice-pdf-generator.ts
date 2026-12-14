@@ -11,52 +11,18 @@ import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 import { parseStringPromise } from 'xml2js';
 import crypto from 'crypto';
-import path from 'path';
-import { existsSync } from 'fs';
+import { PDF_FONT_PATHS, PDF_FONTS } from '../pdf/fonts';
 import { logger } from '../../utils/logger';
 
 // ============================================
 // FONT RESOLUTION
-// Fonts are in packages/api/fonts/ — accessible as ../../../fonts from dist/services/ksef/
+// Font lookup (bundled, then system fonts) is shared: services/pdf/fonts.ts
 // ============================================
 
-const FONTS_DIR = path.resolve(__dirname, '..', '..', '..', 'fonts');
-
-const FONT_CANDIDATES = {
-  regular: [
-    path.join(FONTS_DIR, 'Font-Regular.ttf'),
-    path.join(FONTS_DIR, 'Roboto-Regular.ttf'),
-    path.join(FONTS_DIR, 'DejaVuSans.ttf'),
-    'C:\\Windows\\Fonts\\arial.ttf',
-    '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
-    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-    '/usr/share/fonts/TTF/DejaVuSans.ttf',
-    '/usr/share/fonts/truetype/freefont/FreeSans.ttf',
-  ],
-  bold: [
-    path.join(FONTS_DIR, 'Font-Bold.ttf'),
-    path.join(FONTS_DIR, 'Roboto-Bold.ttf'),
-    path.join(FONTS_DIR, 'DejaVuSans-Bold.ttf'),
-    'C:\\Windows\\Fonts\\arialbd.ttf',
-    '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
-    '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
-    '/usr/share/fonts/TTF/DejaVuSans-Bold.ttf',
-    '/usr/share/fonts/truetype/freefont/FreeSans.ttf',
-  ],
-};
-
-function resolveFont(candidates: string[]): string | null {
-  for (const p of candidates) {
-    if (existsSync(p)) return p;
-  }
-  return null;
-}
-
-const FONT_REGULAR_PATH = resolveFont(FONT_CANDIDATES.regular);
-const FONT_BOLD_PATH = resolveFont(FONT_CANDIDATES.bold);
-
-const FONT_REG = FONT_REGULAR_PATH ? 'FontRegular' : 'Helvetica';
-const FONT_BOLD = FONT_BOLD_PATH ? 'FontBold' : 'Helvetica-Bold';
+const FONT_REGULAR_PATH = PDF_FONT_PATHS.regular;
+const FONT_BOLD_PATH = PDF_FONT_PATHS.bold;
+const FONT_REG = PDF_FONTS.regular;
+const FONT_BOLD = PDF_FONTS.bold;
 
 // ============================================
 // TYPES
