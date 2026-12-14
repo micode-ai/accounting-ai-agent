@@ -717,6 +717,7 @@
       "skipped": "Skipped: {n}",
       "reason_unsupported_contract_type": "contract type not supported yet (e.g. kontrakt menedżerski)",
       "reason_no_period": "no payroll month",
+      "reason_duplicate_without_list": "a second row of the same person and month without a list number (check the file)",
       "reason_unknown_contract_type": "unknown contract type (import the Umowy export first)",
       "held": "Waiting for your confirmation ({n}):",
       "heldUnknown": "#{index} {name} — not found among employees",

@@ -63,7 +63,7 @@ export interface ScopeSnapshot {
   payrolls: SnapPayroll[];
 }
 
-export type SkipReason = 'unsupported_contract_type' | 'no_period' | 'unknown_contract_type';
+export type SkipReason = 'unsupported_contract_type' | 'no_period' | 'unknown_contract_type' | 'duplicate_without_list';
 
 export interface ImportSummary {
   /** Records of the file's kind created */
@@ -171,6 +171,8 @@ class Planner {
   private readonly changes: PayrollChange[] = [];
   private readonly periods = new Set<string>();
   private readonly skips = new Map<SkipReason, number>();
+  /** person|contract|month of rows without a list number already taken in this file. */
+  private readonly unlisted = new Set<string>();
   private readonly allowCreate: (name: string) => boolean;
 
   constructor(snapshot: ScopeSnapshot, private readonly opts: PlanOptions) {
@@ -358,12 +360,20 @@ class Planner {
     let contract = this.s.contracts.find((c) => c.employeeId === employeeId && c.externalNumber === r.contractNumber);
     if (!contract) {
       if (!board) return this.skip('unknown_contract_type');
-      const { start, end } = monthBounds(period);
+      // Open-ended: a board appointment does not end with the month of its first payroll row.
+      const { start } = monthBounds(period);
       contract = this.resolveContract(employeeId, r.contractNumber, 'board_resolution', {
-        from: start, to: end, gross: r.gross, net: null,
+        from: start, to: null, gross: r.gross, net: null,
       }).contract;
     }
     const contractId = contract.id;
+    // Without a list number two rows of one person, contract and month cannot be told apart: keep the first,
+    // count the rest as skipped (never merged into the first, never guessed as a correction).
+    if (r.list === '') {
+      const key = `${employeeId}|${contractId}|${period}`;
+      if (this.unlisted.has(key)) return this.skip('duplicate_without_list');
+      this.unlisted.add(key);
+    }
     this.periods.add(period);
 
     // wFirma wins: our calculated records of this person and month go.
