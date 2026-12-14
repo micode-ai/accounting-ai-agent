@@ -5,6 +5,8 @@ import { usePayroll, useVacationBalance } from '@/hooks/useHr';
 import { useHrT, fill } from './i18n';
 import { formatPln, num, round2 } from './money';
 import { employeeZus, incomeTax, formatDate, sumOrMissing } from './payroll-cells';
+import { PdfButton, payslipFileName } from './PdfButton';
+import { API_ENDPOINTS } from '@/lib/api/endpoints';
 
 interface Props {
   employeeId: string;
@@ -17,6 +19,7 @@ export function MyPayslips({ employeeId, showEmployerCost = false }: Props) {
   const { t, locale } = useHrT();
   const thisYear = new Date().getFullYear();
   const [year, setYear] = useState(thisYear);
+  const [error, setError] = useState<string | null>(null);
   const { data, isLoading } = usePayroll({ employeeId, year, limit: 500, scope: 'hr' });
   const vacation = useVacationBalance(employeeId, year).data;
   const rows = [...(data?.data ?? [])].sort((a, b) => b.period.localeCompare(a.period));
@@ -38,6 +41,8 @@ export function MyPayslips({ employeeId, showEmployerCost = false }: Props) {
         </select>
       </div>
 
+      {error && <p className="text-sm text-red-600">{error}</p>}
+
       {isLoading ? (
         <p className="text-sm text-gray-500">{t.loading}</p>
       ) : (
@@ -52,6 +57,7 @@ export function MyPayslips({ employeeId, showEmployerCost = false }: Props) {
                 <th className="py-2 pr-4 text-right">{t.col.net}</th>
                 {showEmployerCost && <th className="py-2 pr-4 text-right">{t.col.employerCost}</th>}
                 <th className="py-2">{t.col.paid}</th>
+                <th className="py-2"><span className="sr-only">PDF</span></th>
               </tr>
             </thead>
             <tbody>
@@ -64,6 +70,10 @@ export function MyPayslips({ employeeId, showEmployerCost = false }: Props) {
                   <td className="py-2 pr-4 text-right">{money(r.netAmount)}</td>
                   {showEmployerCost && <td className="py-2 pr-4 text-right">{money(r.totalEmployerCost)}</td>}
                   <td className="py-2">{r.paidAt ? formatDate(r.paidAt) : t.unpaid}</td>
+                  <td className="py-2 text-right">
+                    <PdfButton path={API_ENDPOINTS.HR.PAYSLIP(r.id)} fileName={payslipFileName(r.period, r.id)} label={t.payslip.download}
+                      className="text-blue-600 hover:underline disabled:opacity-50" onError={() => setError(t.payslip.failed)} />
+                  </td>
                 </tr>
               ))}
               <tr className="border-t-2 border-gray-300 dark:border-gray-600 font-semibold">
@@ -73,6 +83,7 @@ export function MyPayslips({ employeeId, showEmployerCost = false }: Props) {
                 <td className="py-2 pr-4 text-right">{money(sumOrMissing(rows.map(incomeTax)))}</td>
                 <td className="py-2 pr-4 text-right">{formatPln(net, locale)}</td>
                 {showEmployerCost && <td className="py-2 pr-4" />}
+                <td className="py-2" />
                 <td className="py-2" />
               </tr>
             </tbody>

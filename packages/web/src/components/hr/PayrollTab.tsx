@@ -8,6 +8,9 @@ import { useHrT, errorText, fill } from './i18n';
 import { formatPln, num, round2 } from './money';
 import { employeeZus, incomeTax, formatDate, sumOrMissing } from './payroll-cells';
 import { CalculateMonthDialog } from './CalculateMonthDialog';
+import { EmployerLine } from './EmployerLine';
+import { PdfButton, payslipFileName } from './PdfButton';
+import { API_ENDPOINTS } from '@/lib/api/endpoints';
 
 interface Props {
   onNavigate: (tab: string, period?: string) => void;
@@ -24,7 +27,7 @@ const sum = (rows: HrPayrollRow[], f: (r: HrPayrollRow) => unknown) =>
   round2(rows.reduce((s, r) => s + (num(f(r) as string) ?? 0), 0));
 
 /** The month's payroll for the whole organization: close the month, mark payouts, calculate. */
-export function PayrollTab({ onNavigate, linkedEmployeeId }: Props) {
+export function PayrollTab({ onNavigate, linkedEmployeeId, role }: Props) {
   const { t, locale } = useHrT();
   const params = useSearchParams();
   const [period, setPeriod] = useState(() => {
@@ -40,6 +43,8 @@ export function PayrollTab({ onNavigate, linkedEmployeeId }: Props) {
   const { markPaid, deletePayroll } = useHrMutations();
   const rows = [...(data?.data ?? [])].sort((a, b) => a.employee.lastName.localeCompare(b.employee.lastName));
   const money = (v: unknown) => formatPln(v as string, locale, t.notInFile);
+  /** The whole-month file and the employer NIP: org admin or the owner of personal records. */
+  const canManage = role === 'admin' || role === 'personal';
 
   const run = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -60,7 +65,13 @@ export function PayrollTab({ onNavigate, linkedEmployeeId }: Props) {
           className="rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1 text-sm" />
         <button className={`${btn} bg-blue-600 text-white border-blue-600 hover:bg-blue-700`} onClick={() => setCalcOpen(true)}>{t.payroll.calculateMonth}</button>
         <button className={btn} onClick={() => onNavigate('import')}>{t.payroll.uploadWfirma}</button>
+        {canManage && (
+          <PdfButton path={API_ENDPOINTS.HR.PAYSLIPS_MONTH(period)} fileName={`paski-${period}.pdf`} label={t.payslip.month}
+            className={`${btn} disabled:opacity-50`} disabled={rows.length === 0} onError={() => setError(t.payslip.failed)} />
+        )}
       </div>
+
+      {canManage && <EmployerLine />}
 
       {monthChecks > 0 && (
         <button onClick={() => onNavigate('checks')}
@@ -114,7 +125,9 @@ export function PayrollTab({ onNavigate, linkedEmployeeId }: Props) {
                       </button>
                     )}
                   </td>
-                  <td className="p-3 text-right">
+                  <td className="p-3 text-right whitespace-nowrap">
+                    <PdfButton path={API_ENDPOINTS.HR.PAYSLIP(r.id)} fileName={payslipFileName(r.period, r.id)} label={t.payslip.download}
+                      className="mr-3 text-blue-600 hover:underline disabled:opacity-50" onError={() => setError(t.payslip.failed)} />
                     {r.source === 'calculated' && (confirmId === r.id ? (
                       <button className="text-red-600 hover:underline" onClick={() => { setConfirmId(null); void run(() => deletePayroll.mutateAsync(r.id)); }}>
                         {t.payroll.deleteConfirm}

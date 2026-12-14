@@ -11,6 +11,11 @@ const mutations = {
   saveBatch: { mutateAsync: jest.fn() },
 };
 
+const mockFetchPdf = jest.fn().mockResolvedValue(new Blob(['%PDF']));
+const mockSaveBlob = jest.fn();
+jest.mock('@/lib/api/hr', () => ({ fetchPdf: (p: string) => mockFetchPdf(p) }));
+jest.mock('../download', () => ({ saveBlob: (b: Blob, n: string) => mockSaveBlob(b, n) }));
+jest.mock('../EmployerLine', () => ({ EmployerLine: () => <div>employer-line</div> }));
 jest.mock('@/contexts/LocaleContext', () => ({ useLocale: () => ({ locale: 'en' }) }));
 let mockPeriodParam: string | null = null;
 let mockCheckItems: { period: string | null }[] = [];
@@ -128,5 +133,40 @@ describe('PayrollTab', () => {
     render(<PayrollTab onNavigate={go} linkedEmployeeId={null} role="admin" />);
     fireEvent.change(screen.getByLabelText('Month'), { target: { value: '2026-08' } });
     expect(go).toHaveBeenCalledWith('payroll', '2026-08');
+  });
+
+  it('admin can download the whole month', async () => {
+    mockPeriodParam = '2026-11';
+    render(<PayrollTab onNavigate={jest.fn()} linkedEmployeeId={null} role="admin" />);
+    expect(screen.getByText('employer-line')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Whole month (PDF)' }));
+    await waitFor(() => expect(mockSaveBlob).toHaveBeenCalledWith(expect.any(Blob), 'paski-2026-11.pdf'));
+    expect(mockFetchPdf).toHaveBeenCalledWith('/api/hr/payroll/payslips.pdf?period=2026-11');
+  });
+
+  it('each row downloads its payslip', async () => {
+    mockRows = [row({ id: '0b9f2c1e-7777-4777-8777-777777777777', period: '2026-11' })];
+    render(<PayrollTab onNavigate={jest.fn()} linkedEmployeeId={null} role="admin" />);
+    fireEvent.click(within(screen.getAllByRole('row')[1]).getByRole('button', { name: 'Download PDF' }));
+    await waitFor(() => expect(mockFetchPdf).toHaveBeenCalledWith('/api/hr/payroll/0b9f2c1e-7777-4777-8777-777777777777/payslip.pdf'));
+  });
+
+  it('no month button or employer line for a member', () => {
+    render(<PayrollTab onNavigate={jest.fn()} linkedEmployeeId={null} role="member" />);
+    expect(screen.queryByRole('button', { name: 'Whole month (PDF)' })).not.toBeInTheDocument();
+    expect(screen.queryByText('employer-line')).not.toBeInTheDocument();
+  });
+
+  it('month button disabled when no rows', () => {
+    mockRows = [];
+    render(<PayrollTab onNavigate={jest.fn()} linkedEmployeeId={null} role="personal" />);
+    expect(screen.getByRole('button', { name: 'Whole month (PDF)' })).toBeDisabled();
+  });
+
+  it('a failed download shows an error', async () => {
+    mockFetchPdf.mockRejectedValueOnce(new Error('download_failed'));
+    render(<PayrollTab onNavigate={jest.fn()} linkedEmployeeId={null} role="admin" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Whole month (PDF)' }));
+    expect(await screen.findByText('Could not download the PDF. Try again.')).toBeInTheDocument();
   });
 });
