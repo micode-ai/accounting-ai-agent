@@ -34,6 +34,15 @@ function makePrisma(seed: { employees?: unknown[]; imports?: unknown[] } = {}) {
 }
 
 describe('HrImportService.importFile', () => {
+  it('importFile stores changes and periods', async () => {
+    const { prisma, tx } = makePrisma();
+    const svc = new HrImportService(prisma, () => TODAY);
+    await svc.importFile(admin, await xlsx(EMPLOYEE_HEADERS, [employeeRow()]), 'pracownicy.xlsx');
+    const data = tx.hrImport.create.mock.calls[0][0].data;
+    expect(data.periods).toEqual([]);
+    expect(data).toHaveProperty('changes');
+  });
+
   it('refuses a member with hr_admin_only and writes nothing', async () => {
     const { prisma, raw } = makePrisma();
     const svc = new HrImportService(prisma, () => TODAY);

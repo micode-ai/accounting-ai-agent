@@ -1037,6 +1037,24 @@ model ReminderHint {
   @@map("reminder_hints")
 }
 
+/// HR payroll checks: admin dismissals, reconciliation mutes (key mute:reconciliation:<employeeId>)
+/// and notification marks, keyed by the stable check key. Items themselves are computed, never stored.
+model HrCheckState {
+  id          String            @id @default(uuid()) @db.Uuid
+  scopeType   ReminderScopeType
+  scopeId     String            @db.Uuid
+  itemKey     String
+  dismissedAt DateTime?
+  dismissedBy String?           @db.Uuid
+  notifiedAt  DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@unique([scopeType, scopeId, itemKey])
+  @@index([scopeType, scopeId])
+  @@map("hr_check_states")
+}
+
 model CustomReminder {
   id        String         @id @default(uuid()) @db.Uuid
   userId    String         @db.Uuid
@@ -1113,6 +1131,10 @@ model HrImport {
   status         HrImportStatus
   summary        Json
   pendingRows    Json?
+  /// Re-import check: amounts of existing wFirma payroll rows this import overwrote (PayrollChange[])
+  changes        Json?
+  /// Payroll months covered by the applied rows of this import
+  periods        String[]       @default([])
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
