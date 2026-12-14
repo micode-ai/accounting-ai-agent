@@ -1,6 +1,6 @@
 /** Draws payslip views as A4 pages with pdfkit: one page per view (one payslip, or a whole month). */
 import PDFDocument from 'pdfkit';
-import { registerPdfFonts } from '../../pdf/fonts';
+import { registerPdfFonts, type PdfDoc } from '../../pdf/fonts';
 import type { PayslipLine, PayslipView } from './view';
 
 const MARGIN = 50;
@@ -30,12 +30,12 @@ export async function renderPayslips(views: PayslipView[], opts: { compress?: bo
   return done;
 }
 
-function rule(doc: PDFKit.PDFDocument, y: number) {
+function rule(doc: PdfDoc, y: number) {
   doc.moveTo(MARGIN, y).lineTo(PAGE_W - MARGIN, y).lineWidth(0.5).strokeColor(RULE).stroke();
 }
 
 /** One line: label left, value right-aligned; cut with an ellipsis instead of flowing to a new page. */
-function row(doc: PDFKit.PDFDocument, l: PayslipLine, y: number, fonts: { regular: string; bold: string }, size = 10): number {
+function row(doc: PdfDoc, l: PayslipLine, y: number, fonts: { regular: string; bold: string }, size = 10): number {
   const x = MARGIN + (l.indent ? 16 : 0);
   doc.font(l.bold ? fonts.bold : fonts.regular).fontSize(size).fillColor(l.indent ? GRAY : '#000');
   doc.text(l.label, x, y, { width: LABEL_W - (x - MARGIN), lineBreak: false, ellipsis: true });
@@ -45,7 +45,7 @@ function row(doc: PDFKit.PDFDocument, l: PayslipLine, y: number, fonts: { regula
   return y + size + 8;
 }
 
-function drawPage(doc: PDFKit.PDFDocument, v: PayslipView, fonts: { regular: string; bold: string }, pageNo: string | null) {
+function drawPage(doc: PdfDoc, v: PayslipView, fonts: { regular: string; bold: string }, pageNo: string | null) {
   let y = MARGIN;
   doc.font(fonts.bold).fontSize(18).fillColor('#000').text(v.title, MARGIN, y, { width: WIDTH, lineBreak: false, ellipsis: true });
   y += 34;

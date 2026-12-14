@@ -5,6 +5,9 @@
  */
 import path from 'path';
 import { existsSync } from 'fs';
+import type PDFDocument from 'pdfkit';
+
+export type PdfDoc = InstanceType<typeof PDFDocument>;
 
 // packages/api/fonts — the same depth from src/services/pdf and dist/services/pdf.
 const FONTS_DIR = path.resolve(__dirname, '..', '..', '..', 'fonts');
@@ -53,7 +56,7 @@ export const PDF_FONTS = {
 };
 
 /** Registers the found TTFs on a document and returns the font names to use. */
-export function registerPdfFonts(doc: PDFKit.PDFDocument): { regular: string; bold: string } {
+export function registerPdfFonts(doc: PdfDoc): { regular: string; bold: string } {
   if (PDF_FONT_PATHS.regular) doc.registerFont('FontRegular', PDF_FONT_PATHS.regular);
   if (PDF_FONT_PATHS.bold) doc.registerFont('FontBold', PDF_FONT_PATHS.bold);
   return PDF_FONTS;
