@@ -601,6 +601,23 @@
     "errorFetchSchemaDetails": "Blad pobierania szczegolow schematu ksiegowego"
   },
   "hr": {
+    "checks": {
+      "title": "Kontrole list płac",
+      "none": "Brak kontroli do sprawdzenia.",
+      "urgentNote": "pilne",
+      "heldRows": "wierszy czeka na potwierdzenie",
+      "staleHint": "wgraj świeży plik Pozycje z wFirmy",
+      "muted": "Bez porównania",
+      "notifyTitle": "Kadry: {n} do sprawdzenia",
+      "openHint": "Szczegóły i przycisk „Sprawdzone, wszystko w porządku” są w Kadry → Kontrole.",
+      "type_reconciliation": "Kwoty z wFirmy różnią się od naszego wyliczenia",
+      "type_missing_month": "Brak listy płac za miesiąc",
+      "type_unknown_person": "Import czeka na potwierdzenie osób",
+      "type_gross_jump": "Brutto zmieniło się o ponad 20%",
+      "type_unpaid": "Wynagrodzenie niewypłacone do 10.",
+      "type_unpaid_stale": "Status wypłat jest nieaktualny",
+      "type_reimport_changed": "Ponowny import zmienił kwoty"
+    },
     "notFound": "Nie znaleziono pracowników.",
     "employeesTitle": "Pracownicy",
     "employeeTitle": "Pracownik",

@@ -127,6 +127,7 @@ import {
   createGetVacationBalanceTool,
   createListHrImportsTool,
   createConfirmHrImportTool,
+  createListHrChecksTool,
 } from './hr.tools';
 import {
   createSendToKSeFTool,
@@ -247,6 +248,7 @@ export {
   createGetVacationBalanceTool,
   createListHrImportsTool,
   createConfirmHrImportTool,
+  createListHrChecksTool,
 } from './hr.tools';
 export {
   createSendToKSeFTool,
@@ -402,6 +404,7 @@ export function createAllTools(
       createGetVacationBalanceTool(hrService, userId, locale),
       createListHrImportsTool(hrService, userId, locale),
       createConfirmHrImportTool(hrService, userId, locale),
+      createListHrChecksTool(hrService, userId, locale),
     ] : []),
 
     // KSeF tools (if ksefService is available)
