@@ -135,6 +135,8 @@ model Organization {
   id        String   @id @default(uuid()) @db.Uuid
   name      String   // original companyName
   nameNorm  String   @unique // lowercase trimmed for matching
+  /// Employer NIP printed on payslips: 10 digits, checksum-validated, set by an org admin
+  nip       String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
