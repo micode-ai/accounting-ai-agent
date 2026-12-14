@@ -19,7 +19,7 @@ export interface PayslipQuery {
 
 export type PayslipLookup =
   | { status: 'ok'; employeeName: string | null; period: string; attachments: PayslipAttachment[] }
-  | { status: 'no_linked_card' }
+  | { status: 'no_linked_card'; canAskOthers: boolean }
   | { status: 'not_found' }
   | { status: 'ambiguous'; candidates: { name: string; former: boolean }[] }
   | { status: 'no_record'; period: string; latestPeriod: string | null }
@@ -105,7 +105,7 @@ export async function findPayslips(
   } else {
     const own = cards.filter(c => c.linkedUserId === access.userId);
     const live = own.find(c => c.deletedAt === null);
-    if (!live && own.length === 0) return { status: 'no_linked_card' };
+    if (!live && own.length === 0) return { status: 'no_linked_card', canAskOthers: isChecksAdmin(access) };
     card = live ?? own[0];
   }
 

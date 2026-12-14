@@ -39,7 +39,8 @@ describe('findPayslips', () => {
   });
 
   it('no linked card', async () => {
-    expect(await run(fakePrisma([emp('e1', 'Jan', 'Kowalski')], []))).toEqual({ status: 'no_linked_card' });
+    expect(await run(fakePrisma([emp('e1', 'Jan', 'Kowalski')], []))).toEqual({ status: 'no_linked_card', canAskOthers: true });
+    expect(await run(fakePrisma([], []), member)).toEqual({ status: 'no_linked_card', canAskOthers: false });
   });
 
   it('a live linked card wins over a former one', async () => {

@@ -601,6 +601,21 @@
     "errorFetchSchemaDetails": "Blad pobierania szczegolow schematu ksiegowego"
   },
   "hr": {
+    "payslipChat": {
+      "own": "Twój pasek wynagrodzeń za {period} jest w załączniku (PDF).",
+      "named": "Pasek wynagrodzeń: {name}, {period} — w załączniku (PDF).",
+      "month": "Wszystkie paski za {period} są w załączniku (jeden PDF).",
+      "noLinkedCard": "Do Twojego konta nie jest przypisana karta pracownika, więc nie mam Twojego paska.",
+      "noLinkedCardAdmin": "Do Twojego konta nie jest przypisana karta pracownika. Możesz podać imię pracownika albo poprosić o wszystkie paski za miesiąc.",
+      "notFound": "Nie znalazłem pracownika o tym imieniu wśród kart, którymi zarządzasz.",
+      "ambiguous": "Do tego imienia pasuje kilka osób: {names}. O kogo chodzi?",
+      "former": "były pracownik",
+      "noRecord": "Brak paska za {period}.",
+      "noRecordLatest": "Brak paska za {period}; ostatni jest za {latest}.",
+      "emptyMonth": "Brak pasków za {period}.",
+      "privateOnly": "Paski wynagrodzeń wysyłam tylko w prywatnym czacie z botem.",
+      "sendFailed": "Nie udało się przygotować pliku z paskiem. Pobierz go w sekcji Kadry."
+    },
     "checks": {
       "title": "Kontrole list płac",
       "none": "Brak kontroli do sprawdzenia.",
