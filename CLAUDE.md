@@ -53,7 +53,7 @@ routes/      → controllers/      → services/      → Prisma/Redis
 ### Key Services
 - **WFirmaIntegrationService** - wFirma API calls with retry logic
 - **WFirmaCacheService** - PostgreSQL caching layer (TTL-based)
-- **AIChatService** - Thin orchestrator for AI chat; delegates to `LangGraphAgentRunner` (LangGraph single agent, 64 domain tools — up to 93 with HR + KSeF), `ConversationRepository` (Prisma CRUD + access control), and `TTSIntegration` (audio + cost tracking)
+- **AIChatService** - Thin orchestrator for AI chat; delegates to `LangGraphAgentRunner` (LangGraph single agent, 64 domain tools — up to 94 with HR + KSeF), `ConversationRepository` (Prisma CRUD + access control), and `TTSIntegration` (audio + cost tracking)
 - **LangGraphAgentRunner** - Builds and runs the LangGraph `StateGraph` (agent → tools loop), model selection, tool binding
 - **AIMemoryService** - Persistent cross-session AI context memory (CRUD + prompt injection)
 - **AIMemoryExtractionService** - Fire-and-forget memory extraction from conversations (pattern-based, zero LLM cost)
@@ -114,7 +114,7 @@ Web requires `.env.local` with: NEXT_PUBLIC_API_URL
 - HR access: every HR read/write goes through `resolveHrAccess` (`services/hr/hr-access.ts`) — org admin sees all org HR records, a member only the card linked to them (read-only), no org = own personal records; not-visible = not found, member writes = 403 `hr_admin_only`
 - HR wFirma import (`services/hr/wfirma-import/`): pure `planner.ts` + `HrImportService`; wFirma payroll wins over our calculation and is read-only (`hr_wfirma_record`); tax/ZUS null = "not in the file", never 0; ambiguous names are held for the admin, never guessed; held rows never store PESEL
 - HR payroll checks (`services/hr/checks/`): pure `detector.ts` computes items with stable keys; `HrCheckState` stores only dismissals, reconciliation mutes and notification marks (never items); imports record re-import changes and covered periods at write time; admins (or the JDG owner) only; no amounts in logs, chat tool text or notifications
-- HR payslip PDF (`services/hr/payslip/`): pure `view.ts` + pdfkit `render.ts` (fonts from `services/pdf/fonts.ts`); employer cost only for callers who can write the record; NIP from `Organization.nip` (org) or KSeF (personal); null → "brak w pliku" (wFirma) / "—" (ours), never 0; no PESEL, bank account or names in files
+- HR payslip PDF (`services/hr/payslip/`): pure `view.ts` + pdfkit `render.ts` (fonts from `services/pdf/fonts.ts`); employer cost only for callers who can write the record; NIP from `Organization.nip` (org) or KSeF (personal); null → "brak w pliku" (wFirma) / "—" (ours), never 0; no PESEL, bank account or names in files; chat `get_payslip` (`services/hr/payslip/lookup.ts` + `ai-chat/tools/hr-payslip.tool.ts`) only attaches record ids/periods to `metadata.payslips` (web download buttons, Telegram documents in private chats only; in a group the tool refuses before any lookup); names matched only among cards the caller can write
 - Shared conversations: org members share AI chats, real-time polling (5s messages, 10s list)
 - Telegram bot: AI chat via Telegraf, account linking via 6-digit Redis codes
 - AI Budget: company/private never mix. Only the company account is stored (mirror); private/other-business data is live, encrypted in Redis for <=300 s, never logged or put in AI memory; resolve the company only via `getCompanyAccount`; never call `/oauth/revoke` except on user disconnect
