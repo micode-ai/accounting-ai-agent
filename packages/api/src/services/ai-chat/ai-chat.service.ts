@@ -85,14 +85,14 @@ export class AIChatService {
           userMessage.authorName = authorName;
         }
 
-        const { response, toolsUsed, actualProvider, actualModel, locale, aiBudgetNonCompanyDataUsed } =
+        const { response, toolsUsed, actualProvider, actualModel, locale, aiBudgetNonCompanyDataUsed, payslips } =
           await this.agentRunner.run(
             existingMessages,
             content,
             userId,
             conversationId,
             provider || 'openai',
-            { isShared: conversation.isShared, aiBudget, traceClient }
+            { isShared: conversation.isShared, aiBudget, traceClient, audiencePrivate: options?.aiBudgetCompanyOnly !== true }
           );
 
         // Flag the thread before its content is saved, so private AI Budget data is never stored unflagged
@@ -110,6 +110,7 @@ export class AIChatService {
             provider: actualProvider,
             model: actualModel,
             ...(toolsUsed.some(name => (REMINDER_TOOL_NAMES as readonly string[]).includes(name)) ? { reminders: true } : {}),
+            ...(payslips?.length ? { payslips } : {}),
           },
         };
 
