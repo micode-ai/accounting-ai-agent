@@ -7,7 +7,8 @@ import type { PrismaClient } from '@prisma/client';
 import { HrAdminOnlyError, type HrAccess } from '../hr-access';
 import { isChecksAdmin } from '../checks/hr-checks.service';
 import { isValidNip, normalizeNip } from './nip';
-import type { Employer } from './view';
+import { renderPayslips } from './render';
+import { buildPayslipView, type Employer, type PayslipRecord } from './view';
 
 export type PayslipErrorCode = 'hr_invalid_nip' | 'hr_employer_personal' | 'hr_payslips_empty' | 'hr_payslip_not_found';
 
@@ -30,6 +31,13 @@ function validOrNull(nip: string | null | undefined): string | null {
   return isValidNip(n) ? n : null;
 }
 
+export interface PayslipFile {
+  buffer: Buffer;
+  fileName: string;
+}
+
+type LoadedRecord = PayslipRecord & { employee: PayslipRecord['employee'] & { userId: string | null; organizationId: string | null } };
+
 export class PayslipService {
   constructor(
     protected readonly prisma: PrismaClient,
@@ -49,6 +57,38 @@ export class PayslipService {
     ]);
     const name = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.email || '';
     return { name, nip: validOrNull(ksef?.ksefNip) };
+  }
+
+  /** One payslip; history scope, so payroll of former employees stays downloadable. Not visible = not found. */
+  async single(access: HrAccess, recordId: string): Promise<PayslipFile> {
+    const record = (await this.prisma.payrollRecord.findFirst({
+      where: { id: recordId, employee: access.historyWhere },
+      include: { employee: true, contract: true },
+    })) as unknown as LoadedRecord | null;
+    if (!record) throw new PayslipError('hr_payslip_not_found');
+    const buffer = await renderPayslips([await this.viewOf(access, record)]);
+    return { buffer, fileName: `pasek-${record.period}-${record.id.slice(0, 8)}.pdf` };
+  }
+
+  /** Every payslip of a month in one file, sorted by last then first name; admin or JDG owner only. */
+  async month(access: HrAccess, period: string): Promise<PayslipFile> {
+    if (!isChecksAdmin(access)) throw new HrAdminOnlyError();
+    const records = (await this.prisma.payrollRecord.findMany({
+      where: { period, employee: access.historyWhere },
+      include: { employee: true, contract: true },
+    })) as unknown as LoadedRecord[];
+    if (records.length === 0) throw new PayslipError('hr_payslips_empty');
+    records.sort((a, b) =>
+      a.employee.lastName.localeCompare(b.employee.lastName, 'pl') || a.employee.firstName.localeCompare(b.employee.firstName, 'pl'));
+    const views = [];
+    for (const r of records) views.push(await this.viewOf(access, r));
+    return { buffer: await renderPayslips(views), fileName: `paski-${period}.pdf` };
+  }
+
+  /** The employer block only for someone who can write the record (same rule as redactEmployerCost). */
+  private async viewOf(access: HrAccess, record: LoadedRecord) {
+    const employer = await this.employerFor({ organizationId: record.employee.organizationId, userId: record.employee.userId });
+    return buildPayslipView(record, employer, { includeEmployerCost: access.canWrite(record.employee), generatedAt: this.clock() });
   }
 
   async getEmployer(access: HrAccess): Promise<EmployerInfo> {
