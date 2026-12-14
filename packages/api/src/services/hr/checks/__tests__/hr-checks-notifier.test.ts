@@ -35,6 +35,10 @@ function setup(opts: { admins?: U[]; personal?: U[]; items?: HrCheckItem[]; memb
 }
 
 describe('HrChecksNotifier', () => {
+  const savedUrl = process.env.FRONTEND_URL;
+  beforeEach(() => { process.env.FRONTEND_URL = 'https://app.example.test'; });
+  afterAll(() => { if (savedUrl === undefined) delete process.env.FRONTEND_URL; else process.env.FRONTEND_URL = savedUrl; });
+
   it('sends once per admin and marks notified', async () => {
     const { n, checks, telegram, push } = setup({ admins: [
       user('a1', { telegramLink: { telegramUserId: 't1', reminderEnabled: true } }),
