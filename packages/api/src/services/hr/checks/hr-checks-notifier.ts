@@ -6,7 +6,7 @@
 
 import type { PrismaClient } from '@prisma/client';
 import { logger } from '../../../utils/logger';
-import type { Locale } from '../../../i18n';
+import { getHRTranslations, type Locale } from '../../../i18n';
 import { resolveHrAccess, type HrAccess } from '../hr-access';
 import type { TelegramBotService } from '../../telegram-bot/telegram-bot.service';
 import type { PushNotificationService } from '../../notifications/push-notification.service';
@@ -62,7 +62,7 @@ export class HrChecksNotifier {
         for (const admin of admins) {
           const locale = (LOCALES.has(admin.locale) ? admin.locale : 'pl') as Locale;
           const { title, body } = formatChecksNotification(pending, locale);
-          if (await this.send(admin, title, body, now)) {
+          if (await this.send(admin, title, body, now, getHRTranslations(locale).checks.openHint)) {
             delivered = true;
             sent += 1;
           }
@@ -105,13 +105,15 @@ export class HrChecksNotifier {
   }
 
   /** True when at least one channel delivered. Channels follow the user's reminder switches. */
-  private async send(user: Recipient, title: string, body: string, now: Date): Promise<boolean> {
+  private async send(user: Recipient, title: string, body: string, now: Date, hint: string): Promise<boolean> {
     const { telegram, push } = this.deps;
     let ok = false;
     if (telegram.isInitialized() && user.telegramLink?.reminderEnabled) {
       try {
-        const link = `${(process.env.FRONTEND_URL ?? '').trim().replace(/\/+$/, '')}${CHECKS_PATH}`;
-        await telegram.sendProactiveMessage(user.telegramLink.telegramUserId, `⚠️ ${title}\n\n${body}\n\n${link}`);
+        // A relative path is useless in Telegram: without FRONTEND_URL, name the place instead.
+        const frontend = (process.env.FRONTEND_URL ?? '').trim().replace(/\/+$/, '');
+        const where = frontend ? `${frontend}${CHECKS_PATH}` : hint;
+        await telegram.sendProactiveMessage(user.telegramLink.telegramUserId, `⚠️ ${title}\n\n${body}\n\n${where}`);
         ok = true;
       } catch (err) {
         logger.warn('[HrChecks] Telegram notice failed', { userId: user.id, error: (err as Error).name });

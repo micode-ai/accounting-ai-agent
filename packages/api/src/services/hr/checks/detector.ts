@@ -113,15 +113,16 @@ function latestPayrollImport(s: CheckSnapshot, period: string) {
 
 /** Check 6: amounts an import overwrote, while the row still exists. */
 function reimportChanges(ctx: CheckContext): HrCheckItem[] {
-  const ids = new Set(ctx.s.payrolls.map((r) => r.id));
+  const rowsById = new Map(ctx.s.payrolls.map((r) => [r.id, r]));
   const out: HrCheckItem[] = [];
   for (const imp of ctx.s.imports) {
     for (const c of imp.changes) {
-      if (!ids.has(c.payrollRecordId)) continue;
+      const row = rowsById.get(c.payrollRecordId);
+      if (!row) continue;
       const fields = [...new Set([...Object.keys(c.before), ...Object.keys(c.after)])] as CheckField[];
       out.push(ctx.base('reimport_changed', 'urgent', `reimport_changed:${imp.id}:${c.payrollRecordId}`, {
         employeeId: c.employeeId, period: c.period, importId: imp.id, payrollRecordId: c.payrollRecordId,
-        contractId: ctx.s.payrolls.find((r) => r.id === c.payrollRecordId)?.contractId ?? null,
+        contractId: row.contractId,
         changes: fields.map((field) => ({ field, before: c.before[field] ?? null, after: c.after[field] ?? null })),
       }));
     }

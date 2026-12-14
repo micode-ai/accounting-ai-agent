@@ -1982,6 +1982,8 @@
       "checks": "Kontrole"
     },
     "checks": {
+      "hidden": "Oznaczono jako sprawdzone.",
+      "undo": "Cofnij",
       "empty": "Nic do sprawdzenia",
       "dismiss": "Sprawdzone, wszystko w porządku",
       "mute": "Nie porównuj tego pracownika",

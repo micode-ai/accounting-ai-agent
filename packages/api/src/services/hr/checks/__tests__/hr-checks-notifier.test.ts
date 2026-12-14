@@ -107,4 +107,27 @@ describe('HrChecksNotifier', () => {
     expect(text).not.toContain('Testowa');
     expect(text.replace(/2026-11/g, '').replace(/https?:\/\/\S+/g, '')).not.toMatch(/\d{3,}/);
   });
+
+  it('a long list fits telegram and push limits', async () => {
+    const many = Array.from({ length: 80 }, (_, k) => item(`unpaid:p${k}`, { employeeName: 'Анна Тестова' }));
+    const { n, telegram, push } = setup({ items: many, admins: [user('a1', { locale: 'ru', telegramLink: { telegramUserId: 't1', reminderEnabled: true }, pushRemindersEnabled: true, _count: { pushSubscriptions: 1 } })] });
+    await n.runDaily(NOW);
+    expect(telegram.sendProactiveMessage.mock.calls[0][1].length).toBeLessThan(4096);
+    const payload = push.sendToUser.mock.calls[0][1];
+    expect(Buffer.byteLength(JSON.stringify(payload), 'utf8')).toBeLessThan(3000);
+  });
+
+  it('without FRONTEND_URL the telegram text names the place instead of a relative link', async () => {
+    const prev = process.env.FRONTEND_URL;
+    delete process.env.FRONTEND_URL;
+    try {
+      const { n, telegram } = setup({ admins: [user('a1', { telegramLink: { telegramUserId: 't1', reminderEnabled: true } })] });
+      await n.runDaily(NOW);
+      const text: string = telegram.sendProactiveMessage.mock.calls[0][1];
+      expect(text).not.toMatch(/(^|\s)\/hr\?tab=checks/);
+      expect(text).toContain('HR → Checks');
+    } finally {
+      if (prev !== undefined) process.env.FRONTEND_URL = prev;
+    }
+  });
 });

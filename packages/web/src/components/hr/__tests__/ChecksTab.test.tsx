@@ -71,4 +71,11 @@ describe('ChecksTab', () => {
     render(<ChecksTab onNavigate={jest.fn()} />);
     expect(screen.getByText('Nothing to check')).toBeInTheDocument();
   });
+
+  it('an accidental dismiss can be undone', async () => {
+    render(<ChecksTab onNavigate={jest.fn()} />);
+    fireEvent.click(within(screen.getAllByRole('listitem')[0]).getByRole('button', { name: 'Checked, all fine' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(mutations.undismissCheck.mutateAsync).toHaveBeenCalledWith(`unpaid:${ID}`);
+  });
 });

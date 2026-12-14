@@ -33,8 +33,10 @@ export function ChecksTab({ onNavigate }: Props) {
   const { t: all, locale } = useHrT();
   const t = all.checks;
   const { data, isLoading } = useHrChecks(true);
-  const { dismissCheck, muteReconciliation, unmuteReconciliation } = useHrMutations();
+  const { dismissCheck, undismissCheck, muteReconciliation, unmuteReconciliation } = useHrMutations();
   const [error, setError] = useState<string | null>(null);
+  /** The last item marked as checked, offered for undo. */
+  const [undoKey, setUndoKey] = useState<string | null>(null);
   const money = (n: number | null | undefined) => formatPln(n ?? null, locale, all.notInFile);
   const run = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -49,6 +51,12 @@ export function ChecksTab({ onNavigate }: Props) {
   return (
     <div className="space-y-4">
       {error && <p className="text-sm text-red-600">{error}</p>}
+      {undoKey && (
+        <div role="status" className="flex items-center gap-2 rounded-md bg-gray-100 dark:bg-gray-700 px-3 py-2 text-sm">
+          <span>{t.hidden}</span>
+          <button className={btn} onClick={() => run(async () => { await undismissCheck.mutateAsync(undoKey); setUndoKey(null); })}>{t.undo}</button>
+        </div>
+      )}
       {items.length === 0 ? (
         <p className="rounded-lg bg-white dark:bg-gray-800 p-6 text-gray-600 dark:text-gray-300 shadow-sm">{t.empty}</p>
       ) : (
@@ -64,7 +72,7 @@ export function ChecksTab({ onNavigate }: Props) {
               {facts(i, t, money).map((f) => <p key={f} className="text-sm text-gray-600 dark:text-gray-300">{f}</p>)}
               <div className="mt-2 flex flex-wrap gap-2">
                 <button className={btn} onClick={() => onNavigate(PAYROLL_TYPES.has(i.type) ? 'payroll' : 'import', PAYROLL_TYPES.has(i.type) ? i.period ?? undefined : undefined)}>{t.open}</button>
-                <button className={btn} onClick={() => run(() => dismissCheck.mutateAsync(i.key))}>{t.dismiss}</button>
+                <button className={btn} onClick={() => run(async () => { await dismissCheck.mutateAsync(i.key); setUndoKey(i.key); })}>{t.dismiss}</button>
                 {i.type === 'reconciliation' && i.employeeId && (
                   <button className={btn} onClick={() => run(() => muteReconciliation.mutateAsync(i.employeeId as string))}>{t.mute}</button>
                 )}

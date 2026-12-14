@@ -467,22 +467,6 @@ export function calculateBoardResolutionPayroll(
 }
 
 /**
- * Calculate payroll for dividend distribution (dywidenda).
- *
- * No ZUS at all. Flat 19% tax (zryczaltowany podatek dochodowy).
- * No KUP, no deductions, no monthly reduction.
- *
- * Calculation flow:
- *   1. ZUS = 0
- *   2. Podatek = gross * 19%
- *   3. Netto = gross - podatek = gross * 81%
- *   4. Koszt = gross
- *
- * @param gross   - Dividend amount in PLN
- * @param config  - Tax configuration
- * @returns Full payroll breakdown
- */
-/**
  * One month for a contract type: the dispatch shared by our payroll calculation and the
  * reconciliation check. `ytd` is what was earned at this payer since 1 January, before this month.
  */
@@ -510,6 +494,22 @@ export function calculateForContract(
   }
 }
 
+/**
+ * Calculate payroll for dividend distribution (dywidenda).
+ *
+ * No ZUS at all. Flat 19% tax (zryczaltowany podatek dochodowy).
+ * No KUP, no deductions, no monthly reduction.
+ *
+ * Calculation flow:
+ *   1. ZUS = 0
+ *   2. Podatek = gross * 19%
+ *   3. Netto = gross - podatek = gross * 81%
+ *   4. Koszt = gross
+ *
+ * @param gross   - Dividend amount in PLN
+ * @param config  - Tax configuration
+ * @returns Full payroll breakdown
+ */
 export function calculateDividendPayroll(
   gross: number,
   config: TaxConfig,

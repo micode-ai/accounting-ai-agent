@@ -87,3 +87,11 @@ describe('reconciliation', () => {
     expect(reconcileItems(base([jan, febC, mar])).map((i) => i.period)).not.toContain('2026-03');
   });
 });
+
+describe('reconciliation cost rate', () => {
+  it('a zero cost rate is read like our own calculation (20%)', () => {
+    const c = calculateForContract('mandate_contract', 5000, cfg, 0.2, true, { income: 0, taxBase: 0 });
+    const r = row('2026-01', { source: 'wfirma', externalList: '1/1/2026', grossAmount: 5000, incomeTax: c.incomeTax, zusEmployeeTotal: null, netAmount: c.net, taxBase: null });
+    expect(reconcileItems(snap({ contracts: [contract({ type: 'mandate_contract', costDeductionRate: 0 })], payrolls: [r] }))).toEqual([]);
+  });
+});

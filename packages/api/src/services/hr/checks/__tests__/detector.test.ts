@@ -167,3 +167,14 @@ describe('re-import changes', () => {
     expect(detectChecks(s).map((i) => i.severity)).toEqual(['urgent', 'normal']);
   });
 });
+
+describe('year boundary', () => {
+  it('gross jump compares january with december', () => {
+    const s = snap({
+      today: d(2027, 2, 11),
+      contracts: [contract({ startDate: d(2026, 1, 1) })],
+      payrolls: [...months(1, 12).map((p) => row(p)), row('2027-01', { grossAmount: 7000 })],
+    });
+    expect(detectChecks(s).find((i) => i.type === 'gross_jump')).toMatchObject({ key: 'gross_jump:e1:c1:2027-01', grossPrev: 5000, grossNow: 7000 });
+  });
+});

@@ -67,7 +67,8 @@ export function reconcileItems(s: CheckSnapshot, ctx: CheckContext = new CheckCo
     if (ctx.sickIn(employeeId, period) || !ytdComplete(s, employeeId, period)) continue;
 
     const gross = round2(rows.reduce((sum, r) => sum + r.grossAmount, 0));
-    const costRate = c.costDeductionRate != null ? c.costDeductionRate / 100 : 0.2;
+    // Same reading as PayrollService.calculatePayroll: no rate (or 0) means the standard 20%.
+    const costRate = c.costDeductionRate ? c.costDeductionRate / 100 : 0.2;
     const ours = calculateForContract(c.type, gross, getTaxConfig(Number(period.slice(0, 4))), costRate, c.pit2Filed,
       ytdFromRows(s, employeeId, period));
     const social = round2(ours.zusEmployee.emerytalne + ours.zusEmployee.rentowe + ours.zusEmployee.chorobowe);

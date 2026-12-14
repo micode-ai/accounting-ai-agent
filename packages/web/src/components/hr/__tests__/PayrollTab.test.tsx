@@ -122,4 +122,11 @@ describe('PayrollTab', () => {
     fireEvent.click(screen.getByRole('button', { name: /2 checks for this month/ }));
     expect(go).toHaveBeenCalledWith('checks');
   });
+
+  it('changing the month keeps the url in step', () => {
+    const go = jest.fn();
+    render(<PayrollTab onNavigate={go} linkedEmployeeId={null} role="admin" />);
+    fireEvent.change(screen.getByLabelText('Month'), { target: { value: '2026-08' } });
+    expect(go).toHaveBeenCalledWith('payroll', '2026-08');
+  });
 });

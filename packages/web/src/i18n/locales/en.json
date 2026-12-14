@@ -1982,6 +1982,8 @@
       "checks": "Checks"
     },
     "checks": {
+      "hidden": "Marked as checked.",
+      "undo": "Undo",
       "empty": "Nothing to check",
       "dismiss": "Checked, all fine",
       "mute": "Don't reconcile this employee",

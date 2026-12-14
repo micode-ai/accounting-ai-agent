@@ -51,7 +51,12 @@ export function PayrollTab({ onNavigate, linkedEmployeeId }: Props) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <label className="text-sm text-gray-600 dark:text-gray-300" htmlFor="hr-period">{t.month}</label>
-        <input id="hr-period" type="month" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)}
+        <input id="hr-period" type="month" value={period} onChange={(e) => {
+            const v = e.target.value;
+            if (!v) return;
+            setPeriod(v);
+            onNavigate('payroll', v); // keep ?period= in step, so a reload stays on this month
+          }}
           className="rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1 text-sm" />
         <button className={`${btn} bg-blue-600 text-white border-blue-600 hover:bg-blue-700`} onClick={() => setCalcOpen(true)}>{t.payroll.calculateMonth}</button>
         <button className={btn} onClick={() => onNavigate('import')}>{t.payroll.uploadWfirma}</button>
