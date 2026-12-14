@@ -90,8 +90,15 @@ export interface ChatMessage {
     };
     /** Answer used a reminder tool: the live reminder list is shown under it. */
     reminders?: boolean;
+    /** Payslips attached by the assistant (record ids and periods only): download buttons under the answer. */
+    payslips?: ChatPayslipAttachment[];
   };
 }
+
+/** A payslip the assistant attached: one record, or every payslip of a month. */
+export type ChatPayslipAttachment =
+  | { kind: 'record'; recordId: string; period: string }
+  | { kind: 'month'; period: string };
 
 export interface TTSMetadata {
   locale: 'en' | 'pl' | 'ru';
