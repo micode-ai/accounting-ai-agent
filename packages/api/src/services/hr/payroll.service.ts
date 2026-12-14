@@ -2,14 +2,7 @@ import { PrismaClient, Prisma } from '@prisma/client';
 import { redactEmployerCost } from './payroll-redaction';
 import { logger } from '../../utils/logger';
 import { getTaxConfig } from './tax-config';
-import {
-  calculateEmploymentPayroll,
-  calculateMandatePayroll,
-  calculateWorkContractPayroll,
-  calculateBoardResolutionPayroll,
-  calculateDividendPayroll,
-  PayrollCalculation,
-} from './payroll-calculator';
+import { calculateForContract, PayrollCalculation } from './payroll-calculator';
 import type { PayrollFilters } from '../../types/hr.types';
 import { HrAdminOnlyError, HrWfirmaRecordError, type HrAccess } from './hr-access';
 
@@ -77,24 +70,11 @@ export class PayrollService {
     const costRate = contract.costDeductionRate ? Number(contract.costDeductionRate) / 100 : 0.20;
     const pit2 = contract.pit2Filed ?? true;
 
-    switch (contract.type) {
-      case 'employment': {
-        const ytd = await this.getYtd(contract.employeeId, period);
-        return calculateEmploymentPayroll(grossAmount, config, ytd.income, { ytdTaxBase: ytd.taxBase, pit2 });
-      }
-      case 'mandate_contract': {
-        const ytd = await this.getYtd(contract.employeeId, period);
-        return calculateMandatePayroll(grossAmount, config, costRate, { pit2, ytdIncome: ytd.income });
-      }
-      case 'work_contract':
-        return calculateWorkContractPayroll(grossAmount, config, costRate, { pit2 });
-      case 'board_resolution':
-        return calculateBoardResolutionPayroll(grossAmount, config, { pit2 });
-      case 'dividend':
-        return calculateDividendPayroll(grossAmount, config);
-      default:
-        throw new Error(`Unsupported contract type: ${contract.type}`);
-    }
+    // YTD matters only for employment (tax bracket, ZUS cap) and mandate (ZUS cap).
+    const ytd = contract.type === 'employment' || contract.type === 'mandate_contract'
+      ? await this.getYtd(contract.employeeId, period)
+      : { income: 0, taxBase: 0 };
+    return calculateForContract(contract.type, grossAmount, config, costRate, pit2, ytd);
   }
 
   async savePayrollRecord(

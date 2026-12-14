@@ -1,15 +1,16 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useEmployees, useHrMutations, usePayroll } from '@/hooks/useHr';
+import { useSearchParams } from 'next/navigation';
+import { useEmployees, useHrChecks, useHrMutations, usePayroll } from '@/hooks/useHr';
 import type { HrPayrollRow } from '@/types/hr.types';
-import { useHrT, errorText } from './i18n';
+import { useHrT, errorText, fill } from './i18n';
 import { formatPln, num, round2 } from './money';
 import { employeeZus, incomeTax, formatDate, sumOrMissing } from './payroll-cells';
 import { CalculateMonthDialog } from './CalculateMonthDialog';
 
 interface Props {
-  onNavigate: (tab: string) => void;
+  onNavigate: (tab: string, period?: string) => void;
   linkedEmployeeId?: string | null;
   role?: string;
 }
@@ -25,7 +26,12 @@ const sum = (rows: HrPayrollRow[], f: (r: HrPayrollRow) => unknown) =>
 /** The month's payroll for the whole organization: close the month, mark payouts, calculate. */
 export function PayrollTab({ onNavigate, linkedEmployeeId }: Props) {
   const { t, locale } = useHrT();
-  const [period, setPeriod] = useState(currentPeriod);
+  const params = useSearchParams();
+  const [period, setPeriod] = useState(() => {
+    const p = params?.get('period');
+    return p && /^\d{4}-(0[1-9]|1[0-2])$/.test(p) ? p : currentPeriod();
+  });
+  const monthChecks = (useHrChecks(true).data?.items ?? []).filter((i) => i.period === period).length;
   const [calcOpen, setCalcOpen] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,11 +51,23 @@ export function PayrollTab({ onNavigate, linkedEmployeeId }: Props) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <label className="text-sm text-gray-600 dark:text-gray-300" htmlFor="hr-period">{t.month}</label>
-        <input id="hr-period" type="month" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)}
+        <input id="hr-period" type="month" value={period} onChange={(e) => {
+            const v = e.target.value;
+            if (!v) return;
+            setPeriod(v);
+            onNavigate('payroll', v); // keep ?period= in step, so a reload stays on this month
+          }}
           className="rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1 text-sm" />
         <button className={`${btn} bg-blue-600 text-white border-blue-600 hover:bg-blue-700`} onClick={() => setCalcOpen(true)}>{t.payroll.calculateMonth}</button>
         <button className={btn} onClick={() => onNavigate('import')}>{t.payroll.uploadWfirma}</button>
       </div>
+
+      {monthChecks > 0 && (
+        <button onClick={() => onNavigate('checks')}
+          className="w-full rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-left text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200">
+          {fill(t.checks.banner, { n: monthChecks })}
+        </button>
+      )}
 
       {error && <p className="text-sm text-red-600">{error}</p>}
 

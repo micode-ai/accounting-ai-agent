@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
-import { useHrAccess } from '@/hooks/useHr';
+import { useHrAccess, useHrChecks } from '@/hooks/useHr';
 import { useHrT } from './i18n';
 import { MyPayslips } from './MyPayslips';
 import { PayrollTab } from './PayrollTab';
@@ -10,9 +10,10 @@ import { EmployeesTab } from './EmployeesTab';
 import { ContractsTab } from './ContractsTab';
 import { AbsencesTab } from './AbsencesTab';
 import { ImportTab } from './ImportTab';
+import { ChecksTab } from './ChecksTab';
 
-export type HrTabId = 'payroll' | 'employees' | 'contracts' | 'absences' | 'import' | 'mine';
-const ADMIN_TABS: HrTabId[] = ['payroll', 'employees', 'contracts', 'absences', 'import'];
+export type HrTabId = 'payroll' | 'checks' | 'employees' | 'contracts' | 'absences' | 'import' | 'mine';
+const ADMIN_TABS: HrTabId[] = ['payroll', 'checks', 'employees', 'contracts', 'absences', 'import'];
 
 /** /hr: the admin (or JDG owner) screen with tabs, or a member's own payslips. */
 export function HrSection() {
@@ -21,6 +22,9 @@ export function HrSection() {
   const router = useRouter();
   const pathname = usePathname() ?? '/hr';
   const params = useSearchParams();
+  // Checks are for whoever runs the payroll; members never load them.
+  const canCheck = access?.role === 'admin' || access?.role === 'personal';
+  const checks = useHrChecks(canCheck).data;
 
   if (isLoading) return <p className="text-sm text-gray-500">{t.loading}</p>;
   if (isError || !access) {
@@ -41,7 +45,9 @@ export function HrSection() {
   const tabs: HrTabId[] = access.linkedEmployeeId ? [...ADMIN_TABS, 'mine'] : ADMIN_TABS;
   const requested = params?.get('tab') as HrTabId | null;
   const active: HrTabId = requested && tabs.includes(requested) ? requested : 'payroll';
-  const go = (tab: string) => router.replace(`${pathname}?tab=${tab}`, { scroll: false });
+  const go = (tab: string, period?: string) =>
+    router.replace(`${pathname}?tab=${tab}${period ? `&period=${period}` : ''}`, { scroll: false });
+  const openChecks = checks ? checks.counts.urgent + checks.counts.normal : 0;
 
   return (
     <div className="space-y-4">
@@ -57,11 +63,15 @@ export function HrSection() {
               : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100'}`}
           >
             {t.tabs[id]}
+            {id === 'checks' && openChecks > 0 && (
+              <span className={`ml-1.5 rounded-full px-1.5 text-xs text-white ${checks?.counts.urgent ? 'bg-red-600' : 'bg-gray-500'}`}>{openChecks}</span>
+            )}
           </button>
         ))}
       </div>
       <div role="tabpanel">
         {active === 'payroll' && <PayrollTab onNavigate={go} linkedEmployeeId={access.linkedEmployeeId} role={access.role} />}
+        {active === 'checks' && <ChecksTab onNavigate={go} />}
         {active === 'employees' && <EmployeesTab role={access.role} />}
         {active === 'contracts' && <ContractsTab />}
         {active === 'absences' && <AbsencesTab />}

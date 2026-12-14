@@ -1978,7 +1978,45 @@
       "contracts": "Contracts",
       "absences": "Absences",
       "import": "Import",
-      "mine": "My payslips"
+      "mine": "My payslips",
+      "checks": "Checks"
+    },
+    "checks": {
+      "hidden": "Marked as checked.",
+      "undo": "Undo",
+      "empty": "Nothing to check",
+      "dismiss": "Checked, all fine",
+      "mute": "Don't reconcile this employee",
+      "unmute": "Reconcile again",
+      "open": "Open",
+      "mutedTitle": "Not reconciled with our calculation",
+      "banner": "{n} checks for this month",
+      "urgent": "Urgent",
+      "ourRow": "our calculation",
+      "list": "list {list}",
+      "wfirmaVsOurs": "{field}: wFirma {a} / ours {b}",
+      "change": "{field}: {a} → {b}",
+      "jump": "gross without bonuses: {a} → {b}",
+      "stale": "payout status as of {date}: upload a fresh Pozycje file",
+      "staleNever": "no payroll file for this month yet: upload Pozycje",
+      "rows": "{n} unpaid rows",
+      "held": "{n} rows wait for you",
+      "types": {
+        "reconciliation": "wFirma figures differ from our calculation",
+        "missing_month": "No payroll for the month",
+        "unknown_person": "Import waits for you to confirm people",
+        "gross_jump": "Gross changed by more than 20%",
+        "unpaid": "Salary not paid by the 10th",
+        "unpaid_stale": "Payout status is out of date",
+        "reimport_changed": "Re-import changed the amounts"
+      },
+      "fields": {
+        "gross": "gross",
+        "net": "net",
+        "tax": "tax",
+        "zusEmployee": "employee ZUS",
+        "zusEmployer": "employer ZUS"
+      }
     },
     "askAdmin": "Your employee card is not linked to your account yet. Ask your organization administrator to link it.",
     "loading": "Loading…",

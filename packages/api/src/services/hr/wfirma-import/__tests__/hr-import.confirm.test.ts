@@ -42,6 +42,12 @@ const pendingImport = (rows: unknown[]) => ({
 });
 
 describe('HrImportService.confirm', () => {
+  it('confirm appends periods', async () => {
+    const { svc, tx } = makePrisma({ ...pendingImport([heldPayroll(3)]), periods: ['2026-10'], changes: null }, [card('e1'), card('e2')]);
+    await svc.confirm(admin, 'imp-1', { assign: [{ index: 3, employeeId: 'e2' }] });
+    expect(tx.hrImport.updateMany.mock.calls[0][0].data.periods).toEqual(['2026-10', '2026-12']);
+  });
+
   it('assigns a held row to the chosen card and marks the import applied', async () => {
     const { svc, tx, raw } = makePrisma(pendingImport([heldPayroll(3)]), [card('e1'), card('e2')]);
     const result = await svc.confirm(admin, 'imp-1', { assign: [{ index: 3, employeeId: 'e2' }] });

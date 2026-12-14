@@ -41,7 +41,9 @@ export class TaxDeadlineReminderService {
     private readonly telegramBotService: TelegramBotService,
     private readonly pushNotificationService: PushNotificationService,
     private readonly reminders: Pick<RemindersService, 'dueForNotification'>,
-    private readonly reminderPaymentSync?: ReminderPaymentSync
+    private readonly reminderPaymentSync?: ReminderPaymentSync,
+    /** HR payroll checks notice (urgent items to admins); same daily run, same channel switches. */
+    private readonly hrChecksNotifier?: { runDaily(now: Date): Promise<void> }
   ) {}
 
   start(): void {
@@ -89,6 +91,13 @@ export class TaxDeadlineReminderService {
         await this.reminderPaymentSync.runForAllConnected(now);
       } catch (err) {
         logger.error('[TaxReminder] Payment status sync failed', { error: (err as Error).message });
+      }
+    }
+    if (this.hrChecksNotifier) {
+      try {
+        await this.hrChecksNotifier.runDaily(now);
+      } catch (err) {
+        logger.error('[TaxReminder] HR checks notice failed', { error: (err as Error).message });
       }
     }
     if (this.telegramBotService.isInitialized()) {

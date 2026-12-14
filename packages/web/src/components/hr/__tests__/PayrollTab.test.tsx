@@ -12,7 +12,11 @@ const mutations = {
 };
 
 jest.mock('@/contexts/LocaleContext', () => ({ useLocale: () => ({ locale: 'en' }) }));
+let mockPeriodParam: string | null = null;
+let mockCheckItems: { period: string | null }[] = [];
+jest.mock('next/navigation', () => ({ useSearchParams: () => ({ get: (k: string) => (k === 'period' ? mockPeriodParam : null) }) }));
 jest.mock('@/hooks/useHr', () => ({
+  useHrChecks: () => ({ data: { items: mockCheckItems, counts: { urgent: 0, normal: mockCheckItems.length }, muted: [] } }),
   usePayroll: (q: unknown) => { usePayroll(q); return { data: { data: mockRows, total: mockRows.length }, isLoading: false }; },
   useEmployees: () => ({ data: { data: [], total: mockEmployeesTotal }, isLoading: false }),
   useHrMutations: () => mutations,
@@ -31,6 +35,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockEmployeesTotal = 3;
   mockRows = [row()];
+  mockPeriodParam = null;
+  mockCheckItems = [];
 });
 
 describe('PayrollTab', () => {
@@ -100,5 +106,27 @@ describe('PayrollTab', () => {
     render(<PayrollTab onNavigate={jest.fn()} linkedEmployeeId={null} role="admin" />);
     expect(usePayroll).toHaveBeenCalledWith(expect.objectContaining({ period: "2026-12" }));
     jest.useRealTimers();
+  });
+
+  it('PayrollTab reads period from the url', () => {
+    mockPeriodParam = '2026-07';
+    render(<PayrollTab onNavigate={jest.fn()} linkedEmployeeId={null} role="admin" />);
+    expect(usePayroll).toHaveBeenCalledWith(expect.objectContaining({ period: '2026-07' }));
+  });
+
+  it('PayrollTab banner for selected month', () => {
+    mockPeriodParam = '2026-11';
+    mockCheckItems = [{ period: '2026-11' }, { period: '2026-11' }, { period: '2026-10' }];
+    const go = jest.fn();
+    render(<PayrollTab onNavigate={go} linkedEmployeeId={null} role="admin" />);
+    fireEvent.click(screen.getByRole('button', { name: /2 checks for this month/ }));
+    expect(go).toHaveBeenCalledWith('checks');
+  });
+
+  it('changing the month keeps the url in step', () => {
+    const go = jest.fn();
+    render(<PayrollTab onNavigate={go} linkedEmployeeId={null} role="admin" />);
+    fireEvent.change(screen.getByLabelText('Month'), { target: { value: '2026-08' } });
+    expect(go).toHaveBeenCalledWith('payroll', '2026-08');
   });
 });

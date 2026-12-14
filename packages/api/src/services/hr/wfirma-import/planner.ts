@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import type { CheckField, PayrollChange } from '../checks/types';
 import type { ContractStatus, PaymentType } from '@prisma/client';
 import { contractTypeFromLabel, matchByName, normalizeName } from './match';
 import type { ContractRow, EmployeeRow, HrFileKind, ParsedHrFile, PayrollRow } from './types';
@@ -120,7 +121,17 @@ export interface ImportPlan {
   ops: PlanOp[];
   summary: ImportSummary;
   pending: PendingRow[];
+  /** Amounts of existing wFirma payroll rows this import overwrites (for the re-import check). */
+  changes: PayrollChange[];
+  /** Payroll months of the rows applied (created, updated or unchanged); held and skipped rows excluded. */
+  periods: string[];
 }
+
+/** Amount fields compared for the re-import check, by their payroll-check names. */
+const CHANGE_FIELDS: [keyof SnapPayroll, CheckField][] = [
+  ['grossAmount', 'gross'], ['netAmount', 'net'], ['incomeTax', 'tax'],
+  ['zusEmployeeTotal', 'zusEmployee'], ['zusEmployerTotal', 'zusEmployer'],
+];
 
 export interface PlanOptions {
   today: Date;
@@ -157,6 +168,8 @@ class Planner {
   private readonly ops: PlanOp[] = [];
   private readonly pending: PendingRow[] = [];
   private readonly summary = emptySummary();
+  private readonly changes: PayrollChange[] = [];
+  private readonly periods = new Set<string>();
   private readonly skips = new Map<SkipReason, number>();
   private readonly allowCreate: (name: string) => boolean;
 
@@ -173,7 +186,7 @@ class Planner {
   result(): ImportPlan {
     this.summary.skipped = [...this.skips].map(([reason, count]) => ({ reason, count }));
     this.summary.held = this.pending.length;
-    return { ops: this.ops, summary: this.summary, pending: this.pending };
+    return { ops: this.ops, summary: this.summary, pending: this.pending, changes: this.changes, periods: [...this.periods].sort() };
   }
 
   private skip(reason: SkipReason) {
@@ -351,6 +364,7 @@ class Planner {
       }).contract;
     }
     const contractId = contract.id;
+    this.periods.add(period);
 
     // wFirma wins: our calculated records of this person and month go.
     const calculated = this.s.payrolls.filter(
@@ -397,6 +411,17 @@ class Planner {
       if (!sameNum(v, existing[k] as number | null)) (data as Record<string, unknown>)[k] = v;
     }
     const changed = Object.keys(data).length > 0;
+    const before: PayrollChange['before'] = {};
+    const after: PayrollChange['after'] = {};
+    for (const [k, field] of CHANGE_FIELDS) {
+      // A figure first filled in by a file with more columns is not an overwrite.
+      if (!(k in data) || existing[k] == null) continue;
+      before[field] = existing[k] as number | null;
+      after[field] = (data as Record<string, number | null>)[k];
+    }
+    if (Object.keys(after).length) {
+      this.changes.push({ payrollRecordId: existing.id, employeeId, period, before, after });
+    }
     // The paid mark is only ever set by an import, never cleared; paid fields are not "changes".
     if (paidNow && existing.paidAt == null) {
       Object.assign(data, { paidAt: r.paidDate ?? this.opts.today, paidAmount: r.paid, remainingAmount: r.remaining });

@@ -601,6 +601,24 @@
     "errorFetchSchemaDetails": "Error fetching accounting schema details"
   },
   "hr": {
+    "checks": {
+      "title": "HR payroll checks",
+      "none": "No payroll checks need attention.",
+      "urgentNote": "urgent",
+      "heldRows": "rows waiting for confirmation",
+      "staleHint": "upload a fresh Pozycje file from wFirma",
+      "muted": "Not reconciled",
+      "notifyTitle": "HR: {n} checks need you",
+      "more": "…and {n} more",
+      "openHint": "Details and the \"Checked, all fine\" button are in HR → Checks.",
+      "type_reconciliation": "wFirma figures differ from our calculation",
+      "type_missing_month": "No payroll for the month",
+      "type_unknown_person": "Import waits for you to confirm people",
+      "type_gross_jump": "Gross changed by more than 20%",
+      "type_unpaid": "Salary not paid by the 10th",
+      "type_unpaid_stale": "Payout status is out of date",
+      "type_reimport_changed": "Re-import changed the amounts"
+    },
     "notFound": "No employees found.",
     "employeesTitle": "Employees",
     "employeeTitle": "Employee",

@@ -109,6 +109,9 @@ export const API_ENDPOINTS = {
     VACATION: '/api/hr/vacation-balance',
     IMPORTS: '/api/hr/imports',
     IMPORT_CONFIRM: (id: string) => `/api/hr/imports/${id}/confirm`,
+    CHECKS: '/api/hr/checks',
+    CHECK_DISMISS: (key: string) => `/api/hr/checks/${encodeURIComponent(key)}/dismiss`,
+    CHECK_MUTE: (employeeId: string) => `/api/hr/checks/mute/${employeeId}`,
   },
   REMINDERS: {
     LIST: '/api/reminders',

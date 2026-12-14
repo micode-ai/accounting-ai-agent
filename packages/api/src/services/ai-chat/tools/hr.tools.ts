@@ -39,3 +39,4 @@ export {
 } from './hr-absences.tools';
 
 export { createListHrImportsTool, createConfirmHrImportTool } from './hr-import.tools';
+export { createListHrChecksTool } from './hr-checks.tools';

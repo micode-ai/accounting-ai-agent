@@ -13,6 +13,7 @@ import {
   type ScopeSnapshot,
 } from './planner';
 import type { ContractRow, HrFileKind, ParsedHrFile, PayrollRow } from './types';
+import type { PayrollChange } from '../checks/types';
 
 export interface ImportResult {
   importId: string;
@@ -97,6 +98,8 @@ export class HrImportService {
           status,
           summary: plan.summary as unknown as Prisma.InputJsonValue,
           pendingRows: plan.pending.length ? (plan.pending as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
+          changes: plan.changes.length ? (plan.changes as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
+          periods: plan.periods,
         },
         select: { id: true },
       });
@@ -135,7 +138,9 @@ export class HrImportService {
           assign,
           indexes: chosen.map((p) => p.index),
         })
-      : { ops: [], summary: emptySummary(), pending: [] };
+      : { ops: [], summary: emptySummary(), pending: [], changes: [], periods: [] };
+    const changes = [...((record.changes as unknown as PayrollChange[] | null) ?? []), ...plan.changes];
+    const periods = [...new Set([...(record.periods ?? []), ...plan.periods])].sort();
 
     const remaining = [...untouched, ...plan.pending];
     const summary = mergeSummary(record.summary as unknown as ImportSummary, { ...plan.summary, held: remaining.length });
@@ -149,6 +154,8 @@ export class HrImportService {
           status,
           summary: summary as unknown as Prisma.InputJsonValue,
           pendingRows: remaining.length ? (remaining as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
+          changes: changes.length ? (changes as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
+          periods,
         },
       });
       if (claimed.count === 0) throw new HrImportError('hr_import_not_pending');
