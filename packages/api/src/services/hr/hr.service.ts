@@ -29,6 +29,7 @@ import { getAccessInfo, type HrAccessInfo } from './hr-access-info';
 import { PayrollMonthService, type BatchRow } from './payroll-month.service';
 import { HrImportService, type ConfirmPayload } from './wfirma-import/hr-import.service';
 import { exportEmployeesCsv } from './wfirma-import/export';
+import { HrChecksService, type HrChecksResult } from './checks/hr-checks.service';
 
 export class HRService {
   readonly employees: EmployeeService;
@@ -37,6 +38,7 @@ export class HRService {
   readonly absences: AbsenceService;
   readonly imports: HrImportService;
   readonly payrollMonth: PayrollMonthService;
+  readonly checks: HrChecksService;
 
   constructor(private readonly prisma: PrismaClient) {
     this.employees = new EmployeeService(prisma);
@@ -45,6 +47,7 @@ export class HRService {
     this.absences = new AbsenceService(prisma);
     this.imports = new HrImportService(prisma);
     this.payrollMonth = new PayrollMonthService(prisma, this.payroll);
+    this.checks = new HrChecksService(prisma);
   }
 
   private access(userId: string) {
@@ -70,6 +73,30 @@ export class HRService {
 
   async listHrImports(userId: string, limit?: number) {
     return this.imports.list(await this.access(userId), limit);
+  }
+
+  // ------------------------------------------
+  // PAYROLL CHECKS (admin only)
+  // ------------------------------------------
+
+  async listHrChecks(userId: string): Promise<HrChecksResult> {
+    return this.checks.list(await this.access(userId));
+  }
+
+  async dismissHrCheck(userId: string, key: string): Promise<void> {
+    return this.checks.dismiss(await this.access(userId), key);
+  }
+
+  async undismissHrCheck(userId: string, key: string): Promise<void> {
+    return this.checks.undismiss(await this.access(userId), key);
+  }
+
+  async muteHrReconciliation(userId: string, employeeId: string): Promise<void> {
+    return this.checks.mute(await this.access(userId), employeeId);
+  }
+
+  async unmuteHrReconciliation(userId: string, employeeId: string): Promise<void> {
+    return this.checks.unmute(await this.access(userId), employeeId);
   }
 
   async exportEmployeesForWfirma(userId: string) {
