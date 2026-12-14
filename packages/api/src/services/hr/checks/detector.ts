@@ -68,22 +68,27 @@ function grossJumps(ctx: CheckContext): HrCheckItem[] {
   return out;
 }
 
-const UNPAID_LOOKBACK_MS = 183 * 24 * 60 * 60 * 1000;
+/** About the last two payroll months: older unpaid history is not alarmed (first run after deploy, old imports). */
+const UNPAID_LOOKBACK_MS = 60 * 24 * 60 * 60 * 1000;
 const isoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** Check 5: unpaid after the 10th of M+1. wFirma rows are urgent only when a fresh file still shows them unpaid. */
 function unpaid(ctx: CheckContext): HrCheckItem[] {
   const { s } = ctx;
   const out: HrCheckItem[] = [];
-  const stale = new Map<string, number>();
+  const stale = new Map<string, { rows: number; seen: Date }>();
   for (const r of s.payrolls) {
-    if (r.paidAt) continue;
+    if (r.paidAt || r.netAmount <= 0) continue;
     const deadline = payoutDeadline(r.period);
     if (s.today < deadline || s.today.getTime() - deadline.getTime() > UNPAID_LOOKBACK_MS) continue;
     if (r.source === 'wfirma') {
+      // When the file last showed this row: the latest import covering the month, or the row's own
+      // creation (imports made before covered periods were recorded).
       const last = latestPayrollImport(s, r.period);
-      if (!last || last.createdAt < deadline) {
-        stale.set(r.period, (stale.get(r.period) ?? 0) + 1);
+      const seen = last && last.createdAt > r.createdAt ? last.createdAt : r.createdAt;
+      if (seen < deadline) {
+        const prev = stale.get(r.period);
+        stale.set(r.period, { rows: (prev?.rows ?? 0) + 1, seen: prev && prev.seen > seen ? prev.seen : seen });
         continue;
       }
     }
@@ -91,9 +96,8 @@ function unpaid(ctx: CheckContext): HrCheckItem[] {
       employeeId: r.employeeId, contractId: r.contractId, period: r.period, payrollRecordId: r.id, list: r.externalList,
     }));
   }
-  for (const [period, rows] of stale) {
-    const last = latestPayrollImport(s, period);
-    out.push(ctx.base('unpaid_stale', 'normal', `unpaid_stale:${period}`, { period, rows, asOf: last ? isoDate(last.createdAt) : null }));
+  for (const [period, { rows, seen }] of stale) {
+    out.push(ctx.base('unpaid_stale', 'normal', `unpaid_stale:${period}`, { period, rows, asOf: isoDate(seen) }));
   }
   return out;
 }

@@ -414,7 +414,8 @@ class Planner {
     const before: PayrollChange['before'] = {};
     const after: PayrollChange['after'] = {};
     for (const [k, field] of CHANGE_FIELDS) {
-      if (!(k in data)) continue;
+      // A figure first filled in by a file with more columns is not an overwrite.
+      if (!(k in data) || existing[k] == null) continue;
       before[field] = existing[k] as number | null;
       after[field] = (data as Record<string, number | null>)[k];
     }

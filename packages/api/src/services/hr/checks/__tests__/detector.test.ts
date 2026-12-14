@@ -115,14 +115,26 @@ describe('unpaid by the 10th', () => {
       .toEqual([expect.objectContaining({ key: 'unpaid_stale:2026-11', severity: 'normal', rows: 2, asOf: '2026-11-30', employeeId: null })]);
   });
 
-  it('stale with no import at all', () => {
-    const r = row('2026-11', { paidAt: null, source: 'wfirma', externalList: '1/11/2026' });
-    expect(unpaid(snap({ payrolls: [r] }))).toEqual([expect.objectContaining({ key: 'unpaid_stale:2026-11', asOf: null })]);
+  it('stale nudge falls back to the row date when no import recorded the month', () => {
+    const r = row('2026-11', { paidAt: null, source: 'wfirma', externalList: '1/11/2026', createdAt: d(2026, 11, 29) });
+    expect(unpaid(snap({ payrolls: [r] }))).toEqual([expect.objectContaining({ key: 'unpaid_stale:2026-11', asOf: '2026-11-29' })]);
   });
 
-  it('unpaid looks back 6 months only', () => {
-    expect(unpaid(snap({ payrolls: [row('2026-04', { paidAt: null })] }))).toEqual([]);
-    expect(unpaid(snap({ payrolls: [row('2026-06', { paidAt: null })] }))).toHaveLength(1);
+  it('unpaid looks back about two months only', () => {
+    expect(unpaid(snap({ payrolls: [row('2026-06', { paidAt: null })] }))).toEqual([]);
+    expect(unpaid(snap({ payrolls: [row('2026-09', { paidAt: null })] }))).toEqual([]);
+    expect(unpaid(snap({ payrolls: [row('2026-10', { paidAt: null })] }))).toHaveLength(1);
+  });
+
+  it('zero net row is never unpaid', () => {
+    expect(unpaid(snap({ payrolls: [row('2026-11', { paidAt: null, netAmount: 0 })] }))).toEqual([]);
+  });
+
+  it('wfirma row imported before the import recorded periods uses the row date', () => {
+    const fresh = row('2026-11', { paidAt: null, source: 'wfirma', externalList: '1/11/2026', createdAt: d(2026, 12, 12) });
+    expect(unpaid(snap({ today: d(2026, 12, 13), payrolls: [fresh] }))).toEqual([expect.objectContaining({ type: 'unpaid', severity: 'urgent' })]);
+    const old = row('2026-11', { paidAt: null, source: 'wfirma', externalList: '1/11/2026', createdAt: d(2026, 11, 30) });
+    expect(unpaid(snap({ payrolls: [old] }))).toEqual([expect.objectContaining({ key: 'unpaid_stale:2026-11', asOf: '2026-11-30' })]);
   });
 
   it('deleted employee unpaid row still flagged', () => {

@@ -50,4 +50,13 @@ describe('check text', () => {
       }
     }
   });
+
+  it('notification body is capped with a count of the rest', () => {
+    const many = Array.from({ length: 60 }, (_, k) => item({ key: `k${k}`, type: 'unpaid', severity: 'urgent', employeeName: 'Анна Тестова' }));
+    const n = formatChecksNotification(many, 'ru');
+    expect(n.title).toContain('60');
+    expect(n.body.split('\n')).toHaveLength(9);
+    expect(n.body).toContain('52');
+    expect(Buffer.byteLength(n.title + n.body, 'utf8')).toBeLessThan(2000);
+  });
 });

@@ -9,6 +9,9 @@ import type { HrChecksResult } from './hr-checks.service';
 
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in v ? String(v[k]) : m));
 
+/** Telegram (4096 chars) and Web Push (~4 KB) limits: list a few, count the rest. */
+const NOTIFY_LINES = 8;
+
 export function checkLabel(type: HrCheckType, locale: Locale): string {
   return getHRTranslations(locale).checks[`type_${type}`];
 }
@@ -45,6 +48,9 @@ export function formatChecksNotification(items: HrCheckItem[], locale: Locale): 
   const t = getHRTranslations(locale).checks;
   return {
     title: fill(t.notifyTitle, { n: items.length }),
-    body: items.map((i) => `• ${line(i, locale, shortName)}`).join('\n'),
+    body: [
+      ...items.slice(0, NOTIFY_LINES).map((i) => `• ${line(i, locale, shortName)}`),
+      ...(items.length > NOTIFY_LINES ? [fill(t.more, { n: items.length - NOTIFY_LINES })] : []),
+    ].join('\n'),
   };
 }

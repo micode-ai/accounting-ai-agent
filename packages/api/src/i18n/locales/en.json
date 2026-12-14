@@ -609,6 +609,7 @@
       "staleHint": "upload a fresh Pozycje file from wFirma",
       "muted": "Not reconciled",
       "notifyTitle": "HR: {n} checks need you",
+      "more": "…and {n} more",
       "openHint": "Details and the \"Checked, all fine\" button are in HR → Checks.",
       "type_reconciliation": "wFirma figures differ from our calculation",
       "type_missing_month": "No payroll for the month",

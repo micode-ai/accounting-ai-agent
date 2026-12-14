@@ -50,3 +50,12 @@ describe('planImport records re-import changes and periods', () => {
     expect(plan.periods).toEqual(['2026-10', '2026-11']);
   });
 });
+
+describe('planImport: a column added later is not a change', () => {
+  it('null to value records no change but still updates', () => {
+    const noTax = pay({ grossAmount: 5000, netAmount: 3600, totalEmployerCost: 5000, incomeTax: null, zusEmployeeTotal: null, paidAt: null, paidAmount: 0, remainingAmount: 3600 });
+    const plan = planImport(file([prow()]), snap({ employees: [emp()], contracts: [con()], payrolls: [noTax] }), { today: TODAY });
+    expect(plan.changes).toEqual([]);
+    expect(plan.ops).toEqual([{ op: 'updatePayroll', id: 'p1', data: expect.objectContaining({ incomeTax: 300, zusEmployeeTotal: 685.4 }) }]);
+  });
+});
