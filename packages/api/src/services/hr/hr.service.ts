@@ -25,6 +25,7 @@ import type {
 } from '../../types/hr.types';
 import type { PayrollCalculation } from './payroll-calculator';
 import { resolveHrAccess } from './hr-access';
+import { PayslipService, type EmployerInfo, type PayslipFile } from './payslip/payslip.service';
 import { getAccessInfo, type HrAccessInfo } from './hr-access-info';
 import { PayrollMonthService, type BatchRow } from './payroll-month.service';
 import { HrImportService, type ConfirmPayload } from './wfirma-import/hr-import.service';
@@ -39,6 +40,7 @@ export class HRService {
   readonly imports: HrImportService;
   readonly payrollMonth: PayrollMonthService;
   readonly checks: HrChecksService;
+  readonly payslips: PayslipService;
 
   constructor(private readonly prisma: PrismaClient) {
     this.employees = new EmployeeService(prisma);
@@ -48,6 +50,7 @@ export class HRService {
     this.imports = new HrImportService(prisma);
     this.payrollMonth = new PayrollMonthService(prisma, this.payroll);
     this.checks = new HrChecksService(prisma);
+    this.payslips = new PayslipService(prisma);
   }
 
   private access(userId: string) {
@@ -97,6 +100,26 @@ export class HRService {
 
   async unmuteHrReconciliation(userId: string, employeeId: string): Promise<void> {
     return this.checks.unmute(await this.access(userId), employeeId);
+  }
+
+  // ------------------------------------------
+  // PAYSLIPS (PDF) and the employer printed on them
+  // ------------------------------------------
+
+  async downloadPayslip(userId: string, id: string): Promise<PayslipFile> {
+    return this.payslips.single(await this.access(userId), id);
+  }
+
+  async downloadMonthPayslips(userId: string, period: string): Promise<PayslipFile> {
+    return this.payslips.month(await this.access(userId), period);
+  }
+
+  async getEmployer(userId: string): Promise<EmployerInfo> {
+    return this.payslips.getEmployer(await this.access(userId));
+  }
+
+  async setEmployerNip(userId: string, nip: string | null): Promise<EmployerInfo> {
+    return this.payslips.setEmployerNip(await this.access(userId), nip);
   }
 
   async exportEmployeesForWfirma(userId: string) {

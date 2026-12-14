@@ -25,6 +25,7 @@ import { HrFileError } from '../services/hr/wfirma-import/types';
 import { PayrollMonthError } from '../services/hr/payroll-month.service';
 import { HrImportError } from '../services/hr/wfirma-import/hr-import.service';
 import { HrChecksError } from '../services/hr/checks/hr-checks.service';
+import { PayslipError } from '../services/hr/payslip/payslip.service';
 import { rateLimiter } from '../middleware/rate-limiter.middleware';
 
 /** Error name/code only: Prisma messages can echo query arguments (PESEL, salaries). */
@@ -50,6 +51,10 @@ function hrAccessError(error: unknown): { status: number; body: { error: string 
   }
   if (error instanceof HrChecksError) {
     return { status: error.code === 'hr_employee_not_found' ? 404 : 400, body: { error: error.code } };
+  }
+  if (error instanceof PayslipError) {
+    const notFound = error.code === 'hr_payslips_empty' || error.code === 'hr_payslip_not_found';
+    return { status: notFound ? 404 : 400, body: { error: error.code } };
   }
   if (error instanceof HrImportError) {
     const status = { hr_import_not_found: 404, hr_import_not_pending: 409, hr_invalid_assignment: 400 }[error.code];
@@ -84,15 +89,15 @@ router.use(authenticate);
 // PAYROLL CHECKS (admin or JDG owner)
 // ============================================
 
-/** Runs an HR checks call and maps access/check errors; 500 logs the error kind only. */
-async function checksCall(req: Request, res: Response, what: string, fn: () => Promise<unknown>) {
+/** Runs an HR call returning JSON (checks, employer) and maps access errors; 500 logs the error kind only. */
+async function jsonCall(req: Request, res: Response, what: string, fn: () => Promise<unknown>) {
   try {
     const data = await fn();
     return res.json({ success: true, data: data ?? null });
   } catch (error) {
     const mapped = hrAccessError(error);
     if (mapped) return res.status(mapped.status).json(mapped.body);
-    logger.error(`HR checks ${what} failed`, { userId: req.user!.userId, error: errorKind(error) });
+    logger.error(`HR ${what} failed`, { userId: req.user!.userId, error: errorKind(error) });
     return res.status(500).json({ error: `Failed to ${what}` });
   }
 }
@@ -104,7 +109,7 @@ const EmployeeIdParam = z.string().uuid();
  * Open payroll checks with counts by severity and the employees muted from reconciliation
  */
 router.get('/checks', (req: Request, res: Response) =>
-  checksCall(req, res, 'list checks', () => hrService.listHrChecks(req.user!.userId)));
+  jsonCall(req, res, 'list checks', () => hrService.listHrChecks(req.user!.userId)));
 
 /**
  * POST|DELETE /api/hr/checks/mute/:employeeId
@@ -112,12 +117,12 @@ router.get('/checks', (req: Request, res: Response) =>
  */
 router.post('/checks/mute/:employeeId', (req: Request, res: Response) => {
   if (!EmployeeIdParam.safeParse(req.params.employeeId).success) return res.status(400).json({ error: 'Validation error' });
-  return checksCall(req, res, 'mute reconciliation', () => hrService.muteHrReconciliation(req.user!.userId, req.params.employeeId));
+  return jsonCall(req, res, 'mute reconciliation', () => hrService.muteHrReconciliation(req.user!.userId, req.params.employeeId));
 });
 
 router.delete('/checks/mute/:employeeId', (req: Request, res: Response) => {
   if (!EmployeeIdParam.safeParse(req.params.employeeId).success) return res.status(400).json({ error: 'Validation error' });
-  return checksCall(req, res, 'unmute reconciliation', () => hrService.unmuteHrReconciliation(req.user!.userId, req.params.employeeId));
+  return jsonCall(req, res, 'unmute reconciliation', () => hrService.unmuteHrReconciliation(req.user!.userId, req.params.employeeId));
 });
 
 /**
@@ -125,10 +130,65 @@ router.delete('/checks/mute/:employeeId', (req: Request, res: Response) => {
  * Mark a check as "checked, all fine" (or undo)
  */
 router.post('/checks/:key/dismiss', (req: Request, res: Response) =>
-  checksCall(req, res, 'dismiss check', () => hrService.dismissHrCheck(req.user!.userId, req.params.key)));
+  jsonCall(req, res, 'dismiss check', () => hrService.dismissHrCheck(req.user!.userId, req.params.key)));
 
 router.delete('/checks/:key/dismiss', (req: Request, res: Response) =>
-  checksCall(req, res, 'undo dismiss', () => hrService.undismissHrCheck(req.user!.userId, req.params.key)));
+  jsonCall(req, res, 'undo dismiss', () => hrService.undismissHrCheck(req.user!.userId, req.params.key)));
+
+// ============================================
+// PAYSLIPS (PDF) AND EMPLOYER
+// ============================================
+
+const PeriodParam = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+const RecordIdParam = z.string().uuid();
+const EmployerSchema = z.object({ nip: z.string().max(20).nullable() });
+
+/** Sends a PDF as a download; maps access/payslip errors; 500 logs the error kind only (no names, no amounts). */
+async function sendPdf(req: Request, res: Response, what: string, fn: () => Promise<{ buffer: Buffer; fileName: string }>) {
+  try {
+    const { buffer, fileName } = await fn();
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    return res.send(buffer);
+  } catch (error) {
+    const mapped = hrAccessError(error);
+    if (mapped) return res.status(mapped.status).json(mapped.body);
+    logger.error(`HR ${what} failed`, { userId: req.user!.userId, error: errorKind(error) });
+    return res.status(500).json({ error: `Failed to ${what}` });
+  }
+}
+
+/**
+ * GET /api/hr/payroll/payslips.pdf?period=YYYY-MM
+ * Every payslip of a month in one PDF (admin or JDG owner)
+ */
+router.get('/payroll/payslips.pdf', (req: Request, res: Response) => {
+  const period = PeriodParam.safeParse(req.query.period);
+  if (!period.success) return res.status(400).json({ error: 'Validation error' });
+  return sendPdf(req, res, 'download month payslips', () => hrService.downloadMonthPayslips(req.user!.userId, period.data));
+});
+
+/**
+ * GET /api/hr/payroll/:id/payslip.pdf
+ * One payslip; a member only for their own records, without employer-side figures
+ */
+router.get('/payroll/:id/payslip.pdf', (req: Request, res: Response) => {
+  if (!RecordIdParam.safeParse(req.params.id).success) return res.status(400).json({ error: 'Validation error' });
+  return sendPdf(req, res, 'download payslip', () => hrService.downloadPayslip(req.user!.userId, req.params.id));
+});
+
+/**
+ * GET|PUT /api/hr/employer
+ * Employer name and NIP printed on payslips; the NIP is set by an org admin
+ */
+router.get('/employer', (req: Request, res: Response) =>
+  jsonCall(req, res, 'load employer', () => hrService.getEmployer(req.user!.userId)));
+
+router.put('/employer', (req: Request, res: Response) => {
+  const body = EmployerSchema.safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: 'Validation error' });
+  return jsonCall(req, res, 'save employer NIP', () => hrService.setEmployerNip(req.user!.userId, body.data.nip));
+});
 
 // ============================================
 // WFIRMA IMPORT / EXPORT

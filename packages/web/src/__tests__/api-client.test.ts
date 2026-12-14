@@ -112,6 +112,24 @@ describe('ApiClient', () => {
     });
   });
 
+  describe('getBlob', () => {
+    it('refreshes the token on 401 and returns the file', async () => {
+      const blob = new Blob(['%PDF']);
+      (global.fetch as jest.Mock)
+        .mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({ success: false, error: 'UNAUTHORIZED' }) })
+        .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: { token: 'new-token', refreshToken: 'new-refresh' } }) })
+        .mockResolvedValueOnce({ ok: true, status: 200, blob: async () => blob });
+      (Storage.prototype.getItem as jest.Mock).mockReturnValue('old-refresh-token');
+      await expect(client.getBlob('/api/file.pdf')).resolves.toBe(blob);
+      expect(global.fetch).toHaveBeenCalledTimes(3);
+    });
+
+    it('keeps the API error code', async () => {
+      (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: false, status: 404, json: async () => ({ error: 'hr_payslips_empty' }) });
+      await expect(client.getBlob('/api/file.pdf', { retries: 0 })).rejects.toBeInstanceOf(ApiError);
+    });
+  });
+
   describe('Retry logic', () => {
     it('should retry on network error', async () => {
       const mockData = { id: 1, name: 'Test' };

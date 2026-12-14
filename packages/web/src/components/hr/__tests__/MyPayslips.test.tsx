@@ -1,10 +1,14 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import { MyPayslips } from '../MyPayslips';
 
 let mockRows: unknown[] = [];
 const usePayroll = jest.fn();
 
+const mockFetchPdf = jest.fn().mockResolvedValue(new Blob(['%PDF']));
+const mockSaveBlob = jest.fn();
+jest.mock('@/lib/api/hr', () => ({ fetchPdf: (p: string) => mockFetchPdf(p) }));
+jest.mock('../download', () => ({ saveBlob: (b: Blob, n: string) => mockSaveBlob(b, n) }));
 jest.mock('@/contexts/LocaleContext', () => ({ useLocale: () => ({ locale: 'en' }) }));
 jest.mock('@/hooks/useHr', () => ({
   usePayroll: (p: unknown) => { usePayroll(p); return { data: { data: mockRows }, isLoading: false }; },
@@ -51,5 +55,13 @@ describe('MyPayslips', () => {
     render(<MyPayslips employeeId="e1" />);
     expect(screen.getByText(/13/)).toBeInTheDocument();
     expect(screen.getByText(/of 20 days/i)).toBeInTheDocument();
+  });
+
+  it('each row has a PDF download', async () => {
+    mockRows = [row({ id: '0b9f2c1e-7777-4777-8777-777777777777', period: '2026-11' })];
+    render(<MyPayslips employeeId="e1" />);
+    fireEvent.click(within(screen.getByRole('row', { name: /2026-11/ })).getByRole('button', { name: 'Download PDF: 2026-11' }));
+    await waitFor(() => expect(mockSaveBlob).toHaveBeenCalledWith(expect.any(Blob), 'pasek-2026-11-0b9f2c1e.pdf'));
+    expect(mockFetchPdf).toHaveBeenCalledWith('/api/hr/payroll/0b9f2c1e-7777-4777-8777-777777777777/payslip.pdf');
   });
 });

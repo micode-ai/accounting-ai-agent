@@ -1981,6 +1981,18 @@
       "mine": "My payslips",
       "checks": "Checks"
     },
+    "payslip": {
+      "download": "Download PDF",
+      "downloadFor": "Download PDF: {what}",
+      "nipInvalidKsef": "The NIP in your KSeF settings is not valid, so payslips show none — fix it there.",
+      "month": "Whole month (PDF)",
+      "failed": "Could not download the PDF. Try again.",
+      "employer": "Employer: {name}",
+      "nip": "NIP",
+      "change": "Change",
+      "nipMissing": "Add the company NIP — it will appear on payslips.",
+      "nipMissingPersonal": "Your NIP from the KSeF settings appears on payslips — set it up there."
+    },
     "checks": {
       "hidden": "Marked as checked.",
       "undo": "Undo",
@@ -2166,6 +2178,10 @@
       "needs_confirmation": "waiting for confirmation"
     },
     "errors": {
+      "hr_invalid_nip": "This NIP is not valid. Check the 10 digits.",
+      "hr_payslips_empty": "There is no payroll for this month.",
+      "hr_employer_personal": "For personal records the NIP comes from the KSeF settings.",
+      "hr_payslip_not_found": "This payslip was not found.",
       "hr_admin_only": "Only the organization administrator can change HR data.",
       "hr_wfirma_record": "This record comes from wFirma and cannot be changed here.",
       "hr_link_taken": "This member is already linked to another card.",

@@ -187,6 +187,15 @@ export interface HrCheckItem {
   held?: number;
 }
 
+/** Employer printed on payslips; editable only by an org admin (a JDG owner's NIP comes from KSeF). */
+export interface HrEmployer {
+  name: string;
+  nip: string | null;
+  /** A NIP is stored (KSeF settings) but fails the checksum, so payslips show none. */
+  nipInvalid?: boolean;
+  editable: boolean;
+}
+
 export interface HrChecksResult {
   items: HrCheckItem[];
   counts: { urgent: number; normal: number };

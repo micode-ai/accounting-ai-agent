@@ -2,7 +2,8 @@ import { apiClient } from './api-client';
 import { API_ENDPOINTS } from './endpoints';
 import type {
   ConfirmImportPayload, HrAbsence, HrAccessInfo, HrContract, HrEmployee, HrImportItem, HrImportResult, HrPayrollRow,
-  MonthPreview, Paged, VacationBalance, HrChecksResult } from '@/types/hr.types';
+  MonthPreview, Paged, VacationBalance, HrChecksResult, HrEmployer
+} from '@/types/hr.types';
 
 import { uploadHrImport as uploadFile } from './hr-import';
 
@@ -55,6 +56,11 @@ export const fetchVacationBalance = (employeeId: string, year: number) =>
 export const uploadHrImport = (file: File, locale: string) => uploadFile(file, locale) as Promise<HrImportResult>;
 
 // Payroll checks (admin only)
+/** A PDF from the API (payslips): through the client, so an expired token is refreshed and error codes survive. */
+export const fetchPdf = (path: string): Promise<Blob> => apiClient.getBlob(path, W);
+export const fetchEmployer = () => apiClient.get<HrEmployer>(H.EMPLOYER);
+export const updateEmployerNip = (nip: string | null) => apiClient.put<HrEmployer>(H.EMPLOYER, { nip }, W);
+
 export const fetchHrChecks = () => apiClient.get<HrChecksResult>(H.CHECKS);
 export const dismissHrCheck = (key: string) => apiClient.post<unknown>(H.CHECK_DISMISS(key), {}, W);
 export const undismissHrCheck = (key: string) => apiClient.delete<unknown>(H.CHECK_DISMISS(key), W);

@@ -1981,6 +1981,18 @@
       "mine": "Moje paski",
       "checks": "Kontrole"
     },
+    "payslip": {
+      "download": "Pobierz PDF",
+      "downloadFor": "Pobierz PDF: {what}",
+      "nipInvalidKsef": "NIP w ustawieniach KSeF jest nieprawidłowy, więc nie ma go na paskach — popraw go tam.",
+      "month": "Cały miesiąc (PDF)",
+      "failed": "Nie udało się pobrać PDF. Spróbuj ponownie.",
+      "employer": "Pracodawca: {name}",
+      "nip": "NIP",
+      "change": "Zmień",
+      "nipMissing": "Uzupełnij NIP firmy — pojawi się na paskach",
+      "nipMissingPersonal": "Na paskach pojawi się Twój NIP z ustawień KSeF — uzupełnij go tam."
+    },
     "checks": {
       "hidden": "Oznaczono jako sprawdzone.",
       "undo": "Cofnij",
@@ -2166,6 +2178,10 @@
       "needs_confirmation": "czeka na potwierdzenie"
     },
     "errors": {
+      "hr_invalid_nip": "Nieprawidłowy NIP. Sprawdź 10 cyfr.",
+      "hr_payslips_empty": "Brak wypłat w tym miesiącu.",
+      "hr_employer_personal": "Dla danych prywatnych NIP pochodzi z ustawień KSeF.",
+      "hr_payslip_not_found": "Nie znaleziono paska.",
       "hr_admin_only": "Tylko administrator organizacji może zmieniać dane kadrowe.",
       "hr_wfirma_record": "Ten zapis pochodzi z wFirma i nie można go tu zmienić.",
       "hr_link_taken": "Ten członek jest już połączony z inną kartą.",

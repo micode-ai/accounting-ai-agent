@@ -27,6 +27,9 @@ export const useVacationBalance = (employeeId: string | null | undefined, year: 
     enabled: !!employeeId,
   });
 
+export const useEmployer = (enabled: boolean) =>
+  useQuery({ queryKey: [KEY, 'employer'], queryFn: api.fetchEmployer, enabled });
+
 export const useHrImports = () => useQuery({ queryKey: [KEY, 'imports'], queryFn: api.fetchHrImports });
 
 /** Payroll checks; only admins and JDG owners may load them. */
@@ -45,6 +48,7 @@ export function useHrMutations() {
     unmuteReconciliation: m((employeeId: string) => api.unmuteReconciliation(employeeId)),
     markPaid: m(({ id, paid }: { id: string; paid: boolean }) => api.markPayrollPaid(id, paid)),
     deletePayroll: m((id: string) => api.deletePayroll(id)),
+    updateEmployerNip: m((nip: string | null) => api.updateEmployerNip(nip)),
     saveBatch: m(({ period, rows }: { period: string; rows: { contractId: string; bonuses?: number; deductions?: number }[] }) =>
       api.savePayrollBatch(period, rows)),
     createEmployee: m((data: Partial<HrEmployee>) => api.createEmployee(data)),
