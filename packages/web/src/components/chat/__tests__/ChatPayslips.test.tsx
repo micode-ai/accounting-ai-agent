@@ -42,6 +42,23 @@ describe('ChatPayslips', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(en.chat.payslips.failed);
   });
 
+  it('a new click clears the previous error', async () => {
+    (fetchPdf as jest.Mock).mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce(new Blob(['%PDF']));
+    render(<ChatPayslips attachments={[record]} locale="en" />);
+    fireEvent.click(screen.getByRole('button'));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button'));
+    await waitFor(() => expect(saveBlob).toHaveBeenCalled());
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('two payslips of one month are told apart', () => {
+    const second = { kind: 'record' as const, recordId: 'a1b2c3d4-0000-4000-8000-000000000000', period: '2026-11' };
+    render(<ChatPayslips attachments={[record, second]} locale="en" />);
+    expect(screen.getByRole('button', { name: 'Payslip 2026-11 (PDF) 1/2' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Payslip 2026-11 (PDF) 2/2' })).toBeInTheDocument();
+  });
+
   it('nothing without attachments', () => {
     const { container } = render(<ChatPayslips attachments={[]} locale="en" />);
     expect(container).toBeEmptyDOMElement();

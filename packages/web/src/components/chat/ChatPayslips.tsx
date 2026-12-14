@@ -29,12 +29,21 @@ export function ChatPayslips({ attachments, locale }: Props) {
     setError(status === 403 || status === 404 ? t.unavailable : t.failed);
   };
 
+  // Two contracts in one month give two payslips of the same period: number them ("1/2", "2/2").
+  const perPeriod = new Map<string, number>();
+  attachments.forEach(a => a.kind === 'record' && perPeriod.set(a.period, (perPeriod.get(a.period) ?? 0) + 1));
+  const seen = new Map<string, number>();
+
   return (
     <div className="mt-3 flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
         {attachments.map(a => {
           const isMonth = a.kind === 'month';
-          const label = (isMonth ? t.month : t.record).replace('{period}', a.period);
+          const base = (isMonth ? t.month : t.record).replace('{period}', a.period);
+          const total = isMonth ? 1 : perPeriod.get(a.period) ?? 1;
+          const index = isMonth ? 1 : (seen.get(a.period) ?? 0) + 1;
+          if (!isMonth) seen.set(a.period, index);
+          const label = total > 1 ? `${base} ${index}/${total}` : base;
           return (
             <span key={isMonth ? `m-${a.period}` : a.recordId} className="inline-flex items-center gap-1">
               <FileDown className="w-4 h-4 text-blue-500 dark:text-blue-400" aria-hidden="true" />
@@ -44,6 +53,7 @@ export function ChatPayslips({ attachments, locale }: Props) {
                 label={label}
                 className="text-sm font-medium text-blue-600 hover:underline disabled:opacity-60 dark:text-blue-400"
                 onError={onError}
+                onStart={() => setError(null)}
               />
             </span>
           );
