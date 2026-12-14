@@ -330,3 +330,20 @@ describe('TaxDeadlineReminderService', () => {
     });
   });
 });
+
+describe('TaxDeadlineReminderService with HR checks', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (prisma.telegramLink.findMany as jest.Mock).mockResolvedValue([]);
+    (prisma.user.findMany as jest.Mock).mockResolvedValue([]);
+  });
+
+  it('runDaily calls the hr notifier and survives its error', async () => {
+    const hr = { runDaily: jest.fn().mockRejectedValue(new Error('boom')) };
+    const push = makePush(true);
+    const svc = new TaxDeadlineReminderService(makeTelegram(false) as any, push as any, makeReminders() as any, undefined, hr);
+    await svc.runDaily(NOW);
+    expect(hr.runDaily).toHaveBeenCalledWith(NOW);
+    expect(prisma.user.findMany).toHaveBeenCalled();
+  });
+});
