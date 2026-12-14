@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { buildPayslipView, formatPln, type Employer, type PayslipRecord, type PayslipView } from '../view';
 
-const GEN = new Date(2026, 11, 14, 9, 0);
+const GEN = new Date('2026-12-14T08:00:00Z'); // 09:00 in Warsaw
 const EMPLOYER = { name: 'Firma Testowa Sp. z o.o.', nip: '5260250274' };
 
 function calc(o: Partial<PayslipRecord> = {}): PayslipRecord {
@@ -78,7 +78,7 @@ describe('buildPayslipView', () => {
     const h = view(wf({ externalList: '1/11/2026' })).header;
     expect(line(h, 'Źródło')?.value).toBe('Lista płac wFirma 1/11/2026');
     expect(line(h, 'Okres')?.value).toBe('11/2026');
-    expect(line(h, 'Wygenerowano')?.value).toBe('14.12.2026');
+    expect(line(h, 'Wygenerowano')?.value).toBe('14.12.2026 09:00');
     expect(line(h, 'Pracownik')?.value).toBe('Anna Testowa');
     expect(line(h, 'Umowa')?.value).toBe('Umowa o pracę');
   });
@@ -98,7 +98,7 @@ describe('buildPayslipView', () => {
   });
 
   it('calculated payout shows the date', () => {
-    expect(line(view(calc({ paidAt: new Date(2026, 11, 10) })).body, 'Wypłacono')?.value).toBe('10.12.2026');
+    expect(line(view(calc({ paidAt: new Date('2026-12-10T10:00:00Z') })).body, 'Wypłacono')?.value).toBe('10.12.2026');
     expect(line(view(calc()).body, 'Wypłata')?.value).toBe('nie wypłacono');
   });
 
@@ -131,5 +131,39 @@ describe('buildPayslipView', () => {
   it('footer names the source', () => {
     expect(view(wf()).footer).toMatch(/^Dokument wygenerowany w eKsięgowy AI na podstawie .*listy płac wFirma/);
     expect(view(calc()).footer).toMatch(/^Dokument wygenerowany w eKsięgowy AI na podstawie .*naliczenia w systemie/);
+  });
+
+  it('dividend page uses dividend terms and no ZUS', () => {
+    const v = view(calc({ contract: { type: 'dividend' }, zusEmerytalne: 0, zusRentowe: 0, zusChorobowe: 0, zusZdrowotne: 0, incomeTax: 950 }), true);
+    expect(labels(v)).toEqual(expect.arrayContaining(['Kwota dywidendy brutto', 'Zryczałtowany podatek dochodowy (19%)', 'Do wypłaty']));
+    expect(labels(v).some((l) => /ZUS|zdrowotna|emerytalne|Wynagrodzenie|Zaliczka/.test(l))).toBe(false);
+    expect(line(v.header, 'Wspólnik')?.value).toBe('Anna Testowa');
+    expect(line(v.header, 'Spółka')?.value).toBe('Firma Testowa Sp. z o.o.');
+    expect(v.employerCost!.map((l) => l.label)).not.toContain('ZUS pracodawcy');
+  });
+
+  it('parties are named per contract type', () => {
+    const parties = (type: PayslipRecord['contract'] extends infer C ? C extends { type: infer T } ? T : never : never) =>
+      view(calc({ contract: { type } })).header.slice(0, 4).map((l) => l.label);
+    expect(parties('employment')).toEqual(expect.arrayContaining(['Pracodawca', 'Pracownik']));
+    expect(parties('mandate_contract')).toEqual(expect.arrayContaining(['Zleceniodawca', 'Zleceniobiorca']));
+    expect(parties('work_contract')).toEqual(expect.arrayContaining(['Zamawiający', 'Wykonawca']));
+    expect(parties('board_resolution')).toEqual(expect.arrayContaining(['Spółka', 'Członek zarządu']));
+  });
+
+  it('dates are Warsaw time and the generation time is printed', () => {
+    const v = buildPayslipView(calc({ paidAt: new Date('2026-12-09T23:30:00Z') }), EMPLOYER, { includeEmployerCost: false, generatedAt: new Date('2026-12-13T23:30:00Z') });
+    expect(line(v.header, 'Wygenerowano')?.value).toBe('14.12.2026 00:30');
+    expect(line(v.body, 'Wypłacono')?.value).toBe('10.12.2026');
+  });
+
+  it('wfirma payment without a remaining column is still a payment', () => {
+    expect(line(view(wf({ paidAmount: 1000, remainingAmount: null })).body, 'Wypłata')?.value).toBe('Wypłacono: 1 000,00 zł (wg listy płac)');
+  });
+
+  it('wfirma total cost that only repeats brutto is not in the file', () => {
+    const c = view(wf({ zusEmployerTotal: null, totalEmployerCost: 5000, grossAmount: 5000 }), true).employerCost!;
+    expect(line(c, 'Łączny koszt')?.value).toBe('brak w pliku');
+    expect(line(view(wf({ zusEmployerTotal: 1024, totalEmployerCost: 6024 }), true).employerCost!, 'Łączny koszt')?.value).toBe('6 024,00 zł');
   });
 });

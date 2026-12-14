@@ -60,7 +60,7 @@ describe('MyPayslips', () => {
   it('each row has a PDF download', async () => {
     mockRows = [row({ id: '0b9f2c1e-7777-4777-8777-777777777777', period: '2026-11' })];
     render(<MyPayslips employeeId="e1" />);
-    fireEvent.click(within(screen.getByRole('row', { name: /2026-11/ })).getByRole('button', { name: 'Download PDF' }));
+    fireEvent.click(within(screen.getByRole('row', { name: /2026-11/ })).getByRole('button', { name: 'Download PDF: 2026-11' }));
     await waitFor(() => expect(mockSaveBlob).toHaveBeenCalledWith(expect.any(Blob), 'pasek-2026-11-0b9f2c1e.pdf'));
     expect(mockFetchPdf).toHaveBeenCalledWith('/api/hr/payroll/0b9f2c1e-7777-4777-8777-777777777777/payslip.pdf');
   });

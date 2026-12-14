@@ -55,6 +55,8 @@ interface RequestOptions {
   retries?: number;
   skipAuth?: boolean;
   _hasRefreshed?: boolean; // Internal flag to prevent refresh loops
+  /** 'blob' returns the raw body (files such as PDFs) instead of the JSON envelope. */
+  responseType?: 'json' | 'blob';
 }
 
 // ============================================
@@ -329,6 +331,8 @@ export class ApiClient {
           throw error;
         }
 
+        if (options.responseType === 'blob') return (await response.blob()) as unknown as T;
+
         // Parse success response
         const responseData: ApiResponse<T> = await response.json();
 
@@ -372,6 +376,13 @@ export class ApiClient {
 
     // All retries failed
     throw lastError || new NetworkError('Request failed after multiple retries');
+  }
+
+  /**
+   * GET a file (PDF, CSV) as a Blob, with the same token refresh and error codes as JSON calls
+   */
+  async getBlob(path: string, options?: RequestOptions): Promise<Blob> {
+    return this.request<Blob>('GET', path, undefined, { ...options, responseType: 'blob' });
   }
 
   /**

@@ -1983,6 +1983,8 @@
     },
     "payslip": {
       "download": "Download PDF",
+      "downloadFor": "Download PDF: {what}",
+      "nipInvalidKsef": "The NIP in your KSeF settings is not valid, so payslips show none — fix it there.",
       "month": "Whole month (PDF)",
       "failed": "Could not download the PDF. Try again.",
       "employer": "Employer: {name}",

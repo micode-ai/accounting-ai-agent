@@ -98,4 +98,10 @@ describe('PayslipService downloads', () => {
     await svc.single(admin, ID);
     expect(spy).toHaveBeenCalledWith({ organizationId: 'o1', userId: 'u1' });
   });
+
+  it('month reads the employer once per owner', async () => {
+    const p = makePrisma({ many: [record('a', 'Anna', 'Zielińska'), record('b', 'Piotr', 'Adamski'), record('c', 'Jan', 'Adamski')] });
+    await svcOf(p).month(admin, '2026-11');
+    expect(p.organization.findUnique).toHaveBeenCalledTimes(1);
+  });
 });

@@ -1983,6 +1983,8 @@
     },
     "payslip": {
       "download": "Pobierz PDF",
+      "downloadFor": "Pobierz PDF: {what}",
+      "nipInvalidKsef": "NIP w ustawieniach KSeF jest nieprawidłowy, więc nie ma go na paskach — popraw go tam.",
       "month": "Cały miesiąc (PDF)",
       "failed": "Nie udało się pobrać PDF. Spróbuj ponownie.",
       "employer": "Pracodawca: {name}",

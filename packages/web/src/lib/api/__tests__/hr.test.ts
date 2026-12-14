@@ -2,7 +2,7 @@ import { apiClient } from '../api-client';
 import * as hr from '../hr';
 
 jest.mock('../api-client', () => ({
-  apiClient: { get: jest.fn().mockResolvedValue({}), post: jest.fn().mockResolvedValue({}), put: jest.fn().mockResolvedValue({}), patch: jest.fn().mockResolvedValue({}), delete: jest.fn().mockResolvedValue({}) },
+  apiClient: { get: jest.fn().mockResolvedValue({}), post: jest.fn().mockResolvedValue({}), put: jest.fn().mockResolvedValue({}), patch: jest.fn().mockResolvedValue({}), delete: jest.fn().mockResolvedValue({}), getBlob: jest.fn().mockResolvedValue(new Blob(['%PDF'])) },
 }));
 
 const NO_RETRY = { retries: 0 };
@@ -24,5 +24,10 @@ describe('HR API client', () => {
     }
     for (const call of (apiClient.delete as jest.Mock).mock.calls) expect(call[1]).toEqual(NO_RETRY);
     expect((apiClient.post as jest.Mock).mock.calls.length).toBeGreaterThan(0);
+  });
+
+  it('PDFs go through the client (token refresh, error codes), never retried', async () => {
+    await hr.fetchPdf('/api/hr/payroll/payslips.pdf?period=2026-11');
+    expect(apiClient.getBlob).toHaveBeenCalledWith('/api/hr/payroll/payslips.pdf?period=2026-11', NO_RETRY);
   });
 });

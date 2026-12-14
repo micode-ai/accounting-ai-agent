@@ -9,7 +9,7 @@ import { formatPln, num, round2 } from './money';
 import { employeeZus, incomeTax, formatDate, sumOrMissing } from './payroll-cells';
 import { CalculateMonthDialog } from './CalculateMonthDialog';
 import { EmployerLine } from './EmployerLine';
-import { PdfButton, payslipFileName } from './PdfButton';
+import { PdfButton, payslipFileName, pdfErrorText } from './PdfButton';
 import { API_ENDPOINTS } from '@/lib/api/endpoints';
 
 interface Props {
@@ -67,7 +67,7 @@ export function PayrollTab({ onNavigate, linkedEmployeeId, role }: Props) {
         <button className={btn} onClick={() => onNavigate('import')}>{t.payroll.uploadWfirma}</button>
         {canManage && (
           <PdfButton path={API_ENDPOINTS.HR.PAYSLIPS_MONTH(period)} fileName={`paski-${period}.pdf`} label={t.payslip.month}
-            className={`${btn} disabled:opacity-50`} disabled={rows.length === 0} onError={() => setError(t.payslip.failed)} />
+            className={`${btn} disabled:opacity-50`} disabled={rows.length === 0} onError={(e) => setError(pdfErrorText(t, e))} />
         )}
       </div>
 
@@ -127,7 +127,8 @@ export function PayrollTab({ onNavigate, linkedEmployeeId, role }: Props) {
                   </td>
                   <td className="p-3 text-right whitespace-nowrap">
                     <PdfButton path={API_ENDPOINTS.HR.PAYSLIP(r.id)} fileName={payslipFileName(r.period, r.id)} label={t.payslip.download}
-                      className="mr-3 text-blue-600 hover:underline disabled:opacity-50" onError={() => setError(t.payslip.failed)} />
+                      ariaLabel={fill(t.payslip.downloadFor, { what: `${r.employee.firstName} ${r.employee.lastName}` })}
+                      className="mr-3 text-blue-600 hover:underline disabled:opacity-50" onError={(e) => setError(pdfErrorText(t, e))} />
                     {r.source === 'calculated' && (confirmId === r.id ? (
                       <button className="text-red-600 hover:underline" onClick={() => { setConfirmId(null); void run(() => deletePayroll.mutateAsync(r.id)); }}>
                         {t.payroll.deleteConfirm}

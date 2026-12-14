@@ -6,6 +6,7 @@
 import path from 'path';
 import { existsSync } from 'fs';
 import type PDFDocument from 'pdfkit';
+import { logger } from '../../utils/logger';
 
 export type PdfDoc = InstanceType<typeof PDFDocument>;
 
@@ -48,6 +49,11 @@ export const PDF_FONT_PATHS = {
   regular: resolveFont(PDF_FONT_CANDIDATES.regular),
   bold: resolveFont(PDF_FONT_CANDIDATES.bold),
 };
+
+if (!PDF_FONT_PATHS.regular || !PDF_FONT_PATHS.bold) {
+  // Helvetica has no ł/ą/ę: PDFs would show broken Polish letters. The API image installs font-dejavu.
+  logger.warn('PDF fonts: no TTF found, falling back to Helvetica (Polish letters will not render)');
+}
 
 /** Font names to pass to doc.font(): the registered TTF, or Helvetica when no TTF was found. */
 export const PDF_FONTS = {

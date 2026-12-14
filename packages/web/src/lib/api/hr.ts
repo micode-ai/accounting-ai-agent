@@ -56,14 +56,8 @@ export const fetchVacationBalance = (employeeId: string, year: number) =>
 export const uploadHrImport = (file: File, locale: string) => uploadFile(file, locale) as Promise<HrImportResult>;
 
 // Payroll checks (admin only)
-/** A PDF from the API as a blob (payslips); the same Bearer-token fetch as the KSeF invoice download. */
-export const fetchPdf = async (path: string): Promise<Blob> => {
-  const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}${path}`, {
-    headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
-  });
-  if (!response.ok) throw new Error('download_failed');
-  return response.blob();
-};
+/** A PDF from the API (payslips): through the client, so an expired token is refreshed and error codes survive. */
+export const fetchPdf = (path: string): Promise<Blob> => apiClient.getBlob(path, W);
 export const fetchEmployer = () => apiClient.get<HrEmployer>(H.EMPLOYER);
 export const updateEmployerNip = (nip: string | null) => apiClient.put<HrEmployer>(H.EMPLOYER, { nip }, W);
 

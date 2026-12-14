@@ -45,7 +45,9 @@ export function EmployerLine() {
         <button className={btn} onClick={() => { setValue(employer.nip ? formatNip(employer.nip) : ''); setEditing(true); }}>{t.payslip.change}</button>
       )}
       {!employer.nip && !editing && (
-        <span className="text-amber-700 dark:text-amber-300">{employer.editable ? t.payslip.nipMissing : t.payslip.nipMissingPersonal}</span>
+        <span className="text-amber-700 dark:text-amber-300">
+          {employer.nipInvalid ? t.payslip.nipInvalidKsef : employer.editable ? t.payslip.nipMissing : t.payslip.nipMissingPersonal}
+        </span>
       )}
       {error && <span className="text-red-600">{error}</span>}
     </div>

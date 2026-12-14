@@ -43,4 +43,16 @@ describe('renderPayslips', () => {
   it('empty list is rejected', async () => {
     await expect(renderPayslips([])).rejects.toThrow('no_pages');
   });
+
+  it('long names wrap without overlapping other text', async () => {
+    const legal = 'Przedsiębiorstwo Handlowo-Usługowe Testowe Spółka z ograniczoną odpowiedzialnością spółka komandytowa';
+    const r = { ...RECORD, employee: { firstName: 'Małgorzata-Aleksandra', lastName: 'Testowa-Przykładowa-Wiśniewska-Kowalczyk' } };
+    const partial = { ...r, source: 'wfirma', externalList: '1/11/2026', paidAt: null, paidAmount: 12345.67, remainingAmount: 12345.67 } as PayslipRecord;
+    for (const rec of [r, partial]) {
+      const buf = await renderPayslips([view(rec, legal, true)], { compress: false });
+      const ys = [...new Set([...buf.toString('latin1').matchAll(/1 0 0 1 [\d.]+ ([\d.]+) Tm/g)].map((m) => Number(m[1])))].sort((a, b) => b - a);
+      for (let i = 1; i < ys.length; i++) expect(ys[i - 1] - ys[i]).toBeGreaterThanOrEqual(8);
+      expect(pages(buf)).toBe(1);
+    }
+  });
 });

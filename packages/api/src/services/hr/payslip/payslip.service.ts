@@ -22,6 +22,8 @@ export class PayslipError extends Error {
 export interface EmployerInfo {
   name: string;
   nip: string | null;
+  /** A NIP is stored (e.g. in KSeF settings) but fails the checksum, so it is not printed. */
+  nipInvalid: boolean;
   editable: boolean;
 }
 
@@ -46,17 +48,24 @@ export class PayslipService {
 
   /** The employer of records owned by an organization or (personal records) by a user. */
   async employerFor(owner: { organizationId: string | null; userId: string | null }): Promise<Employer> {
+    const { name, nip } = await this.employerRaw(owner);
+    return { name, nip };
+  }
+
+  private async employerRaw(owner: { organizationId: string | null; userId: string | null }): Promise<Employer & { nipInvalid: boolean }> {
     if (owner.organizationId) {
       const org = await this.prisma.organization.findUnique({ where: { id: owner.organizationId }, select: { name: true, nip: true } });
-      return { name: org?.name ?? '', nip: validOrNull(org?.nip) };
+      const nip = validOrNull(org?.nip);
+      return { name: org?.name ?? '', nip, nipInvalid: !!org?.nip && nip === null };
     }
-    if (!owner.userId) return { name: '', nip: null };
+    if (!owner.userId) return { name: '', nip: null, nipInvalid: false };
     const [user, ksef] = await Promise.all([
       this.prisma.user.findUnique({ where: { id: owner.userId }, select: { firstName: true, lastName: true, email: true } }),
       this.prisma.kSeFConfig.findUnique({ where: { userId: owner.userId }, select: { ksefNip: true } }),
     ]);
     const name = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.email || '';
-    return { name, nip: validOrNull(ksef?.ksefNip) };
+    const nip = validOrNull(ksef?.ksefNip);
+    return { name, nip, nipInvalid: !!ksef?.ksefNip && nip === null };
   }
 
   /** One payslip; history scope, so payroll of former employees stays downloadable. Not visible = not found. */
@@ -80,19 +89,25 @@ export class PayslipService {
     if (records.length === 0) throw new PayslipError('hr_payslips_empty');
     records.sort((a, b) =>
       a.employee.lastName.localeCompare(b.employee.lastName, 'pl') || a.employee.firstName.localeCompare(b.employee.firstName, 'pl'));
+    // One employer lookup per owner (all rows of an organization share it).
+    const employers = new Map<string, Promise<Employer>>();
     const views = [];
-    for (const r of records) views.push(await this.viewOf(access, r));
+    for (const r of records) {
+      const key = `${r.employee.organizationId ?? ''}|${r.employee.organizationId ? '' : r.employee.userId ?? ''}`;
+      if (!employers.has(key)) employers.set(key, this.employerFor({ organizationId: r.employee.organizationId, userId: r.employee.userId }));
+      views.push(await this.viewOf(access, r, await employers.get(key)!));
+    }
     return { buffer: await renderPayslips(views), fileName: `paski-${period}.pdf` };
   }
 
   /** The employer block only for someone who can write the record (same rule as redactEmployerCost). */
-  private async viewOf(access: HrAccess, record: LoadedRecord) {
-    const employer = await this.employerFor({ organizationId: record.employee.organizationId, userId: record.employee.userId });
+  private async viewOf(access: HrAccess, record: LoadedRecord, known?: Employer) {
+    const employer = known ?? await this.employerFor({ organizationId: record.employee.organizationId, userId: record.employee.userId });
     return buildPayslipView(record, employer, { includeEmployerCost: access.canWrite(record.employee), generatedAt: this.clock() });
   }
 
   async getEmployer(access: HrAccess): Promise<EmployerInfo> {
-    const employer = await this.employerFor({ organizationId: access.organizationId, userId: access.userId });
+    const employer = await this.employerRaw({ organizationId: access.organizationId, userId: access.userId });
     return { ...employer, editable: access.organizationId !== null && access.isOrgAdmin };
   }
 
@@ -106,6 +121,6 @@ export class PayslipService {
       data: { nip: value },
       select: { name: true, nip: true },
     });
-    return { name: org.name, nip: org.nip ?? null, editable: true };
+    return { name: org.name, nip: org.nip ?? null, nipInvalid: false, editable: true };
   }
 }

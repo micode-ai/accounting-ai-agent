@@ -1983,6 +1983,8 @@
     },
     "payslip": {
       "download": "Скачать PDF",
+      "downloadFor": "Скачать PDF: {what}",
+      "nipInvalidKsef": "NIP в настройках KSeF неверный, поэтому на листках его нет — исправьте его там.",
       "month": "Весь месяц (PDF)",
       "failed": "Не удалось скачать PDF. Попробуйте ещё раз.",
       "employer": "Работодатель: {name}",

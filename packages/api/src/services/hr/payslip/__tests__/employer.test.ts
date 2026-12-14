@@ -22,17 +22,17 @@ const svcOf = (p: ReturnType<typeof makePrisma>) => new PayslipService(p as neve
 describe('PayslipService employer', () => {
   it('org admin sees organization name and nip, editable', async () => {
     const p = makePrisma();
-    await expect(svcOf(p).getEmployer(admin)).resolves.toEqual({ name: 'Firma Testowa', nip: '5260250274', editable: true });
+    await expect(svcOf(p).getEmployer(admin)).resolves.toEqual({ name: 'Firma Testowa', nip: '5260250274', nipInvalid: false, editable: true });
     expect(p.organization.findUnique.mock.calls[0][0].where).toEqual({ id: 'o1' });
   });
 
   it('org member sees it read-only', async () => {
-    await expect(svcOf(makePrisma()).getEmployer(member)).resolves.toEqual({ name: 'Firma Testowa', nip: '5260250274', editable: false });
+    await expect(svcOf(makePrisma()).getEmployer(member)).resolves.toEqual({ name: 'Firma Testowa', nip: '5260250274', nipInvalid: false, editable: false });
   });
 
   it('personal owner gets own name and KSeF NIP, not editable', async () => {
     const p = makePrisma();
-    await expect(svcOf(p).getEmployer(personal)).resolves.toEqual({ name: 'Jan Testowy', nip: '5260250274', editable: false });
+    await expect(svcOf(p).getEmployer(personal)).resolves.toEqual({ name: 'Jan Testowy', nip: '5260250274', nipInvalid: false, editable: false });
     expect(p.kSeFConfig.findUnique.mock.calls[0][0].where).toEqual({ userId: 'u1' });
     await expect(svcOf(makePrisma({ ksef: { ksefNip: '1234567890' } })).getEmployer(personal)).resolves.toMatchObject({ nip: null });
     await expect(svcOf(makePrisma({ ksef: null })).getEmployer(personal)).resolves.toMatchObject({ nip: null });
@@ -45,7 +45,7 @@ describe('PayslipService employer', () => {
 
   it('admin saves normalized nip', async () => {
     const p = makePrisma();
-    await expect(svcOf(p).setEmployerNip(admin, '526 025 02 74')).resolves.toEqual({ name: 'Firma Testowa', nip: '5260250274', editable: true });
+    await expect(svcOf(p).setEmployerNip(admin, '526 025 02 74')).resolves.toEqual({ name: 'Firma Testowa', nip: '5260250274', nipInvalid: false, editable: true });
     expect(p.organization.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'o1' }, data: { nip: '5260250274' } }));
     await svcOf(p).setEmployerNip(admin, null);
     expect(p.organization.update.mock.calls[1][0].data).toEqual({ nip: null });
@@ -73,5 +73,10 @@ describe('PayslipService employer', () => {
     await svcOf(p).employerFor({ organizationId: null, userId: 'u2' });
     expect(p.user.findUnique.mock.calls[0][0].where).toEqual({ id: 'u2' });
     expect(p.kSeFConfig.findUnique.mock.calls[0][0].where).toEqual({ userId: 'u2' });
+  });
+
+  it('an invalid stored KSeF NIP is flagged, not printed', async () => {
+    await expect(svcOf(makePrisma({ ksef: { ksefNip: '1234567890' } })).getEmployer(personal)).resolves.toEqual({ name: 'Jan Testowy', nip: null, nipInvalid: true, editable: false });
+    await expect(svcOf(makePrisma({ ksef: null })).getEmployer(personal)).resolves.toMatchObject({ nipInvalid: false });
   });
 });

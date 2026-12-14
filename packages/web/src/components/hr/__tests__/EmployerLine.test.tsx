@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { EmployerLine } from '../EmployerLine';
 
-let mockEmployer: { name: string; nip: string | null; editable: boolean } | undefined;
+let mockEmployer: { name: string; nip: string | null; nipInvalid?: boolean; editable: boolean } | undefined;
 const updateEmployerNip = { mutateAsync: jest.fn() };
 
 jest.mock('@/contexts/LocaleContext', () => ({ useLocale: () => ({ locale: 'en' }) }));
@@ -52,5 +52,11 @@ describe('EmployerLine', () => {
     render(<EmployerLine />);
     expect(screen.getByText('Your NIP from the KSeF settings appears on payslips — set it up there.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument();
+  });
+
+  it('an invalid KSeF NIP is called out', () => {
+    mockEmployer = { name: 'Jan Testowy', nip: null, nipInvalid: true, editable: false };
+    render(<EmployerLine />);
+    expect(screen.getByText('The NIP in your KSeF settings is not valid, so payslips show none — fix it there.')).toBeInTheDocument();
   });
 });

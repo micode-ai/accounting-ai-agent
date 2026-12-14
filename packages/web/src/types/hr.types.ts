@@ -191,6 +191,8 @@ export interface HrCheckItem {
 export interface HrEmployer {
   name: string;
   nip: string | null;
+  /** A NIP is stored (KSeF settings) but fails the checksum, so payslips show none. */
+  nipInvalid?: boolean;
   editable: boolean;
 }
 

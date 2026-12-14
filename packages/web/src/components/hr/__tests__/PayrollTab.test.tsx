@@ -147,7 +147,7 @@ describe('PayrollTab', () => {
   it('each row downloads its payslip', async () => {
     mockRows = [row({ id: '0b9f2c1e-7777-4777-8777-777777777777', period: '2026-11' })];
     render(<PayrollTab onNavigate={jest.fn()} linkedEmployeeId={null} role="admin" />);
-    fireEvent.click(within(screen.getAllByRole('row')[1]).getByRole('button', { name: 'Download PDF' }));
+    fireEvent.click(within(screen.getAllByRole('row')[1]).getByRole('button', { name: 'Download PDF: Anna Nowak' }));
     await waitFor(() => expect(mockFetchPdf).toHaveBeenCalledWith('/api/hr/payroll/0b9f2c1e-7777-4777-8777-777777777777/payslip.pdf'));
   });
 
@@ -168,5 +168,12 @@ describe('PayrollTab', () => {
     render(<PayrollTab onNavigate={jest.fn()} linkedEmployeeId={null} role="admin" />);
     fireEvent.click(screen.getByRole('button', { name: 'Whole month (PDF)' }));
     expect(await screen.findByText('Could not download the PDF. Try again.')).toBeInTheDocument();
+  });
+
+  it('an empty month says so instead of a generic failure', async () => {
+    mockFetchPdf.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'hr_payslips_empty' }));
+    render(<PayrollTab onNavigate={jest.fn()} linkedEmployeeId={null} role="admin" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Whole month (PDF)' }));
+    expect(await screen.findByText('There is no payroll for this month.')).toBeInTheDocument();
   });
 });

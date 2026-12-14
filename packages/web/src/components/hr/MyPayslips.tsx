@@ -5,7 +5,7 @@ import { usePayroll, useVacationBalance } from '@/hooks/useHr';
 import { useHrT, fill } from './i18n';
 import { formatPln, num, round2 } from './money';
 import { employeeZus, incomeTax, formatDate, sumOrMissing } from './payroll-cells';
-import { PdfButton, payslipFileName } from './PdfButton';
+import { PdfButton, payslipFileName, pdfErrorText } from './PdfButton';
 import { API_ENDPOINTS } from '@/lib/api/endpoints';
 
 interface Props {
@@ -72,7 +72,8 @@ export function MyPayslips({ employeeId, showEmployerCost = false }: Props) {
                   <td className="py-2">{r.paidAt ? formatDate(r.paidAt) : t.unpaid}</td>
                   <td className="py-2 text-right">
                     <PdfButton path={API_ENDPOINTS.HR.PAYSLIP(r.id)} fileName={payslipFileName(r.period, r.id)} label={t.payslip.download}
-                      className="text-blue-600 hover:underline disabled:opacity-50" onError={() => setError(t.payslip.failed)} />
+                      ariaLabel={fill(t.payslip.downloadFor, { what: r.period })}
+                      className="text-blue-600 hover:underline disabled:opacity-50" onError={(e) => setError(pdfErrorText(t, e))} />
                   </td>
                 </tr>
               ))}

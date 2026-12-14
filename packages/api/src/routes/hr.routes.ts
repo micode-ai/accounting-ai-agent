@@ -90,7 +90,7 @@ router.use(authenticate);
 // ============================================
 
 /** Runs an HR call returning JSON (checks, employer) and maps access errors; 500 logs the error kind only. */
-async function checksCall(req: Request, res: Response, what: string, fn: () => Promise<unknown>) {
+async function jsonCall(req: Request, res: Response, what: string, fn: () => Promise<unknown>) {
   try {
     const data = await fn();
     return res.json({ success: true, data: data ?? null });
@@ -109,7 +109,7 @@ const EmployeeIdParam = z.string().uuid();
  * Open payroll checks with counts by severity and the employees muted from reconciliation
  */
 router.get('/checks', (req: Request, res: Response) =>
-  checksCall(req, res, 'list checks', () => hrService.listHrChecks(req.user!.userId)));
+  jsonCall(req, res, 'list checks', () => hrService.listHrChecks(req.user!.userId)));
 
 /**
  * POST|DELETE /api/hr/checks/mute/:employeeId
@@ -117,12 +117,12 @@ router.get('/checks', (req: Request, res: Response) =>
  */
 router.post('/checks/mute/:employeeId', (req: Request, res: Response) => {
   if (!EmployeeIdParam.safeParse(req.params.employeeId).success) return res.status(400).json({ error: 'Validation error' });
-  return checksCall(req, res, 'mute reconciliation', () => hrService.muteHrReconciliation(req.user!.userId, req.params.employeeId));
+  return jsonCall(req, res, 'mute reconciliation', () => hrService.muteHrReconciliation(req.user!.userId, req.params.employeeId));
 });
 
 router.delete('/checks/mute/:employeeId', (req: Request, res: Response) => {
   if (!EmployeeIdParam.safeParse(req.params.employeeId).success) return res.status(400).json({ error: 'Validation error' });
-  return checksCall(req, res, 'unmute reconciliation', () => hrService.unmuteHrReconciliation(req.user!.userId, req.params.employeeId));
+  return jsonCall(req, res, 'unmute reconciliation', () => hrService.unmuteHrReconciliation(req.user!.userId, req.params.employeeId));
 });
 
 /**
@@ -130,10 +130,10 @@ router.delete('/checks/mute/:employeeId', (req: Request, res: Response) => {
  * Mark a check as "checked, all fine" (or undo)
  */
 router.post('/checks/:key/dismiss', (req: Request, res: Response) =>
-  checksCall(req, res, 'dismiss check', () => hrService.dismissHrCheck(req.user!.userId, req.params.key)));
+  jsonCall(req, res, 'dismiss check', () => hrService.dismissHrCheck(req.user!.userId, req.params.key)));
 
 router.delete('/checks/:key/dismiss', (req: Request, res: Response) =>
-  checksCall(req, res, 'undo dismiss', () => hrService.undismissHrCheck(req.user!.userId, req.params.key)));
+  jsonCall(req, res, 'undo dismiss', () => hrService.undismissHrCheck(req.user!.userId, req.params.key)));
 
 // ============================================
 // PAYSLIPS (PDF) AND EMPLOYER
@@ -182,12 +182,12 @@ router.get('/payroll/:id/payslip.pdf', (req: Request, res: Response) => {
  * Employer name and NIP printed on payslips; the NIP is set by an org admin
  */
 router.get('/employer', (req: Request, res: Response) =>
-  checksCall(req, res, 'load employer', () => hrService.getEmployer(req.user!.userId)));
+  jsonCall(req, res, 'load employer', () => hrService.getEmployer(req.user!.userId)));
 
 router.put('/employer', (req: Request, res: Response) => {
   const body = EmployerSchema.safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: 'Validation error' });
-  return checksCall(req, res, 'save employer NIP', () => hrService.setEmployerNip(req.user!.userId, body.data.nip));
+  return jsonCall(req, res, 'save employer NIP', () => hrService.setEmployerNip(req.user!.userId, body.data.nip));
 });
 
 // ============================================
