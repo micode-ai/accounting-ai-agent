@@ -45,6 +45,7 @@ function lookupText(result: PayslipLookup, locale: Locale): string {
     case 'not_found':
       return t.notFound;
     case 'ambiguous':
+      if (result.candidates.length === 1) return fill(t.suggest, { name: result.candidates[0].name });
       return fill(t.ambiguous, {
         names: result.candidates.map(c => (c.former ? `${c.name} (${t.former})` : c.name)).join(', '),
       });
@@ -90,7 +91,7 @@ export function createGetPayslipTool(
         'itself: never repeat or invent any amounts, just relay the tool text.',
       schema: z.object({
         employee: z.string().max(120).optional()
-          .describe('Employee name in the nominative case, only when the user asks for someone else\'s payslip'),
+          .describe('Employee name as written in the HR card (Latin/Polish letters, nominative), only when the user asks for someone else\'s payslip'),
         period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional().describe('Month YYYY-MM; omit for the latest'),
         wholeMonth: z.boolean().optional().describe('All payslips of the month in one PDF (admin only)'),
       }),

@@ -59,6 +59,21 @@ describe('get_payslip tool', () => {
     expect(collector.list()).toEqual([]);
   });
 
+  it('a single partial match is offered back, nothing attached', async () => {
+    const { tool, collector } = make(hrOf({ status: 'ambiguous', candidates: [{ name: 'Anna Nowakowska', former: false }] }));
+    expect(await tool.invoke({ employee: 'Anna Nowak' })).toBe('Did you mean Anna Nowakowska? Please confirm with the full name.');
+    expect(collector.list()).toEqual([]);
+  });
+
+  it('the name hint tells the model to pass the name as written in the card', () => {
+    const schema = make(hrOf({ status: 'not_found' })).tool.schema as { shape: { employee: { description?: string } } };
+    expect(schema.shape.employee.description).toMatch(/as written in the HR card/);
+  });
+
+  it('the Polish former label is not gendered', () => {
+    expect(pl.hr.payslipChat.former).toBe('były/a');
+  });
+
   it('the other statuses', async () => {
     const t = async (r: PayslipLookup) => make(hrOf(r)).tool.invoke({});
     expect(await t({ status: 'no_linked_card', canAskOthers: false })).toBe(en.hr.payslipChat.noLinkedCard);

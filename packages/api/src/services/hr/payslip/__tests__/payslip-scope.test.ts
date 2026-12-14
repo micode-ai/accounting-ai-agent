@@ -45,7 +45,7 @@ describe('PayslipService.single scope', () => {
     kSeFConfig: { findUnique: jest.fn().mockResolvedValue(null) },
   });
 
-  it("an org admin's personal record is looked up within visibleHistoryWhere", async () => {
+  it("single() queries within visibleHistoryWhere (the scope that holds an admin's personal cards)", async () => {
     const p = prismaOf();
     await new PayslipService(p as never).single(admin, 'r1');
     expect(p.payrollRecord.findFirst).toHaveBeenCalledWith(expect.objectContaining({

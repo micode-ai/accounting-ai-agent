@@ -16,8 +16,10 @@ function fakePrisma(employees: Emp[], records: Rec[]) {
   return {
     employee: { findMany: jest.fn(async () => employees) },
     payrollRecord: {
-      findMany: jest.fn(async ({ where }: { where: { employeeId: string; period?: string } }) =>
-        records.filter(r => r.employeeId === where.employeeId && (!where.period || r.period === where.period)).sort(byPeriodDesc)),
+      findMany: jest.fn(async ({ where }: { where: { employeeId: string | { in: string[] }; period?: string } }) => {
+        const ids = typeof where.employeeId === 'string' ? [where.employeeId] : where.employeeId.in;
+        return records.filter(r => ids.includes(r.employeeId) && (!where.period || r.period === where.period)).sort(byPeriodDesc);
+      }),
       findFirst: jest.fn(async ({ where }: { where: { period?: string } }) =>
         records.filter(r => !where.period || r.period === where.period).sort(byPeriodDesc)[0] ?? null),
     },
@@ -32,7 +34,7 @@ describe('findPayslips', () => {
     expect(await run(p)).toEqual({ status: 'ok', employeeName: null, period: '2026-11', attachments: [{ kind: 'record', recordId: 'r2', period: '2026-11' }] });
   });
 
-  it('own card queries only cards the caller can see', async () => {
+  it('cards come only from visibleHistoryWhere (the fake returns them as given, so scoping rests on this where)', async () => {
     const p = fakePrisma([emp('e1', 'Jan', 'Kowalski', { linkedUserId: 'u1' })], []);
     await run(p);
     expect(p.employee.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: admin.visibleHistoryWhere }));
@@ -43,12 +45,37 @@ describe('findPayslips', () => {
     expect(await run(fakePrisma([], []), member)).toEqual({ status: 'no_linked_card', canAskOthers: false });
   });
 
-  it('a live linked card wins over a former one', async () => {
-    const p = fakePrisma(
-      [emp('old', 'Jan', 'Kowalski', { linkedUserId: 'u1', deletedAt: new Date(2025, 0, 1) }), emp('e1', 'Jan', 'Kowalski', { linkedUserId: 'u1' })],
-      [rec('r1', 'e1', '2026-11'), rec('r0', 'old', '2026-12')],
-    );
-    expect(await run(p)).toMatchObject({ status: 'ok', attachments: [{ recordId: 'r1' }] });
+  it('own payslips are looked up across live and former linked cards (a recreated card)', async () => {
+    const cards = [emp('old', 'Jan', 'Kowalski', { linkedUserId: 'u1', deletedAt: new Date(2025, 0, 1) }), emp('e1', 'Jan', 'Kowalski', { linkedUserId: 'u1' })];
+    const recs = [rec('r1', 'e1', '2026-11'), rec('r0', 'old', '2026-03')];
+    expect(await run(fakePrisma(cards, recs))).toMatchObject({ status: 'ok', period: '2026-11', attachments: [{ recordId: 'r1' }] });
+    expect(await run(fakePrisma(cards, recs), admin, { period: '2026-03' })).toMatchObject({ status: 'ok', attachments: [{ recordId: 'r0' }] });
+  });
+
+  it('a member naming themselves gets their own payslip', async () => {
+    const p = fakePrisma([emp('e7', 'Anna', 'Nowak', { linkedUserId: 'u2' })], [rec('r7', 'e7', '2026-11')]);
+    expect(await run(p, member, { employee: 'Anna Nowak' })).toEqual({
+      status: 'ok', employeeName: null, period: '2026-11', attachments: [{ kind: 'record', recordId: 'r7', period: '2026-11' }],
+    });
+  });
+
+  it('a word is a whole name part: "anna" is not "Joanna"', async () => {
+    expect(await run(fakePrisma([emp('j', 'Joanna', 'Lis')], []), admin, { employee: 'Anna' })).toEqual({ status: 'not_found' });
+  });
+
+  it('a partial word is asked back, never attached: "Nowak" vs "Nowakowska"', async () => {
+    const p = fakePrisma([emp('n', 'Anna', 'Nowakowska')], [rec('r', 'n', '2026-11')]);
+    expect(await run(p, admin, { employee: 'Anna Nowak' })).toEqual({ status: 'ambiguous', candidates: [{ name: 'Anna Nowakowska', former: false }] });
+  });
+
+  it('whole words win over partial ones', async () => {
+    const p = fakePrisma([emp('a', 'Anna', 'Nowak'), emp('b', 'Anna', 'Nowakowska')], [rec('r', 'a', '2026-11')]);
+    expect(await run(p, admin, { employee: 'Anna Nowak' })).toMatchObject({ status: 'ok', employeeName: 'Anna Nowak' });
+  });
+
+  it('a name with wholeMonth: the named person, not the month bundle', async () => {
+    const p = fakePrisma([emp('a', 'Anna', 'Nowak')], [rec('r', 'a', '2026-11')]);
+    expect(await run(p, admin, { employee: 'Anna', wholeMonth: true })).toMatchObject({ status: 'ok', employeeName: 'Anna Nowak' });
   });
 
   it('a member naming an org colleague gets not found', async () => {

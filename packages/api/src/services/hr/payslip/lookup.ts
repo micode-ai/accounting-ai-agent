@@ -1,5 +1,5 @@
 /**
- * Which payslip(s) a chat request means: the caller's own card, a named card the caller can write, or a whole
+ * Which payslip(s) a chat request means: the caller's own card(s), a named card the caller can write, or a whole
  * month (admin / JDG owner). Returns record ids and periods only, never amounts: the PDF is rendered later by
  * the regular payslip routes, which check access again.
  */
@@ -36,39 +36,47 @@ type Card = {
   deletedAt: Date | null;
 };
 
-/** Lowercase, no diacritics (ł is not a combining mark), single spaces. */
+const COMBINING_MARKS = /[̀-ͯ]/g;
+
+/** Lowercase, no diacritics (ł has no decomposition, so it is mapped by hand), single spaces. */
 export function normalizeName(text: string): string {
   return text
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/ł/g, 'l')
-    .replace(/Ł/g, 'l')
+    .replace(COMBINING_MARKS, '')
+    .replace(/[łŁ]/g, 'l')
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .trim();
 }
 
 const fullName = (c: Card) => `${c.firstName} ${c.lastName}`.trim();
+const tokensOf = (c: Card) => normalizeName(fullName(c)).split(/[\s-]+/).filter(Boolean);
 
-/** Every query word is part of the name; one exact full name (either order) wins over partial matches. */
-function matchCards(cards: Card[], query: string): Card[] {
+/**
+ * Whole name parts only: every query word must be a first/last name part ("anna" is not "Joanna"). When no card
+ * matches that way, cards whose name parts merely start with the words are returned as `partial`: the caller asks
+ * back instead of attaching ("Nowak" vs "Nowakowska"). One exact full name (either order) wins over other hits.
+ */
+function matchCards(cards: Card[], query: string): { hits: Card[]; partial: boolean } {
   const q = normalizeName(query);
-  const words = q.split(' ').filter(Boolean);
-  if (words.length === 0) return [];
-  const hits = cards.filter(c => {
-    const name = normalizeName(fullName(c));
-    return words.every(w => name.includes(w));
-  });
-  if (hits.length <= 1) return hits;
-  const exact = hits.filter(c => {
-    const first = normalizeName(c.firstName);
-    const last = normalizeName(c.lastName);
-    return q === `${first} ${last}` || q === `${last} ${first}`;
-  });
-  return exact.length === 1 ? exact : hits;
+  const words = q.split(/[\s-]+/).filter(Boolean);
+  if (words.length === 0) return { hits: [], partial: false };
+  const whole = cards.filter(c => words.every(w => tokensOf(c).includes(w)));
+  if (whole.length > 1) {
+    const exact = whole.filter(c => {
+      const first = normalizeName(c.firstName);
+      const last = normalizeName(c.lastName);
+      return q === `${first} ${last}` || q === `${last} ${first}`;
+    });
+    return { hits: exact.length === 1 ? exact : whole, partial: false };
+  }
+  if (whole.length === 1) return { hits: whole, partial: false };
+  const prefix = cards.filter(c => words.every(w => tokensOf(c).some(t => t.startsWith(w))));
+  return { hits: prefix, partial: true };
 }
 
 const currentMonth = (now: Date) => warsawToday(now).slice(0, 7);
+const candidatesOf = (cards: Card[]) => cards.map(c => ({ name: fullName(c), former: c.deletedAt !== null }));
 
 export async function findPayslips(
   prisma: PrismaClient,
@@ -76,7 +84,10 @@ export async function findPayslips(
   query: PayslipQuery,
   clock: () => Date = () => new Date(),
 ): Promise<PayslipLookup> {
-  if (query.wholeMonth) {
+  const named = query.employee?.trim();
+
+  // A name wins over wholeMonth: the user asked about one person.
+  if (query.wholeMonth && !named) {
     if (!isChecksAdmin(access)) return { status: 'admin_only' };
     const latest = await prisma.payrollRecord.findFirst({
       where: { employee: access.historyWhere, ...(query.period ? { period: query.period } : {}) },
@@ -91,26 +102,27 @@ export async function findPayslips(
     where: access.visibleHistoryWhere,
     select: { id: true, firstName: true, lastName: true, userId: true, organizationId: true, linkedUserId: true, deletedAt: true },
   })) as Card[];
+  const isOwn = (c: Card) => c.linkedUserId === access.userId;
 
-  let card: Card;
+  let cardIds: string[];
   let employeeName: string | null = null;
-  if (query.employee?.trim()) {
-    const matches = matchCards(cards.filter(c => access.canWrite(c)), query.employee);
-    if (matches.length === 0) return { status: 'not_found' };
-    if (matches.length > 1) {
-      return { status: 'ambiguous', candidates: matches.map(c => ({ name: fullName(c), former: c.deletedAt !== null })) };
-    }
-    card = matches[0];
-    employeeName = fullName(card);
+  if (named) {
+    // Cards the caller manages, plus their own linked card(s): a member may name themselves.
+    const { hits, partial } = matchCards(cards.filter(c => access.canWrite(c) || isOwn(c)), named);
+    if (hits.length === 0) return { status: 'not_found' };
+    if (partial || hits.length > 1) return { status: 'ambiguous', candidates: candidatesOf(hits) };
+    const card = hits[0];
+    cardIds = [card.id];
+    employeeName = isOwn(card) ? null : fullName(card);
   } else {
-    const own = cards.filter(c => c.linkedUserId === access.userId);
-    const live = own.find(c => c.deletedAt === null);
-    if (!live && own.length === 0) return { status: 'no_linked_card', canAskOthers: isChecksAdmin(access) };
-    card = live ?? own[0];
+    // Every card linked to the caller, former ones included (a card recreated by an import or a re-hire).
+    const own = cards.filter(isOwn);
+    if (own.length === 0) return { status: 'no_linked_card', canAskOthers: isChecksAdmin(access) };
+    cardIds = own.map(c => c.id);
   }
 
   const records = await prisma.payrollRecord.findMany({
-    where: { employeeId: card.id },
+    where: { employeeId: cardIds.length === 1 ? cardIds[0] : { in: cardIds } },
     select: { id: true, period: true, createdAt: true },
     orderBy: [{ period: 'desc' }, { createdAt: 'asc' }],
   });
