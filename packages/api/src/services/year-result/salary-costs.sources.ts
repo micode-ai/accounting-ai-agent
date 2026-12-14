@@ -37,17 +37,18 @@ export function createSalaryCostsSources(deps: SalaryCostsSourceDeps): SalaryCos
   return {
     async hr(userId, year) {
       const access = await deps.hrAccessFor(userId);
+      // A member sees only their own card: that is not the company's salary cost, so the chain moves on.
+      if (access.canCreate === false) return { byType: {} };
       const rows = await deps.prisma.payrollRecord.findMany({
         where: { employee: access.historyWhere, period: { startsWith: `${year}-` } },
         select: { grossAmount: true, totalEmployerCost: true, contract: { select: { type: true } } },
       });
-      const showCost = access.canCreate !== false; // a member never sees employer cost
       const byType: HrTotals['byType'] = {};
       for (const r of rows) {
         const type = r.contract.type;
         const t = byType[type] ?? { gross: 0, employerCost: 0, count: 0 };
         t.gross = round2(t.gross + num(r.grossAmount)); // gross already includes bonuses
-        t.employerCost = showCost ? round2((t.employerCost ?? 0) + num(r.totalEmployerCost)) : null;
+        t.employerCost = round2((t.employerCost ?? 0) + num(r.totalEmployerCost));
         t.count++;
         byType[type] = t;
       }

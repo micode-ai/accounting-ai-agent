@@ -2184,6 +2184,7 @@
       "hr_payslip_not_found": "Nie znaleziono paska.",
       "hr_admin_only": "Tylko administrator organizacji może zmieniać dane kadrowe.",
       "hr_wfirma_record": "Ten zapis pochodzi z wFirma i nie można go tu zmienić.",
+      "hr_no_organization": "Powiązanie wymaga organizacji: najpierw utwórz ją lub dołącz w Ustawieniach.",
       "hr_link_taken": "Ten członek jest już połączony z inną kartą.",
       "hr_link_invalid": "Ta osoba nie jest aktywnym członkiem organizacji.",
       "hr_contract_not_found": "Umowa z tej listy nie jest już dostępna. Policz miesiąc ponownie.",

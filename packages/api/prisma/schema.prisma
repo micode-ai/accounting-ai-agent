@@ -458,7 +458,7 @@ model Employee {
   // Relations
   user          User?     @relation("EmployeeCreator", fields: [userId], references: [id], onDelete: SetNull)
   linkedUser    User?     @relation("EmployeeLinkedUser", fields: [linkedUserId], references: [id], onDelete: SetNull)
-  organization  Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  organization  Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   contracts     EmploymentContract[]
   payrolls      PayrollRecord[]
   absences      Absence[]
@@ -1141,7 +1141,7 @@ model HrImport {
   updatedAt      DateTime       @updatedAt
 
   user           User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
-  organization   Organization?  @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  organization   Organization?  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, createdAt])
   @@index([userId, createdAt])

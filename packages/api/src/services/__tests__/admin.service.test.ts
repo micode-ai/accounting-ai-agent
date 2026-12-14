@@ -35,6 +35,8 @@ const mockPrisma = {
   employee: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
   $queryRaw: jest.fn().mockResolvedValue([]),
 } as unknown as PrismaClient;
+// hardDeleteUser runs its deletes in one transaction; the tests read them from the same mocks.
+(mockPrisma as any).$transaction = jest.fn(async (fn: (tx: unknown) => unknown) => fn(mockPrisma));
 
 const mockAuditLogService = { create: jest.fn().mockResolvedValue(undefined) };
 
@@ -178,6 +180,29 @@ describe('AdminService.hardDeleteUser', () => {
     await new AdminService(mockPrisma, mockAuditLogService as any).hardDeleteUser({ actorId: ACTOR_ID, targetUserId: TARGET_ID });
 
     expect(mockPrisma.employee.deleteMany).not.toHaveBeenCalledWith({ where: { organizationId: 'o1' } });
+  });
+
+  it('deletes the HR data and the user in one transaction', async () => {
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: TARGET_ID, email: 't@x', deletedAt: null, createdAt: new Date(), organizationId: 'o1',
+    });
+    (mockPrisma.user.count as jest.Mock).mockResolvedValue(0);
+    const tx = {
+      financialStatement: { deleteMany: jest.fn() }, employee: { deleteMany: jest.fn() },
+      user: { count: jest.fn().mockResolvedValue(0), delete: jest.fn() },
+    };
+    const withTx = { ...mockPrisma, $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)) } as any;
+    (mockPrisma.user.delete as jest.Mock).mockClear();
+    (mockPrisma.employee.deleteMany as jest.Mock).mockClear();
+
+    await new AdminService(withTx, mockAuditLogService as any).hardDeleteUser({ actorId: ACTOR_ID, targetUserId: TARGET_ID });
+
+    expect(withTx.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.user.delete).toHaveBeenCalledWith({ where: { id: TARGET_ID } });
+    expect(tx.employee.deleteMany).toHaveBeenCalledWith({ where: { organizationId: 'o1' } });
+    expect(tx.financialStatement.deleteMany).toHaveBeenCalled();
+    expect(mockPrisma.user.delete).not.toHaveBeenCalled();
+    expect(mockPrisma.employee.deleteMany).not.toHaveBeenCalled();
   });
 
   it('works on non-soft-deleted users too', async () => {

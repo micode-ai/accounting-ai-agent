@@ -2184,6 +2184,7 @@
       "hr_payslip_not_found": "This payslip was not found.",
       "hr_admin_only": "Only the organization administrator can change HR data.",
       "hr_wfirma_record": "This record comes from wFirma and cannot be changed here.",
+      "hr_no_organization": "Linking needs an organization: create or join one in Settings first.",
       "hr_link_taken": "This member is already linked to another card.",
       "hr_link_invalid": "This person is not an active member of the organization.",
       "hr_contract_not_found": "A contract in this list is no longer available. Calculate the month again.",
