@@ -55,7 +55,7 @@ export class TelegramBotService {
           : financialStatementService.uploadInterim(userId, buffer, fileName),
     });
     this.reminderActions = new ReminderActionsHandler({ remindersService, redis });
-    this.aiChatRouter = new AIChatRouter(aiChatService, this.reminderActions);
+    this.aiChatRouter = new AIChatRouter(aiChatService, this.reminderActions, hrService);
 
     const token = process.env.TELEGRAM_CHATBOT_TOKEN;
     if (!token) {

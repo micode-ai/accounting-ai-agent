@@ -15,12 +15,15 @@ interface Props {
   className?: string;
   disabled?: boolean;
   onError: (error: unknown) => void;
+  /** Called when a download starts (e.g. to clear a previous error). */
+  onStart?: () => void;
 }
 
 /** Downloads a PDF from the API with the user's token; busy while fetching. */
-export function PdfButton({ path, fileName, label, ariaLabel, className, disabled, onError }: Props) {
+export function PdfButton({ path, fileName, label, ariaLabel, className, disabled, onError, onStart }: Props) {
   const [busy, setBusy] = useState(false);
   const click = async () => {
+    onStart?.();
     setBusy(true);
     try {
       saveBlob(await fetchPdf(path), fileName);

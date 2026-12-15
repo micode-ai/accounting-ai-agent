@@ -601,6 +601,22 @@
     "errorFetchSchemaDetails": "Error fetching accounting schema details"
   },
   "hr": {
+    "payslipChat": {
+      "own": "Your payslip for {period} is attached as a PDF.",
+      "named": "Payslip of {name} for {period} is attached as a PDF.",
+      "month": "All payslips for {period} are attached as one PDF.",
+      "noLinkedCard": "No employee card is linked to your account, so I have no payslip of yours.",
+      "noLinkedCardAdmin": "No employee card is linked to your account. You can name an employee, or ask for all payslips of a month.",
+      "notFound": "I found no employee with that name among the cards you manage.",
+      "ambiguous": "Several employees match that name: {names}. Which one do you mean?",
+      "suggest": "Did you mean {name}? Please confirm with the full name.",
+      "former": "former",
+      "noRecord": "There is no payslip for {period}.",
+      "noRecordLatest": "There is no payslip for {period}; the latest one is for {latest}.",
+      "emptyMonth": "There are no payslips for {period}.",
+      "privateOnly": "I send payslips only in a private chat with the bot.",
+      "sendFailed": "I could not prepare the payslip file. Please download it on the HR page."
+    },
     "checks": {
       "title": "HR payroll checks",
       "none": "No payroll checks need attention.",

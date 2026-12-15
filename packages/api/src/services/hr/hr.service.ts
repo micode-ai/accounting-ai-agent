@@ -26,6 +26,7 @@ import type {
 import type { PayrollCalculation } from './payroll-calculator';
 import { resolveHrAccess } from './hr-access';
 import { PayslipService, type EmployerInfo, type PayslipFile } from './payslip/payslip.service';
+import { findPayslips, type PayslipLookup, type PayslipQuery } from './payslip/lookup';
 import { getAccessInfo, type HrAccessInfo } from './hr-access-info';
 import { PayrollMonthService, type BatchRow } from './payroll-month.service';
 import { HrImportService, type ConfirmPayload } from './wfirma-import/hr-import.service';
@@ -108,6 +109,11 @@ export class HRService {
 
   async downloadPayslip(userId: string, id: string): Promise<PayslipFile> {
     return this.payslips.single(await this.access(userId), id);
+  }
+
+  /** Which payslip(s) a chat request means; ids and periods only. */
+  async findPayslips(userId: string, query: PayslipQuery): Promise<PayslipLookup> {
+    return findPayslips(this.prisma, await this.access(userId), query);
   }
 
   async downloadMonthPayslips(userId: string, period: string): Promise<PayslipFile> {

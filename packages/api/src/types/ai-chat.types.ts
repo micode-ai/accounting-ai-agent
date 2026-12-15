@@ -3,6 +3,8 @@
  * Types for the AI accounting chat agent
  */
 
+import type { PayslipAttachment } from '../services/hr/payslip/lookup';
+
 // ============================================
 // LLM PROVIDER TYPES
 // ============================================
@@ -65,6 +67,8 @@ export interface MessageMetadata {
   processingTimeMs?: number;
   /** Assistant answer used a reminder tool: the web chat renders the live reminder list under it. */
   reminders?: boolean;
+  /** Payslips attached by get_payslip (record ids and periods only): web download buttons, Telegram documents. */
+  payslips?: PayslipAttachment[];
   /** Receipt-photo card state (web chat receipt OCR -> expense flow). */
   receipt?: {
     ocrId: string;
@@ -221,4 +225,6 @@ export interface ProcessMessageResult {
   assistantMessage: ChatMessage;
   toolsUsed?: string[];
   tts?: TTSMetadata;
+  /** Language of the answer (follow-up texts such as Telegram file errors use it). */
+  locale?: Locale;
 }

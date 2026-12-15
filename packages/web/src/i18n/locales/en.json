@@ -168,6 +168,12 @@
     }
   },
   "chat": {
+    "payslips": {
+      "record": "Payslip {period} (PDF)",
+      "month": "All payslips {period} (PDF)",
+      "unavailable": "This payslip is not available for your account.",
+      "failed": "Could not download the payslip. Try again."
+    },
     "sidebar": {
       "title": "Conversations",
       "noConversations": "No conversations yet",

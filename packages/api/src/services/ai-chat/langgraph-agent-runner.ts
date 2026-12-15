@@ -26,6 +26,8 @@ import { AIMemoryService } from '../ai-memory/ai-memory.service';
 import type { AiBudgetChatBinding, AiBudgetChatFactory } from '../ai-budget/ai-budget-chat.factory';
 import type { Client as LangSmithClient } from 'langsmith';
 import { redactingTracerCallbacks } from './trace-redaction';
+import { createGetPayslipTool, PayslipCollector } from './tools/hr-payslip.tool';
+import type { PayslipAttachment } from '../hr/payslip/lookup';
 
 export interface AgentRunResult {
   response: string;
@@ -35,6 +37,8 @@ export interface AgentRunResult {
   locale: Locale;
   /** True when an AI Budget tool put private or other-business data into this run. */
   aiBudgetNonCompanyDataUsed: boolean;
+  /** Payslips the get_payslip tool attached in this run (record ids and periods only). */
+  payslips: PayslipAttachment[];
 }
 
 export class LangGraphAgentRunner {
@@ -59,6 +63,8 @@ export class LangGraphAgentRunner {
       aiBudget?: AiBudgetChatBinding | null;
       /** The trace client of the caller's root run; the LangGraph tracer is bound to it. */
       traceClient?: LangSmithClient;
+      /** False when the answer goes to an audience other than the user (a Telegram group): no payslip lookup. */
+      audiencePrivate?: boolean;
     } = {}
   ): Promise<AgentRunResult> {
     const userCreds = await this.credentialsService.getLLMCredentials(userId);
@@ -94,6 +100,7 @@ export class LangGraphAgentRunner {
       : await this.bindAiBudget(userId, userMessage, options.isShared === true);
 
     const systemPrompt = getSystemPrompt(locale, memoryContext, aiBudget ? [aiBudget.promptFragment] : undefined);
+    const payslips = new PayslipCollector();
     const tools = [
       ...createAllTools(
         wfirmaService,
@@ -108,6 +115,9 @@ export class LangGraphAgentRunner {
         ksefContractorService
       ),
       ...(aiBudget?.tools ?? []),
+      ...(hrService
+        ? [createGetPayslipTool(hrService, userId, locale, { audiencePrivate: options.audiencePrivate !== false, collector: payslips })]
+        : []),
     ];
 
     logger.info('Created tools for agent', {
@@ -211,6 +221,7 @@ export class LangGraphAgentRunner {
       actualModel: activeModel,
       locale,
       aiBudgetNonCompanyDataUsed: aiBudget?.nonCompanyDataUsed() ?? false,
+      payslips: payslips.list(),
     };
   }
 

@@ -168,6 +168,12 @@
     }
   },
   "chat": {
+    "payslips": {
+      "record": "Pasek {period} (PDF)",
+      "month": "Wszystkie paski {period} (PDF)",
+      "unavailable": "Ten pasek nie jest dostępny dla Twojego konta.",
+      "failed": "Nie udało się pobrać paska. Spróbuj ponownie."
+    },
     "sidebar": {
       "title": "Rozmowy",
       "noConversations": "Brak rozmów",
