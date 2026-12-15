@@ -119,6 +119,8 @@ services:
       NEXT_PUBLIC_GA_MEASUREMENT_ID: ${NEXT_PUBLIC_GA_MEASUREMENT_ID:-}
       NEXT_PUBLIC_MKTAI_SCRIPT_URL: ${NEXT_PUBLIC_MKTAI_SCRIPT_URL:-}
       NEXT_PUBLIC_MKTAI_TRACKING_ID: ${NEXT_PUBLIC_MKTAI_TRACKING_ID:-}
+      # Google Play app (TWA) Digital Asset Links, read at runtime: docs/GOOGLE_PLAY.md
+      ANDROID_TWA_SHA256_FINGERPRINTS: ${ANDROID_TWA_SHA256_FINGERPRINTS:-}
     depends_on:
       - api
     restart: unless-stopped

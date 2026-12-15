@@ -318,7 +318,8 @@
     "cancel": "Anuluj",
     "success": "Profil zaktualizowany pomyślnie",
     "apiCredentials": "Zarządzaj kluczami API",
-    "integrations": "Integracje"
+    "integrations": "Integracje",
+    "deleteAccount": "Usuń konto"
   },
   "apiCredentials": {
     "title": "Klucze API",
@@ -502,7 +503,7 @@
     },
     "privacyPolicy": {
       "title": "Polityka Prywatności",
-      "lastUpdated": "Ostatnia aktualizacja: Styczeń 2025",
+      "lastUpdated": "Ostatnia aktualizacja: Grudzień 2026",
       "sections": {
         "introduction": {
           "title": "1. Wprowadzenie",
@@ -558,7 +559,7 @@
         },
         "dataRetention": {
           "title": "Okresy Retencji Danych",
-          "content": "Dane konta i historię rozmów przechowujemy przez czas trwania umowy oraz 3 lata od jej rozwiązania (roszczenia cywilne). Dane faktur i dokumenty finansowe — 5 lat od końca roku podatkowego (art. 74 Ustawy o rachunkowości). Logi systemowe i bezpieczeństwa — 12 miesięcy. Dane przetwarzane na podstawie zgody — do czasu jej wycofania."
+          "content": "Dane konta, historię rozmów i pozostałe dane, które wprowadzasz lub łączysz z serwisem, przechowujemy, dopóki masz konto. Po usunięciu konta (samodzielnie w aplikacji lub na wniosek, zob. „Jak usunąć konto”) usuwamy je niezwłocznie. Rekord konta zostaje zanonimizowany. Czaty i dane kadrowe udostępnione organizacji pozostają w niej, jeśli ma innych członków; jeśli byłeś jej ostatnim członkiem, usuwamy także organizację z jej danymi. Dokumentację płatności za subskrypcję (Stripe) przechowujemy 5 lat od końca roku podatkowego (art. 74 Ustawy o rachunkowości). Logi systemowe i bezpieczeństwa — 12 miesięcy; po usunięciu konta zostaje w nich tylko rodzaj i czas operacji. Dane przetwarzane na podstawie zgody — do czasu jej wycofania."
         },
         "dpoInfo": {
           "title": "Inspektor Ochrony Danych (IOD/DPO)",
@@ -610,7 +611,7 @@
     },
     "rodoClause": {
       "title": "Klauzula Informacyjna RODO (Art. 13 i Art. 14)",
-      "lastUpdated": "Ostatnia aktualizacja: Styczeń 2025",
+      "lastUpdated": "Ostatnia aktualizacja: Grudzień 2026",
       "sections": {
         "controller": {
           "title": "1. Administrator Danych Osobowych",
@@ -630,7 +631,7 @@
         },
         "retention": {
           "title": "5. Okres Retencji Danych",
-          "content": "Dane przetwarzamy przez następujące okresy: (a) dane konta i historia rozmów — przez czas obowiązywania umowy i 3 lata po jej rozwiązaniu (przedawnienie roszczeń cywilnych); (b) dane finansowe i dokumenty księgowe — 5 lat od końca roku podatkowego, w którym dokument powstał (art. 74 Ustawy o rachunkowości); (c) logi systemowe i bezpieczeństwa — 12 miesięcy; (d) dane przetwarzane na podstawie zgody — do czasu jej cofnięcia; (e) dane wymagane przez prawo podatkowe — przez okresy wskazane w Ordynacji podatkowej."
+          "content": "Dane przetwarzamy przez następujące okresy: (a) dane konta, historia rozmów i dane wprowadzone do serwisu — do czasu usunięcia konta; po usunięciu (samodzielnie w aplikacji lub na wniosek) usuwamy je niezwłocznie, a rekord konta anonimizujemy; dane udostępnione organizacji pozostają w niej, jeśli ma innych członków, a jeśli byłeś jej ostatnim członkiem, usuwamy organizację wraz z danymi; (b) dokumentacja płatności i dokumenty księgowe — 5 lat od końca roku podatkowego, w którym dokument powstał (art. 74 Ustawy o rachunkowości); (c) logi systemowe i bezpieczeństwa — 12 miesięcy, a po usunięciu konta tylko rodzaj i czas operacji; (d) dane przetwarzane na podstawie zgody — do czasu jej cofnięcia; (e) dane wymagane przez prawo podatkowe — przez okresy wskazane w Ordynacji podatkowej."
         },
         "rights": {
           "title": "6. Twoje Prawa",
@@ -1273,6 +1274,10 @@
       "keepSubscription": "Zachowaj subskrypcję",
       "canceling": "Anulowanie...",
       "yesCancel": "Tak, anuluj"
+    },
+    "playApp": {
+      "purchasesUnavailableTitle": "Zakupy nie są dostępne w aplikacji",
+      "purchasesUnavailableDesc": "W tej wersji aplikacji nie można kupić subskrypcji. Twój obecny plan i limity działają tu bez zmian."
     },
     "upgrade": {
       "apiKeyRequired": "Wymagany klucz API",
@@ -2198,5 +2203,98 @@
       "not_hr_file": "To nie jest eksport kadrowy z wFirma.",
       "generic": "Coś poszło nie tak. Spróbuj ponownie."
     }
+  },
+  "accountDeletion": {
+    "modal": {
+      "title": "Usuń konto",
+      "description": "Konto zostanie trwale usunięte. Tej operacji nie można cofnąć.",
+      "deletedTitle": "Usuwamy natychmiast",
+      "deleted": [
+        "Twój profil: imię i nazwisko, adres e-mail, hasło i logowanie przez Google",
+        "Twoje prywatne czaty z AI, pamięć AI i historię użycia",
+        "Zapisane klucze i połączenia: wFirma, dostawca AI, token i certyfikaty KSeF, AI Budget, Telegram, powiadomienia push",
+        "Twoje przypomnienia, skróty poleceń, wgrane sprawozdania finansowe i osobiste dane kadrowe",
+        "Aktywna subskrypcja zostaje anulowana od razu, bez kolejnych obciążeń",
+        "Jeśli jesteś ostatnim członkiem organizacji: także organizacja wraz z jej wspólnymi czatami, danymi kadrowymi i płacowymi oraz sprawozdaniami finansowymi"
+      ],
+      "keptTitle": "Bez zmian",
+      "kept": [
+        "Czaty udostępnione organizacji i dane kadrowe organizacji pozostają w organizacji (jeśli ma innych członków)",
+        "Faktury i dokumenty w Twoim koncie wFirma oraz w KSeF: są przechowywane tam, nie u nas",
+        "Dokumentacja płatności wymagana przepisami podatkowymi"
+      ],
+      "adminNote": "Jeśli jesteś jedynym administratorem organizacji, która ma innych członków, najpierw nadaj uprawnienia administratora innemu członkowi.",
+      "moreInfo": "Szczegóły: co usuwamy, a co zachowujemy",
+      "emailLabel": "Wpisz swój adres e-mail, aby potwierdzić",
+      "passwordLabel": "Hasło",
+      "confirm": "Trwale usuń moje konto",
+      "deleting": "Usuwanie...",
+      "cancel": "Anuluj",
+      "errors": {
+        "email_mismatch": "Adres e-mail nie jest zgodny z adresem konta.",
+        "password_required": "Wpisz hasło.",
+        "invalid_password": "Nieprawidłowe hasło.",
+        "org_admin_has_members": "Jesteś jedynym administratorem organizacji, która ma innych członków. Nadaj uprawnienia administratora innemu członkowi (ustawienia organizacji) i spróbuj ponownie.",
+        "billing_cancel_failed": "Nie udało się anulować subskrypcji, dlatego konto nie zostało usunięte. Spróbuj ponownie za kilka minut lub skontaktuj się z nami.",
+        "generic": "Nie udało się usunąć konta. Spróbuj ponownie."
+      }
+    },
+    "page": {
+      "title": "Usunięcie konta",
+      "intro": "Konto w serwisie eKsięgowy AI (aplikacja internetowa i aplikacja na Androida z Google Play) możesz usunąć w każdej chwili: samodzielnie w aplikacji albo wysyłając nam wiadomość e-mail. Administratorem danych jest MICODE sp. z o.o., ul. Jana Heweliusza 11/811, 80-890 Gdańsk.",
+      "sections": [
+        {
+          "title": "1. Usunięcie w aplikacji",
+          "items": [
+            "Zaloguj się na eksiegowyai.pl lub w aplikacji na Androida.",
+            "Otwórz profil: ikona osoby na górnym pasku (na telefonie: menu ⋮, a następnie „Edytuj profil”).",
+            "Kliknij „Usuń konto” na dole okna profilu.",
+            "Wpisz swój adres e-mail (oraz hasło, jeśli logujesz się hasłem) i potwierdź."
+          ],
+          "note": "Usunięcie następuje natychmiast, a Ty zostajesz wylogowany na wszystkich urządzeniach."
+        },
+        {
+          "title": "2. Wniosek e-mailem",
+          "items": [
+            "Wyślij wiadomość na adres perevertkinma@gmail.com z adresu e-mail przypisanego do konta, w temacie wpisz „Usunięcie konta”.",
+            "Możemy poprosić o potwierdzenie wniosku, aby nikt inny nie mógł usunąć Twojego konta.",
+            "Usuniemy konto w ciągu miesiąca od otrzymania wniosku (art. 12 ust. 3 RODO) i potwierdzimy to e-mailem."
+          ]
+        },
+        {
+          "title": "3. Co usuwamy",
+          "items": [
+            "Dane profilu: imię, nazwisko, adres e-mail, hasło, powiązanie z kontem Google. Rekord konta jest anonimizowany i nie można się już na nie zalogować.",
+            "Twoje prywatne czaty z AI, pamięć AI (zapamiętane fakty i preferencje) oraz historię użycia narzędzi AI.",
+            "Zapisane klucze i połączenia: klucze API wFirma, własny klucz dostawcy AI, token, certyfikaty i sesje KSeF, dane wFirma w pamięci podręcznej, statusy wysyłki do KSeF i lokalną listę kontrahentów.",
+            "Połączenie z AI Budget (dostęp zostaje odwołany po stronie AI Budget) oraz kopię wydatków z konta firmowego.",
+            "Powiązanie z Telegramem, subskrypcje powiadomień push, skróty poleceń, własne przypomnienia i statusy przypomnień.",
+            "Sprawozdania finansowe i dane kadrowe prowadzone bez organizacji.",
+            "Jeśli jesteś ostatnim aktywnym członkiem organizacji, organizacja zostaje usunięta wraz ze wszystkimi danymi: udostępnionymi czatami, danymi kadrowymi, sprawozdaniami finansowymi i ustawieniami.",
+            "Aktywna subskrypcja zostaje anulowana natychmiast, bez kolejnych obciążeń. Dostęp do płatnych funkcji kończy się od razu."
+          ]
+        },
+        {
+          "title": "4. Co zachowujemy i jak długo",
+          "items": [
+            "Jeśli Twoja organizacja ma innych członków: czaty udostępnione organizacji, jej dane kadrowe i sprawozdania finansowe pozostają w organizacji, która nadal nimi zarządza. Twoje powiązanie z kartą pracownika zostaje usunięte.",
+            "Faktury i dokumenty księgowe w wFirma oraz faktury w Krajowym Systemie e-Faktur (KSeF) znajdują się na Twoim koncie wFirma i w systemie Ministerstwa Finansów, a nie u nas. Usunięcie konta w naszym serwisie ich nie zmienia.",
+            "Dokumentację płatności za subskrypcję (płatności i faktury obsługiwane przez Stripe) przechowujemy przez 5 lat od końca roku podatkowego, zgodnie z przepisami podatkowymi i ustawą o rachunkowości.",
+            "Zanonimizowany rekord bez imienia, nazwiska i adresu e-mail (losowy identyfikator, numer klienta w systemie płatności, historia poleceń), aby dane rozliczeniowe i program poleceń pozostały spójne.",
+            "W logach bezpieczeństwa pozostaje wyłącznie rodzaj operacji i jej czas; treść żądań, adresy IP i dane przeglądarki są usuwane.",
+            "Wiadomości w Twoim czacie z naszym botem w Telegramie przechowuje Telegram; możesz usunąć ten czat w Telegramie."
+          ]
+        },
+        {
+          "title": "5. Pytania",
+          "items": [
+            "Napisz na adres perevertkinma@gmail.com. Więcej o przetwarzaniu danych: Polityka Prywatności i Klauzula informacyjna RODO."
+          ]
+        }
+      ],
+      "privacyLink": "Polityka Prywatności",
+      "rodoLink": "Klauzula informacyjna RODO"
+    },
+    "privacyPolicyLink": "Jak usunąć konto"
   }
 }

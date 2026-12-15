@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useSubscription } from '@/hooks/useSubscription';
+import { usePlayApp } from '@/lib/play-app';
 import { useLocale } from '@/contexts/LocaleContext';
 import { Check, Loader2, Zap, Crown } from 'lucide-react';
 import Link from 'next/link';
@@ -32,6 +33,7 @@ export function PricingPlans({ showHeader = true, isPublic = false }: PricingPla
       skipSubscription: isPublic,
     });
   const searchParams = useSearchParams();
+  const playApp = usePlayApp();
 
   // Get Pro plan data
   const proPlan = plans?.find((p) => p.id === 'pro');
@@ -67,7 +69,7 @@ export function PricingPlans({ showHeader = true, isPublic = false }: PricingPla
 
   // Auto-checkout if coming from registration (skip for public pages)
   useEffect(() => {
-    if (isPublic) return;
+    if (isPublic || playApp) return;
     const autoCheckout = searchParams.get('autoCheckout');
     if (autoCheckout === 'true' && !isPro && !isCheckingOut && !isLoading) {
       // Small delay to ensure everything is loaded
@@ -77,7 +79,7 @@ export function PricingPlans({ showHeader = true, isPublic = false }: PricingPla
       return () => clearTimeout(timer);
     }
     return undefined;
-  }, [searchParams, isPro, isCheckingOut, isLoading, billingInterval, handleUpgrade, isPublic]);
+  }, [searchParams, isPro, isCheckingOut, isLoading, billingInterval, handleUpgrade, isPublic, playApp]);
 
   // Format price for display
   const formatPrice = (cents: number) => {
@@ -87,6 +89,22 @@ export function PricingPlans({ showHeader = true, isPublic = false }: PricingPla
       minimumFractionDigits: 0,
     }).format(cents / 100);
   };
+
+  // Google Play app: no prices and no checkout (Play payments policy).
+  if (playApp) {
+    return (
+      <div className="py-12 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-md mx-auto text-center bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+            {t?.playApp?.purchasesUnavailableTitle}
+          </h2>
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            {t?.playApp?.purchasesUnavailableDesc}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (

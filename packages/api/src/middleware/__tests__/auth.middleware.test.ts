@@ -62,6 +62,26 @@ describe('Auth Middleware', () => {
       expect(nextFunction).toHaveBeenCalled();
     });
 
+    it('should return 401 for a deleted account even with a valid token', async () => {
+      mockRequest.headers = { authorization: 'Bearer valid-token' };
+      (authService.verifyToken as jest.Mock).mockReturnValue({ userId: 'user-123', email: 'x@y.z' });
+      (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+        id: 'user-123',
+        email: 'deleted-1@deleted.invalid',
+        firstName: null,
+        lastName: null,
+        role: 'user',
+        deletedAt: new Date(),
+      });
+
+      await authenticateToken(mockRequest as Request, mockResponse as Response, nextFunction);
+
+      expect(mockResponse.status).toHaveBeenCalledWith(401);
+      expect(mockResponse.json).toHaveBeenCalledWith(expect.objectContaining({ message: 'Account deleted' }));
+      expect(nextFunction).not.toHaveBeenCalled();
+      expect(mockRequest.authUser).toBeUndefined();
+    });
+
     it('should return 401 if no token provided', async () => {
       mockRequest.headers = {};
 
@@ -126,6 +146,18 @@ describe('Auth Middleware', () => {
       );
 
       expect(mockRequest.user).toEqual(mockPayload);
+      expect(nextFunction).toHaveBeenCalled();
+    });
+
+    it('should treat a deleted account as anonymous', async () => {
+      mockRequest.headers = { authorization: 'Bearer valid-token' };
+      (authService.verifyToken as jest.Mock).mockReturnValue({ userId: 'user-123', email: 'x@y.z' });
+      (prisma.user.findUnique as jest.Mock).mockResolvedValue({ id: 'user-123', email: 'd@deleted.invalid', deletedAt: new Date() });
+
+      await optionalAuth(mockRequest as Request, mockResponse as Response, nextFunction);
+
+      expect(mockRequest.user).toBeUndefined();
+      expect(mockRequest.authUser).toBeUndefined();
       expect(nextFunction).toHaveBeenCalled();
     });
 

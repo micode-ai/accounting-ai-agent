@@ -3,6 +3,7 @@
 import { X, Crown, Key, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { useLocale } from '@/contexts/LocaleContext';
+import { usePlayApp } from '@/lib/play-app';
 import enTranslations from '@/i18n/locales/en.json';
 import plTranslations from '@/i18n/locales/pl.json';
 import ruTranslations from '@/i18n/locales/ru.json';
@@ -23,6 +24,7 @@ export function UpgradeModal({ isOpen, onClose, reason }: UpgradeModalProps) {
   const { locale } = useLocale();
   const t = translations[locale].subscription.upgrade;
   const tSub = translations[locale].subscription;
+  const playApp = usePlayApp();
 
   if (!isOpen) return null;
 
@@ -71,6 +73,11 @@ export function UpgradeModal({ isOpen, onClose, reason }: UpgradeModalProps) {
   };
 
   const content = getContent();
+  // The Google Play app sells nothing: hide actions that lead to /pricing.
+  const actions = [content.primaryAction, content.secondaryAction].filter(
+    (a) => !(playApp && a.href === '/pricing'),
+  );
+  const [primaryAction, secondaryAction] = actions;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
@@ -103,20 +110,22 @@ export function UpgradeModal({ isOpen, onClose, reason }: UpgradeModalProps) {
         {/* Actions */}
         <div className="flex flex-col sm:flex-row gap-3">
           <Link
-            href={content.primaryAction.href}
+            href={primaryAction.href}
             onClick={onClose}
             className="flex-1 inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 px-4 rounded-lg transition-colors"
           >
-            {content.primaryAction.label}
+            {primaryAction.label}
             <ArrowRight className="w-4 h-4" />
           </Link>
-          <Link
-            href={content.secondaryAction.href}
-            onClick={onClose}
-            className="flex-1 inline-flex items-center justify-center gap-2 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-900 dark:text-white font-medium py-2.5 px-4 rounded-lg transition-colors"
-          >
-            {content.secondaryAction.label}
-          </Link>
+          {secondaryAction && (
+            <Link
+              href={secondaryAction.href}
+              onClick={onClose}
+              className="flex-1 inline-flex items-center justify-center gap-2 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-900 dark:text-white font-medium py-2.5 px-4 rounded-lg transition-colors"
+            >
+              {secondaryAction.label}
+            </Link>
+          )}
         </div>
       </div>
     </div>

@@ -13,6 +13,8 @@ const SKIP_PATH_PREFIXES = [
   '/api/tts',
   // Body carries push subscription secrets (endpoint capability URL + keys).
   '/api/push/subscriptions',
+  // Account deletion: body holds the typed email + password; the service writes its own PII-free entry.
+  '/api/users/me',
   '/health',
 ];
 

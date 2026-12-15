@@ -13,6 +13,7 @@ import {
   PricingPlan,
   UsageLimits,
 } from '@/lib/api/subscription';
+import { isPlayApp } from '@/lib/play-app';
 
 interface UseSubscriptionReturn {
   // Subscription data
@@ -84,7 +85,11 @@ export function useSubscription(options?: UseSubscriptionOptions): UseSubscripti
 
   // Checkout mutation
   const checkoutMutation = useMutation({
-    mutationFn: (priceId: string) => createCheckoutSession(priceId),
+    mutationFn: (priceId: string) => {
+      // Defence in depth: the Google Play app must never open Stripe checkout.
+      if (isPlayApp()) throw new Error('purchases_unavailable_in_play_app');
+      return createCheckoutSession(priceId);
+    },
     onSuccess: (data) => {
       // Redirect to Stripe Checkout
       window.location.href = data.checkoutUrl;
@@ -93,7 +98,10 @@ export function useSubscription(options?: UseSubscriptionOptions): UseSubscripti
 
   // Billing portal mutation
   const portalMutation = useMutation({
-    mutationFn: createPortalSession,
+    mutationFn: () => {
+      if (isPlayApp()) throw new Error('purchases_unavailable_in_play_app');
+      return createPortalSession();
+    },
     onSuccess: (data) => {
       // Redirect to Stripe Billing Portal
       window.location.href = data.portalUrl;

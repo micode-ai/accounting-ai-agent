@@ -318,7 +318,8 @@
     "cancel": "Cancel",
     "success": "Profile updated successfully",
     "apiCredentials": "Manage API Credentials",
-    "integrations": "Integrations"
+    "integrations": "Integrations",
+    "deleteAccount": "Delete account"
   },
   "apiCredentials": {
     "title": "API Credentials",
@@ -502,7 +503,7 @@
     },
     "privacyPolicy": {
       "title": "Privacy Policy",
-      "lastUpdated": "Last updated: January 2025",
+      "lastUpdated": "Last updated: December 2026",
       "sections": {
         "introduction": {
           "title": "1. Introduction",
@@ -558,7 +559,7 @@
         },
         "dataRetention": {
           "title": "Data Retention Periods",
-          "content": "Account data and conversation history are retained for the duration of the contract plus 3 years after termination (civil claims). Invoice and financial documents — 5 years from the end of the tax year (accounting law requirements). System and security logs — 12 months. Consent-based data — until consent is withdrawn."
+          "content": "We keep your account data, conversation history and other data you enter or connect for as long as you have an account. When you delete your account (yourself in the app or on request, see \"How to delete your account\"), we delete it without delay and anonymize the account record. Chats and HR data shared with an organization stay with it if it has other members; if you were its last member, the organization and its data are deleted too. Subscription payment records (Stripe) are kept for 5 years from the end of the tax year (Accounting Act, art. 74). System and security logs — 12 months; after account deletion they keep only the type and time of each operation. Consent-based data — until consent is withdrawn."
         },
         "dpoInfo": {
           "title": "Data Protection Officer (DPO)",
@@ -610,7 +611,7 @@
     },
     "rodoClause": {
       "title": "GDPR Information Clause (Art. 13 and Art. 14)",
-      "lastUpdated": "Last updated: January 2025",
+      "lastUpdated": "Last updated: December 2026",
       "sections": {
         "controller": {
           "title": "1. Data Controller",
@@ -630,7 +631,7 @@
         },
         "retention": {
           "title": "5. Retention Periods",
-          "content": "We process data for the following periods: (a) account data and conversation history — for the duration of the contract and 3 years after termination (civil claims limitation); (b) financial data and accounting documents — 5 years from the end of the tax year in which the document was created (Accounting Act); (c) system and security logs — 12 months; (d) consent-based data — until consent is withdrawn; (e) tax-required data — for periods specified in the Tax Ordinance."
+          "content": "We process data for the following periods: (a) account data, conversation history and data entered into the service — until the account is deleted; after deletion (yourself in the app or on request) we delete it without delay and anonymize the account record; data shared with an organization stays with it if it has other members, and if you were its last member the organization and its data are deleted; (b) payment records and accounting documents — 5 years from the end of the tax year in which the document was created (Accounting Act); (c) system and security logs — 12 months, and after account deletion only the type and time of each operation; (d) consent-based data — until consent is withdrawn; (e) tax-required data — for periods specified in the Tax Ordinance."
         },
         "rights": {
           "title": "6. Your Rights",
@@ -1273,6 +1274,10 @@
       "keepSubscription": "Keep Subscription",
       "canceling": "Canceling...",
       "yesCancel": "Yes, Cancel"
+    },
+    "playApp": {
+      "purchasesUnavailableTitle": "Purchases are not available in the app",
+      "purchasesUnavailableDesc": "Subscriptions cannot be bought in this version of the app. Your current plan and limits work here as usual."
     },
     "upgrade": {
       "apiKeyRequired": "API Key Required",
@@ -2198,5 +2203,98 @@
       "not_hr_file": "This is not a wFirma HR export.",
       "generic": "Something went wrong. Please try again."
     }
+  },
+  "accountDeletion": {
+    "modal": {
+      "title": "Delete account",
+      "description": "This permanently deletes your account. It cannot be undone.",
+      "deletedTitle": "Deleted immediately",
+      "deleted": [
+        "Your profile: name, email address, password and Google sign-in",
+        "Your private AI chats, AI memory and usage history",
+        "Saved keys and connections: wFirma, AI provider, KSeF token and certificates, AI Budget, Telegram, push notifications",
+        "Your reminders, prompt shortcuts, uploaded financial statements and personal HR records",
+        "An active subscription is cancelled at once, with no further charges",
+        "If you are the last member of your organization: the organization too, with its shared chats, HR and payroll data and financial statements"
+      ],
+      "keptTitle": "Not affected",
+      "kept": [
+        "Chats you shared with your organization and the organization's HR records stay with the organization (if it has other members)",
+        "Invoices and documents in your wFirma account and in KSeF: they are kept there, not by us",
+        "Payment records required by tax law"
+      ],
+      "adminNote": "If you are the only admin of an organization with other members, first make another member an admin.",
+      "moreInfo": "Details: what is deleted and what is kept",
+      "emailLabel": "Type your email address to confirm",
+      "passwordLabel": "Password",
+      "confirm": "Delete my account permanently",
+      "deleting": "Deleting...",
+      "cancel": "Cancel",
+      "errors": {
+        "email_mismatch": "The email address does not match your account.",
+        "password_required": "Enter your password.",
+        "invalid_password": "Incorrect password.",
+        "org_admin_has_members": "You are the only admin of your organization and it has other members. Make another member an admin (Organization settings), then try again.",
+        "billing_cancel_failed": "We could not cancel your subscription, so the account was not deleted. Please try again in a few minutes or contact us.",
+        "generic": "The account could not be deleted. Please try again."
+      }
+    },
+    "page": {
+      "title": "Delete your account",
+      "intro": "You can delete your eKsięgowy AI account (web app and Android app from Google Play) at any time, yourself in the app or by sending us an email. The account controller is MICODE sp. z o.o., ul. Jana Heweliusza 11/811, 80-890 Gdańsk.",
+      "sections": [
+        {
+          "title": "1. Delete it in the app",
+          "items": [
+            "Sign in at eksiegowyai.pl or in the Android app.",
+            "Open your profile: the person icon in the top bar (on a phone: the ⋮ menu, then \"Edit Profile\").",
+            "Click \"Delete account\" at the bottom of the profile window.",
+            "Type your email address (and your password, if you sign in with one) and confirm."
+          ],
+          "note": "Deletion takes effect immediately and you are signed out on all devices."
+        },
+        {
+          "title": "2. Ask us by email",
+          "items": [
+            "Send an email to perevertkinma@gmail.com from the email address of your account, with the subject \"Delete account\".",
+            "We may ask you to confirm the request so that nobody else can delete your account.",
+            "We will delete the account within one month of receiving the request (Art. 12(3) GDPR) and confirm by email."
+          ]
+        },
+        {
+          "title": "3. What is deleted",
+          "items": [
+            "Profile data: first and last name, email address, password, Google sign-in link. The account record is anonymized and can no longer be used to sign in.",
+            "Your private AI chats, AI memory (saved facts and preferences) and AI tool usage history.",
+            "Saved keys and connections: wFirma API keys, your own AI provider key, KSeF token, certificates and sessions, cached wFirma data, KSeF send statuses and the local contractor list.",
+            "The AI Budget connection (access is revoked at AI Budget) and the mirrored company-account expenses.",
+            "Telegram link, push notification subscriptions, prompt shortcuts, custom reminders and reminder statuses.",
+            "Financial statements and HR records you keep without an organization.",
+            "If you are the last active member of an organization, the organization is deleted with all its data: shared chats, HR records, financial statements and settings.",
+            "An active subscription is cancelled immediately, with no further charges. Access to paid features ends at once."
+          ]
+        },
+        {
+          "title": "4. What is kept, and for how long",
+          "items": [
+            "If your organization has other members: chats you shared with the organization, its HR records and financial statements stay with the organization, which continues to manage them. Your link to an employee card is removed.",
+            "Invoices and accounting documents in wFirma and invoices in the National e-Invoice System (KSeF) are kept in your own wFirma account and in the Ministry of Finance system, not by us. Deleting your account here does not change them.",
+            "Subscription payment records (payments and invoices processed by Stripe) are kept for 5 years from the end of the tax year, as required by tax and accounting law.",
+            "An anonymized record without your name or email address (a random identifier, billing customer number, referral history) so that billing and referral records stay consistent.",
+            "Security log entries keep only the action and its time; request contents, IP addresses and browser data are removed.",
+            "Messages in your Telegram chat with our bot are stored by Telegram; you can delete that chat in Telegram."
+          ]
+        },
+        {
+          "title": "5. Questions",
+          "items": [
+            "Write to perevertkinma@gmail.com. More about how we process data: Privacy Policy and the GDPR information notice."
+          ]
+        }
+      ],
+      "privacyLink": "Privacy Policy",
+      "rodoLink": "GDPR information notice"
+    },
+    "privacyPolicyLink": "How to delete your account"
   }
 }

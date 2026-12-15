@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useSubscription } from '@/hooks/useSubscription';
+import { usePlayApp } from '@/lib/play-app';
 import { useLocale } from '@/contexts/LocaleContext';
 import {
   Crown,
@@ -43,6 +44,7 @@ export function SubscriptionManagement() {
     toggleLLMPreference,
     cancel,
   } = useSubscription();
+  const playApp = usePlayApp();
 
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [isCanceling, setIsCanceling] = useState(false);
@@ -125,7 +127,7 @@ export function SubscriptionManagement() {
             </div>
           </div>
 
-          {isFree && (
+          {isFree && !playApp && (
             <Link
               href="/pricing"
               className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition-colors"
@@ -151,7 +153,7 @@ export function SubscriptionManagement() {
             </div>
           )}
 
-          {isPro && (
+          {isPro && !playApp && (
             <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
               <CreditCard className="w-5 h-5 text-gray-400" />
               <div>
@@ -259,8 +261,8 @@ export function SubscriptionManagement() {
         </div>
       )}
 
-      {/* Free Plan Info */}
-      {isFree && (
+      {/* Free Plan Info (no purchase CTAs in the Google Play app) */}
+      {isFree && !playApp && (
         <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl p-6">
           <h3 className="font-semibold text-blue-900 dark:text-blue-100 mb-2">
             {t.getMoreWithPro}
