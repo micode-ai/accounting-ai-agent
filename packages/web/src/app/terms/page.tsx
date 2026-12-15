@@ -36,7 +36,7 @@ export default function TermsPage() {
         const section = sections[key];
         if (!section) return null;
         return (
-          <section key={key}>
+          <section key={key} id={key} className="scroll-mt-24">
             <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">{section.title}</h2>
             <p className="text-gray-700 dark:text-gray-300 leading-relaxed">{section.content}</p>
           </section>

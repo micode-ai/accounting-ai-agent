@@ -152,6 +152,12 @@ export class AccountDeletionService {
       await tx.userPromptShortcut.deleteMany({ where: { userId } });
       await tx.customReminder.deleteMany({ where: { userId } });
       await tx.aiBudgetConnection.deleteMany({ where: { userId } }); // cascades accounts, mirror, dismissals
+      // Play alternative billing tokens (Google externalTransactionToken per checkout). A token whose first
+      // payment is not reported to Google yet stays until it is (the report job then deletes it); the
+      // PlayExternalTransaction rows are financial records and stay (tokenId is set null by the FK).
+      await tx.playAltBillingToken.deleteMany({
+        where: { userId, transactions: { none: { status: { not: 'reported' } } } },
+      });
 
       // KSeF rows are per user (token, certificates, sessions, statuses/UPO, local contractors).
       await tx.kSeFInvoiceStatus.deleteMany({ where: { userId } });

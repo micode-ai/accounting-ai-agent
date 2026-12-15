@@ -22,7 +22,8 @@ import { SharePrivateDataDialog } from './SharePrivateDataDialog';
 import { WfirmaWelcomeModal } from '@/components/onboarding/WfirmaWelcomeModal';
 import { markFirstLoginComplete } from '@/lib/api/auth';
 import { CurrentPlanBadge, UsageWidget } from '@/components/subscription';
-import { usePlayApp } from '@/lib/play-app';
+import { usePlayAltBilling } from '@/hooks/usePlayAltBilling';
+import { PlayCheckoutReturnNotice } from '@/components/subscription/PlayCheckoutReturnNotice';
 import { useSubscription } from '@/hooks/useSubscription';
 import { TTSProvider, useAutoSpeak, useTTS } from '@/contexts/TTSContext';
 import { AIMemoryPanel } from './AIMemoryPanel';
@@ -84,7 +85,7 @@ function ChatContainerInner() {
   const t = translations[locale].chat;
   const onboardingTranslations = translations[locale].onboarding;
   const { isPro, isLoading: isLoadingSubscription } = useSubscription();
-  const playApp = usePlayApp();
+  const { purchasesHidden } = usePlayAltBilling();
 
   // Auto-speak functionality for new AI messages
   const { triggerAutoSpeak, shouldAutoSpeak } = useAutoSpeak();
@@ -492,8 +493,11 @@ function ChatContainerInner() {
           t={{ ...translations[locale].aiBudget.share }}
         />
 
+        {/* Return from a Google Play alternative billing checkout */}
+        <PlayCheckoutReturnNotice />
+
         {/* Subscription Welcome Banner */}
-        {showSubscriptionWelcome && !isPro && !playApp && (
+        {showSubscriptionWelcome && !isPro && !purchasesHidden && (
           <div className="mx-4 mt-4 p-4 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-900/20 dark:to-purple-900/20 border border-blue-200 dark:border-blue-800 rounded-lg shadow-sm">
             <div className="flex items-start gap-3">
               <div className="flex-shrink-0 w-10 h-10 bg-blue-100 dark:bg-blue-900/50 rounded-full flex items-center justify-center">

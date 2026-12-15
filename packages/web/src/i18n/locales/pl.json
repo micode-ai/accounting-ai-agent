@@ -493,7 +493,7 @@
         },
         "complaints": {
           "title": "11. Tryb Reklamacyjny",
-          "content": "Reklamacje dotyczące Usługi można składać drogą elektroniczną na adres e-mail Administratora. Reklamacja powinna zawierać: imię i nazwisko lub nazwę, adres e-mail, opis problemu. Rozpatrzymy reklamację w terminie 14 dni roboczych od jej otrzymania, zgodnie z art. 7a Ustawy o prawach konsumenta (Dz.U. 2014 poz. 827 ze zm.)."
+          "content": "Reklamacje dotyczące Usługi można składać drogą elektroniczną na adres e-mail Administratora. Reklamacja powinna zawierać: imię i nazwisko lub nazwę, adres e-mail, opis problemu. Rozpatrzymy reklamację w terminie 14 dni roboczych od jej otrzymania, zgodnie z art. 7a Ustawy o prawach konsumenta (Dz.U. 2014 poz. 827 ze zm.). Ta sama procedura dotyczy sporów o płatności za plan Pro, w tym płatności, których nie autoryzowałeś (także dokonanych w aplikacji na Androida): napisz na adres e-mail Administratora, podając datę i kwotę płatności; płatności kartą obsługiwane przez Stripe możesz też zakwestionować u wydawcy karty."
         },
         "governingLaw": {
           "title": "12. Prawo Właściwe i Sąd Właściwy",
@@ -1277,7 +1277,20 @@
     },
     "playApp": {
       "purchasesUnavailableTitle": "Zakupy nie są dostępne w aplikacji",
-      "purchasesUnavailableDesc": "W tej wersji aplikacji nie można kupić subskrypcji. Twój obecny plan i limity działają tu bez zmian."
+      "purchasesUnavailableDesc": "W tej wersji aplikacji nie można kupić subskrypcji. Twój obecny plan i limity działają tu bez zmian.",
+      "altBillingErrors": {
+        "already_subscribed": "Masz już aktywną subskrypcję.",
+        "invalid_price": "Ten plan jest teraz niedostępny. Odśwież stronę i spróbuj ponownie.",
+        "unavailable": "Zakupy w aplikacji są chwilowo niedostępne. Spróbuj ponownie później.",
+        "failed": "Nie udało się rozpocząć płatności. Spróbuj ponownie za kilka minut lub skontaktuj się z pomocą techniczną."
+      },
+      "manageOnWeb": "Subskrypcją zarządzasz na eksiegowyai.pl",
+      "checkoutSuccessTitle": "Dziękujemy za płatność!",
+      "checkoutSuccessPending": "Aktywujemy Twój plan Pro. Zwykle trwa to kilka sekund.",
+      "checkoutSuccessActive": "Twój plan Pro jest aktywny.",
+      "checkoutSuccessDelayed": "Płatność otrzymana. Plan wkrótce się zaktualizuje; jeśli nie, otwórz aplikację ponownie za kilka minut.",
+      "checkoutCancel": "Płatność została anulowana. Nie pobraliśmy żadnej opłaty.",
+      "dismiss": "Zamknij"
     },
     "upgrade": {
       "apiKeyRequired": "Wymagany klucz API",

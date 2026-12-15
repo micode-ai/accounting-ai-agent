@@ -19,7 +19,8 @@ import { usePlanSelection } from '@/hooks/usePlanSelection';
 import { useReferralCode } from '@/hooks/useReferralCode';
 import { useLLMProviderSelector } from '@/hooks/useLLMProviderSelector';
 import { cn } from '@/lib/utils';
-import { isPlayApp, usePlayApp } from '@/lib/play-app';
+import { isPlayApp } from '@/lib/play-app';
+import { usePlayAltBilling } from '@/hooks/usePlayAltBilling';
 import { LegalModal } from '@/components/legal/LegalModal';
 
 
@@ -51,7 +52,7 @@ export function RegistrationForm() {
   });
 
   const { selectedLocale, handleLocaleChange, t, legalLinks, tReferral } = useRegistrationLocale(setValue);
-  const playApp = usePlayApp();
+  const { available: playAltBilling, purchasesHidden } = usePlayAltBilling();
   const { subscribeToPro, billingPeriod, selectFreePlan, selectProPlan, selectMonthly, selectYearly } = usePlanSelection(watch, setValue);
   const { referrerName } = useReferralCode(setValue);
   const { availableModels, isLoadingModels, llmProvider } = useLLMProviderSelector(watch);
@@ -95,10 +96,13 @@ export function RegistrationForm() {
         }
 
         setTimeout(() => {
-          // The Google Play app sells nothing: never start a Stripe checkout there.
+          const billingParam = data.billingPeriod || 'monthly';
+          // Never start a Stripe checkout in the Google Play app. With alternative
+          // billing the user confirms on /pricing (the native flow needs a tap).
           if (data.subscribeToPro && !isPlayApp()) {
-            const billingParam = data.billingPeriod || 'monthly';
             router.push(`/pricing?autoCheckout=true&billingPeriod=${billingParam}`);
+          } else if (data.subscribeToPro && playAltBilling) {
+            router.push(`/pricing?billingPeriod=${billingParam}`);
           } else {
             router.push('/chat');
           }
@@ -341,8 +345,8 @@ export function RegistrationForm() {
           )}
         </div>
 
-        {/* Subscription Plan Selection (hidden in the Google Play app) */}
-        <div className="border-t border-gray-200 dark:border-gray-700 pt-5 mt-5" hidden={playApp}>
+        {/* Subscription Plan Selection (hidden in the Play app without alternative billing) */}
+        <div className="border-t border-gray-200 dark:border-gray-700 pt-5 mt-5" hidden={purchasesHidden}>
           <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-4">
             {t.choosePlan}
           </h3>

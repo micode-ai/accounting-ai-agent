@@ -240,6 +240,8 @@ model User {
   aiBudgetConnection   AiBudgetConnection?
   pushSubscriptions    PushSubscription[]
   customReminders      CustomReminder[]
+  playAltBillingTokens     PlayAltBillingToken[]
+  playExternalTransactions PlayExternalTransaction[]
 
   @@index([email])
   @@index([googleId])
@@ -1151,4 +1153,76 @@ model HrImport {
   @@index([organizationId, createdAt])
   @@index([userId, createdAt])
   @@map("hr_imports")
+}
+
+// ============================================
+// GOOGLE PLAY ALTERNATIVE BILLING (EEA) — docs/GOOGLE_PLAY_ALT_BILLING.md
+// ============================================
+
+/// One row per Play-app checkout attempt: the Play externalTransactionToken used for the first report.
+/// Deleted with the user (account deletion purges it explicitly; the User row is only anonymized).
+model PlayAltBillingToken {
+  id                       String    @id @default(uuid()) @db.Uuid
+  userId                   String    @db.Uuid
+  externalTransactionToken String    @db.Text
+  priceId                  String
+  stripeCheckoutSessionId  String?   @unique
+  stripeSubscriptionId     String?   @unique
+  createdAt                DateTime  @default(now())
+  usedAt                   DateTime?
+
+  user         User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions PlayExternalTransaction[]
+
+  @@index([userId])
+  @@map("play_alt_billing_tokens")
+}
+
+enum PlayExternalTransactionKind {
+  initial
+  renewal
+  refund
+}
+
+enum PlayExternalTransactionStatus {
+  pending
+  reported
+  failed
+}
+
+/// One row per transaction reported to Google (initial payment, renewal, refund). Financial record:
+/// kept when the user is deleted (userId / tokenId set null). Amounts in minor units (grosze).
+model PlayExternalTransaction {
+  id                            String                        @id @default(uuid()) @db.Uuid
+  userId                        String?                       @db.Uuid
+  tokenId                       String?                       @db.Uuid
+  kind                          PlayExternalTransactionKind
+  /// inv_<stripeInvoiceId> for payments, rf_<stripeRefundId> for refunds (webhook retries stay idempotent)
+  externalTransactionId         String                        @unique
+  initialExternalTransactionId  String?
+  refundedExternalTransactionId String?
+  stripeSubscriptionId          String?
+  stripeInvoiceId               String?
+  stripeRefundId                String?
+  /// refund rows only: true = Stripe refunded the whole charge (reported as fullRefund)
+  fullRefund                    Boolean?
+  preTaxMinor                   Int
+  taxMinor                      Int
+  currency                      String                        @db.VarChar(3)
+  regionCode                    String                        @db.VarChar(2)
+  transactionTime               DateTime
+  status                        PlayExternalTransactionStatus @default(pending)
+  attempts                      Int                           @default(0)
+  lastError                     String?
+  reportedAt                    DateTime?
+  createdAt                     DateTime                      @default(now())
+  updatedAt                     DateTime                      @updatedAt
+
+  user  User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  token PlayAltBillingToken? @relation(fields: [tokenId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([stripeSubscriptionId])
+  @@index([stripeInvoiceId])
+  @@map("play_external_transactions")
 }

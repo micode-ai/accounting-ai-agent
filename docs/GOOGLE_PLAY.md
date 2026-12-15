@@ -31,6 +31,11 @@ colours, package settings, native code).
   `CurrentPlanBadge`, the chat welcome banner) and the plan choice at
   registration. `useSubscription` also refuses checkout/portal in the Play app.
   Cancelling an existing subscription is still possible.
+  Exception: app builds with the alternative billing bridge (versionCode 2+,
+  start URL `billing=alt1`) show the purchase UI again when
+  `GET /api/billing/play-alt/status` is enabled; checkout then goes through the
+  native bridge, never straight to Stripe, and the billing portal stays hidden.
+  See [GOOGLE_PLAY_ALT_BILLING.md](GOOGLE_PLAY_ALT_BILLING.md).
 - **Account deletion:** in-app (profile) and public page `/delete-account`
   (Play requires both). See `docs/ACCOUNT_DELETION.md`.
 

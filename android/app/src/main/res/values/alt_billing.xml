@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Transparent: Google's alternative billing dialog shows over the web app. -->
+    <style name="AltBillingTheme" parent="@android:style/Theme.Translucent.NoTitleBar" />
+
+    <string name="altBillingInvalidLink">This payment link is not valid. Try again from the app.</string>
+    <string name="altBillingUnavailable">Payments are not available on this device right now. You can subscribe at eksiegowyai.pl.</string>
+    <string name="altBillingExpired">The payment session has expired. Tap Subscribe again.</string>
+    <string name="altBillingFailed">Could not start the payment. Check your connection and try again.</string>
+</resources>

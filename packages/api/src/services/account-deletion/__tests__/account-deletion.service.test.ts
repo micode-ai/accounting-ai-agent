@@ -18,6 +18,7 @@ function makePrisma() {
     userPromptShortcut: { deleteMany: del() },
     customReminder: { deleteMany: del() },
     aiBudgetConnection: { deleteMany: del(), findUnique: jest.fn().mockResolvedValue(null) },
+    playAltBillingToken: { deleteMany: del() },
     kSeFInvoiceStatus: { deleteMany: del() },
     kSeFSession: { deleteMany: del() },
     kSeFCertificate: { deleteMany: del() },

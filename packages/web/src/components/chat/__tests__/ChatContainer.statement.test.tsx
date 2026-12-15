@@ -48,6 +48,8 @@ jest.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: jest.fn() }),
 }));
 jest.mock('@/lib/api/auth', () => ({ markFirstLoginComplete: jest.fn() }));
+jest.mock('@/hooks/usePlayAltBilling', () => ({ usePlayAltBilling: () => ({ purchasesHidden: false }) }));
+jest.mock('@/components/subscription/PlayCheckoutReturnNotice', () => ({ PlayCheckoutReturnNotice: () => null }));
 jest.mock('next/link', () => ({ __esModule: true, default: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
 jest.mock('@/components/ui/app-version', () => ({ AppVersion: () => null }));
 jest.mock('@/components/subscription', () => ({ CurrentPlanBadge: () => null, UsageWidget: () => null }));

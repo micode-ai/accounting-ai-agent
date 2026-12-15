@@ -39,6 +39,8 @@ import remindersRoutes from './routes/reminders.routes';
 import promptShortcutRoutes from './routes/prompt-shortcut.routes';
 import orgPromptShortcutRoutes from './routes/org-prompt-shortcut.routes';
 import aiBudgetRoutes from './routes/ai-budget.routes';
+import playBillingRoutes from './routes/play-billing.routes';
+import { playAltBillingJob } from './services/play-billing/play-alt-billing.instance';
 import { aiBudget } from './services/ai-budget/ai-budget.instance';
 import { AiBudgetSyncJob } from './services/ai-budget/ai-budget-sync.job';
 import { reminderPaymentSync } from './services/reminders/reminder-payment-sync.instance';
@@ -132,6 +134,9 @@ app.use('/api/admin', adminRoutes);
 // Subscription routes
 app.use('/api/subscription', subscriptionRoutes);
 
+// Google Play alternative billing (EEA): Stripe checkout for the Play app
+app.use('/api/billing/play-alt', playBillingRoutes);
+
 // TTS routes (text-to-speech)
 app.use('/api/tts', ttsRoutes);
 
@@ -206,6 +211,9 @@ const server = app.listen(PORT, async () => {
   // AI Budget: 15-minute mirror sync + 30-day reconnect cleanup (only when the integration is configured)
   aiBudgetSyncJob?.start();
 
+  // Google Play alternative billing: 10-minute retry of external-transaction reports (only with Google credentials)
+  playAltBillingJob?.start();
+
   // Start Telegram chatbot
   if (telegramBotService.isInitialized()) {
     const webhookUrl = process.env.TELEGRAM_WEBHOOK_URL;
@@ -234,6 +242,7 @@ const shutdown = () => {
   healthMonitorService.stop();
   taxDeadlineReminderService.stop();
   aiBudgetSyncJob?.stop();
+  playAltBillingJob?.stop();
   telegramBotService.stop();
   server.close(() => {
     logger.info('Server closed');
