@@ -41,6 +41,8 @@ interface UseSubscriptionReturn {
   checkout: (priceId: string) => void;
   openBillingPortal: () => void;
   cancel: () => void;
+  /** Same as cancel, but resolves/rejects with the request (for awaiting UIs). */
+  cancelAsync: () => Promise<void>;
   toggleLLMPreference: (useOwnKey: boolean) => void;
   refetch: () => void;
 }
@@ -86,7 +88,8 @@ export function useSubscription(options?: UseSubscriptionOptions): UseSubscripti
   // Checkout mutation
   const checkoutMutation = useMutation({
     mutationFn: (priceId: string) => {
-      // Defence in depth: the Google Play app must never open Stripe checkout.
+      // Defence in depth: the Google Play app must never open Stripe checkout
+      // directly. Its purchases go through usePlayAltBilling (native bridge).
       if (isPlayApp()) throw new Error('purchases_unavailable_in_play_app');
       return createCheckoutSession(priceId);
     },
@@ -157,6 +160,7 @@ export function useSubscription(options?: UseSubscriptionOptions): UseSubscripti
     checkout: checkoutMutation.mutate,
     openBillingPortal: portalMutation.mutate,
     cancel: cancelMutation.mutate,
+    cancelAsync: cancelMutation.mutateAsync,
     toggleLLMPreference: llmPreferenceMutation.mutate,
     refetch,
   };

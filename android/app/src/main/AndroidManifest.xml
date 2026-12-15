@@ -24,6 +24,8 @@
 
     
         <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- AltBillingActivity talks to our backend directly. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     
 
     
@@ -157,6 +159,22 @@
             
 
             
+        </activity>
+
+        <!-- Alternative billing (EEA) bridge, opened by the web app with
+             intent://alt-billing?nonce=...#Intent;scheme=eksiegowyai;package=pl.eksiegowyai.twa;end
+             See docs/GOOGLE_PLAY_ALT_BILLING.md. -->
+        <activity android:name=".AltBillingActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:theme="@style/AltBillingTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="eksiegowyai" android:host="alt-billing"/>
+            </intent-filter>
         </activity>
 
         <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" />

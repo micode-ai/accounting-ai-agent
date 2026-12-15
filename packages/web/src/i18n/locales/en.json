@@ -1277,7 +1277,20 @@
     },
     "playApp": {
       "purchasesUnavailableTitle": "Purchases are not available in the app",
-      "purchasesUnavailableDesc": "Subscriptions cannot be bought in this version of the app. Your current plan and limits work here as usual."
+      "purchasesUnavailableDesc": "Subscriptions cannot be bought in this version of the app. Your current plan and limits work here as usual.",
+      "altBillingErrors": {
+        "already_subscribed": "You already have an active subscription.",
+        "invalid_price": "This plan is not available right now. Please refresh the page and try again.",
+        "unavailable": "Purchases in the app are temporarily unavailable. Please try again later.",
+        "failed": "We couldn't start the payment. Please try again in a few minutes or contact support."
+      },
+      "manageOnWeb": "Manage your subscription at eksiegowyai.pl",
+      "checkoutSuccessTitle": "Thank you for your payment!",
+      "checkoutSuccessPending": "We are activating your Pro plan. This usually takes a few seconds.",
+      "checkoutSuccessActive": "Your Pro plan is active.",
+      "checkoutSuccessDelayed": "Payment received. Your plan will update shortly; if it does not, reopen the app in a few minutes.",
+      "checkoutCancel": "Payment was cancelled. You have not been charged.",
+      "dismiss": "Dismiss"
     },
     "upgrade": {
       "apiKeyRequired": "API Key Required",

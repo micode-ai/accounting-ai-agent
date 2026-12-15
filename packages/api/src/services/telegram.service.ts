@@ -64,6 +64,14 @@ export class TelegramNotificationService {
     this.sendMessage(text).catch(() => {});
   }
 
+  /** Google Play alternative billing reporting problem. `lines` must hold ids/counts only (no emails, tokens, amounts). */
+  notifyPlayBillingAlert(lines: string[]): void {
+    const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const text = `<b>Google Play billing reporting alert (eKsiegowyAi.pl)</b>\n` + lines.map(escape).join('\n');
+
+    this.sendMessage(text).catch(() => {});
+  }
+
   async notifyHealthAlert(prev: string, next: string, snap: HealthSnapshot): Promise<void> {
     const failedChecks = Object.entries(snap.checks)
       .filter(([, c]) => !c.ok)

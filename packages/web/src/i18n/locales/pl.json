@@ -1277,7 +1277,20 @@
     },
     "playApp": {
       "purchasesUnavailableTitle": "Zakupy nie są dostępne w aplikacji",
-      "purchasesUnavailableDesc": "W tej wersji aplikacji nie można kupić subskrypcji. Twój obecny plan i limity działają tu bez zmian."
+      "purchasesUnavailableDesc": "W tej wersji aplikacji nie można kupić subskrypcji. Twój obecny plan i limity działają tu bez zmian.",
+      "altBillingErrors": {
+        "already_subscribed": "Masz już aktywną subskrypcję.",
+        "invalid_price": "Ten plan jest teraz niedostępny. Odśwież stronę i spróbuj ponownie.",
+        "unavailable": "Zakupy w aplikacji są chwilowo niedostępne. Spróbuj ponownie później.",
+        "failed": "Nie udało się rozpocząć płatności. Spróbuj ponownie za kilka minut lub skontaktuj się z pomocą techniczną."
+      },
+      "manageOnWeb": "Subskrypcją zarządzasz na eksiegowyai.pl",
+      "checkoutSuccessTitle": "Dziękujemy za płatność!",
+      "checkoutSuccessPending": "Aktywujemy Twój plan Pro. Zwykle trwa to kilka sekund.",
+      "checkoutSuccessActive": "Twój plan Pro jest aktywny.",
+      "checkoutSuccessDelayed": "Płatność otrzymana. Plan wkrótce się zaktualizuje; jeśli nie, otwórz aplikację ponownie za kilka minut.",
+      "checkoutCancel": "Płatność została anulowana. Nie pobraliśmy żadnej opłaty.",
+      "dismiss": "Zamknij"
     },
     "upgrade": {
       "apiKeyRequired": "Wymagany klucz API",

@@ -3,7 +3,7 @@
 import { X, Crown, Key, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { useLocale } from '@/contexts/LocaleContext';
-import { usePlayApp } from '@/lib/play-app';
+import { usePlayAltBilling } from '@/hooks/usePlayAltBilling';
 import enTranslations from '@/i18n/locales/en.json';
 import plTranslations from '@/i18n/locales/pl.json';
 import ruTranslations from '@/i18n/locales/ru.json';
@@ -24,7 +24,7 @@ export function UpgradeModal({ isOpen, onClose, reason }: UpgradeModalProps) {
   const { locale } = useLocale();
   const t = translations[locale].subscription.upgrade;
   const tSub = translations[locale].subscription;
-  const playApp = usePlayApp();
+  const { purchasesHidden } = usePlayAltBilling();
 
   if (!isOpen) return null;
 
@@ -73,9 +73,9 @@ export function UpgradeModal({ isOpen, onClose, reason }: UpgradeModalProps) {
   };
 
   const content = getContent();
-  // The Google Play app sells nothing: hide actions that lead to /pricing.
+  // A Play app without alternative billing sells nothing: hide actions that lead to /pricing.
   const actions = [content.primaryAction, content.secondaryAction].filter(
-    (a) => !(playApp && a.href === '/pricing'),
+    (a) => !(purchasesHidden && a.href === '/pricing'),
   );
   const [primaryAction, secondaryAction] = actions;
 

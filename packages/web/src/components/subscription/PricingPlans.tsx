@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useSubscription } from '@/hooks/useSubscription';
-import { usePlayApp } from '@/lib/play-app';
+import { usePlayAltBilling } from '@/hooks/usePlayAltBilling';
+import { PlayCheckoutReturnNotice } from './PlayCheckoutReturnNotice';
 import { useLocale } from '@/contexts/LocaleContext';
 import { Check, Loader2, Zap, Crown } from 'lucide-react';
 import Link from 'next/link';
@@ -33,7 +34,11 @@ export function PricingPlans({ showHeader = true, isPublic = false }: PricingPla
       skipSubscription: isPublic,
     });
   const searchParams = useSearchParams();
-  const playApp = usePlayApp();
+  // Google Play app: purchases only through the native alternative billing
+  // bridge, never through direct Stripe checkout (docs/GOOGLE_PLAY_ALT_BILLING.md).
+  const playAlt = usePlayAltBilling();
+  const { playApp, startCheckout: startPlayCheckout } = playAlt;
+  const checkingOut = playApp ? playAlt.pending : isCheckingOut;
 
   // Get Pro plan data
   const proPlan = plans?.find((p) => p.id === 'pro');
@@ -44,20 +49,20 @@ export function PricingPlans({ showHeader = true, isPublic = false }: PricingPla
     return billingInterval === 'yearly' ? proPlan.priceYearly : proPlan.priceMonthly;
   };
 
-  // Get price ID based on interval
-  const getProPriceId = () => {
-    // These should match your Stripe Price IDs from environment
-    return billingInterval === 'yearly'
+  // Price ID for the interval; must match the Stripe Price IDs (same on web and in the Play app)
+  const proPriceId =
+    billingInterval === 'yearly'
       ? process.env.NEXT_PUBLIC_STRIPE_PRICE_PRO_YEARLY
       : process.env.NEXT_PUBLIC_STRIPE_PRICE_PRO_MONTHLY;
-  };
 
-  const handleUpgrade = () => {
-    const priceId = getProPriceId();
-    if (priceId) {
-      checkout(priceId);
+  const handleUpgrade = useCallback(() => {
+    if (!proPriceId) return;
+    if (playApp) {
+      startPlayCheckout(proPriceId);
+    } else {
+      checkout(proPriceId);
     }
-  };
+  }, [proPriceId, playApp, startPlayCheckout, checkout]);
 
   // Read billing period from URL (for auto-checkout from registration)
   useEffect(() => {
@@ -67,7 +72,8 @@ export function PricingPlans({ showHeader = true, isPublic = false }: PricingPla
     }
   }, [searchParams]);
 
-  // Auto-checkout if coming from registration (skip for public pages)
+  // Auto-checkout if coming from registration (skip for public pages). Never in
+  // the Play app: opening the native billing activity needs a user tap.
   useEffect(() => {
     if (isPublic || playApp) return;
     const autoCheckout = searchParams.get('autoCheckout');
@@ -79,7 +85,7 @@ export function PricingPlans({ showHeader = true, isPublic = false }: PricingPla
       return () => clearTimeout(timer);
     }
     return undefined;
-  }, [searchParams, isPro, isCheckingOut, isLoading, billingInterval, handleUpgrade, isPublic, playApp]);
+  }, [searchParams, isPro, isCheckingOut, isLoading, handleUpgrade, isPublic, playApp]);
 
   // Format price for display
   const formatPrice = (cents: number) => {
@@ -90,10 +96,20 @@ export function PricingPlans({ showHeader = true, isPublic = false }: PricingPla
     }).format(cents / 100);
   };
 
-  // Google Play app: no prices and no checkout (Play payments policy).
-  if (playApp) {
+  // Google Play app without alternative billing: no prices and no checkout
+  // (Play payments policy).
+  if (playAlt.isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+      </div>
+    );
+  }
+
+  if (playAlt.purchasesHidden) {
     return (
       <div className="py-12 px-4 sm:px-6 lg:px-8">
+        <PlayCheckoutReturnNotice className="max-w-3xl mx-auto mb-8" />
         <div className="max-w-md mx-auto text-center bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6">
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
             {t?.playApp?.purchasesUnavailableTitle}
@@ -116,6 +132,7 @@ export function PricingPlans({ showHeader = true, isPublic = false }: PricingPla
 
   return (
     <div className="py-12 px-4 sm:px-6 lg:px-8">
+      <PlayCheckoutReturnNotice className="max-w-3xl mx-auto mb-8" />
       {showHeader && (
         <div className="text-center mb-12">
           <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-4">
@@ -255,10 +272,10 @@ export function PricingPlans({ showHeader = true, isPublic = false }: PricingPla
           ) : (
             <button
               onClick={handleUpgrade}
-              disabled={isCheckingOut || !getProPriceId()}
+              disabled={checkingOut || !proPriceId}
               className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white text-center rounded-lg font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
-              {isCheckingOut ? (
+              {checkingOut ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
                   {t?.processing}
@@ -269,11 +286,19 @@ export function PricingPlans({ showHeader = true, isPublic = false }: PricingPla
             </button>
           )}
 
-          {checkoutError && !isCheckingOut && (
-            <p role="alert" className="mt-3 text-sm text-center text-red-600 dark:text-red-400">
-              {t?.checkoutError}
-            </p>
-          )}
+          {playApp
+            ? playAlt.error &&
+              !checkingOut && (
+                <p role="alert" className="mt-3 text-sm text-center text-red-600 dark:text-red-400">
+                  {playAlt.error}
+                </p>
+              )
+            : checkoutError &&
+              !checkingOut && (
+                <p role="alert" className="mt-3 text-sm text-center text-red-600 dark:text-red-400">
+                  {t?.checkoutError}
+                </p>
+              )}
 
           <ul className="mt-8 space-y-4">
             <PlanFeature text={t?.features?.includedCredits} highlighted />

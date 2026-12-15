@@ -55,6 +55,9 @@ the service writes its own entry `user.account.selfDelete` with only the user id
 - The User row itself (anonymized): FK integrity for referrals, audit entries, org-shared rows and billing.
 - `stripeCustomerId`: links Stripe payment history/invoices, which must be kept 5 years from the end of the tax year.
   No personal data stays on our side for it; the Stripe customer object is managed in Stripe.
+- `PlayExternalTransaction` rows (Play alternative billing reports to Google): financial records, kept; they hold
+  no personal data beyond the user id and amounts. `PlayAltBillingToken` rows are deleted with the user unless a
+  transaction still has to be reported with that token; the report job deletes them once it is reported.
 - Org data when the org still has other active members (shared chats, org HR, statements, reminder state).
 - wFirma documents and KSeF invoices live in the user's own wFirma account and the MF system, not with us.
 

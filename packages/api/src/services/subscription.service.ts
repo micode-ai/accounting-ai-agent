@@ -39,6 +39,21 @@ const RESOURCE_CONFIGS: Record<ResourceType, ResourceConfig> = {
   },
 };
 
+/**
+ * Only the API-configured Pro prices may be checked out — the price ID comes from the client, so
+ * anything else (e.g. a cheaper price) is rejected. Throws 'Stripe prices are not configured' /
+ * 'Invalid price ID'.
+ */
+export function assertCheckoutPriceAllowed(priceId: string): void {
+  const allowedPriceIds = Object.values(STRIPE_CONFIG.prices).filter(Boolean);
+  if (allowedPriceIds.length === 0) {
+    throw new Error('Stripe prices are not configured');
+  }
+  if (!allowedPriceIds.includes(priceId)) {
+    throw new Error('Invalid price ID');
+  }
+}
+
 export class SubscriptionService {
   constructor(
     private readonly prisma: PrismaClient,
@@ -126,19 +141,28 @@ export class SubscriptionService {
     userId: string,
     request: CreateCheckoutRequest
   ): Promise<CheckoutSessionResponse> {
+    const baseUrl = process.env.FRONTEND_URL || 'http://localhost:3001';
+    return this.createSubscriptionCheckout(userId, {
+      priceId: request.priceId,
+      successUrl: sameOriginUrl(request.successUrl, baseUrl) ?? `${baseUrl}${STRIPE_CONFIG.defaultSuccessUrl}`,
+      cancelUrl: sameOriginUrl(request.cancelUrl, baseUrl) ?? `${baseUrl}${STRIPE_CONFIG.defaultCancelUrl}`,
+    });
+  }
+
+  /**
+   * Shared Checkout builder (web checkout and the Play-app alternative billing checkout): price
+   * allow-list, Stripe customer, personal / referral coupon. `metadata` is added to both the session
+   * and the subscription, next to `userId`.
+   */
+  async createSubscriptionCheckout(
+    userId: string,
+    options: { priceId: string; successUrl: string; cancelUrl: string; metadata?: Record<string, string> }
+  ): Promise<CheckoutSessionResponse> {
     if (!isStripeConfigured()) {
       throw new Error('Stripe is not configured');
     }
 
-    // Only the API-configured Pro prices may be checked out — the price ID comes
-    // from the client, so anything else (e.g. a cheaper price) is rejected.
-    const allowedPriceIds = Object.values(STRIPE_CONFIG.prices).filter(Boolean);
-    if (allowedPriceIds.length === 0) {
-      throw new Error('Stripe prices are not configured');
-    }
-    if (!allowedPriceIds.includes(request.priceId)) {
-      throw new Error('Invalid price ID');
-    }
+    assertCheckoutPriceAllowed(options.priceId);
 
     const stripe = getStripeClient();
     const user = await this.prisma.user.findUnique({
@@ -172,19 +196,18 @@ export class SubscriptionService {
       customerCoupon ?? (user.referredByCode ? 'first_month_referral' : undefined);
     const discounts = coupon ? [{ coupon }] : undefined;
 
-    // Determine base URL
-    const baseUrl = process.env.FRONTEND_URL || 'http://localhost:3001';
+    const metadata = { ...options.metadata, userId };
 
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       mode: 'subscription',
-      line_items: [{ price: request.priceId, quantity: 1 }],
-      success_url: request.successUrl || `${baseUrl}${STRIPE_CONFIG.defaultSuccessUrl}`,
-      cancel_url: request.cancelUrl || `${baseUrl}${STRIPE_CONFIG.defaultCancelUrl}`,
-      metadata: { userId },
+      line_items: [{ price: options.priceId, quantity: 1 }],
+      success_url: options.successUrl,
+      cancel_url: options.cancelUrl,
+      metadata,
       ...(discounts ? { discounts } : {}),
       subscription_data: {
-        metadata: { userId },
+        metadata,
       },
     });
 
@@ -745,5 +768,19 @@ export class SubscriptionService {
       where: { id: userId },
       data: { useOwnLLMKey: useOwn },
     });
+  }
+}
+
+/**
+ * Client-supplied Checkout return URL, accepted only on our own frontend origin
+ * so Stripe can never be used to redirect users to another site.
+ */
+export function sameOriginUrl(candidate: string | undefined, baseUrl: string): string | undefined {
+  if (!candidate) return undefined;
+  try {
+    const url = new URL(candidate);
+    return url.origin === new URL(baseUrl).origin ? url.toString() : undefined;
+  } catch {
+    return undefined;
   }
 }
