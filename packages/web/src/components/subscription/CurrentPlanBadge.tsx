@@ -1,6 +1,7 @@
 'use client';
 
 import { useSubscription } from '@/hooks/useSubscription';
+import { usePlayApp } from '@/lib/play-app';
 import { useLocale } from '@/contexts/LocaleContext';
 import { Crown, Zap } from 'lucide-react';
 import Link from 'next/link';
@@ -23,6 +24,7 @@ export function CurrentPlanBadge({ showUpgradeLink = true, className = '' }: Cur
   const { locale } = useLocale();
   const t = translations[locale].subscription.badge;
   const { subscription, isPro, isLoading } = useSubscription();
+  const playApp = usePlayApp();
 
   if (isLoading || !subscription) {
     return null;
@@ -41,7 +43,7 @@ export function CurrentPlanBadge({ showUpgradeLink = true, className = '' }: Cur
         {isPro ? t.pro : t.free}
       </div>
 
-      {!isPro && showUpgradeLink && (
+      {!isPro && showUpgradeLink && !playApp && (
         <Link
           href="/pricing"
           className="text-xs text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 font-medium"

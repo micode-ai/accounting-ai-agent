@@ -70,6 +70,7 @@ routes/      → controllers/      → services/      → Prisma/Redis
 - **AiBudget\*** (`services/ai-budget/`) - AI Budget Assistant integration: OAuth+PKCE connection (`AiBudgetOAuthService`, `AiBudgetTokenManager` with refresh lock), account labels (`AiBudgetAccountsService`), company-only mirror sync (`AiBudgetSyncService` + 15-min job), live encrypted <=300 s reads for other accounts (`AiBudgetLiveService`), reconciliation against wFirma, chat tools (`AiBudgetChatFactory`). See `docs/AI_BUDGET_INTEGRATION.md`
 - **FinancialStatementService** (`services/financial-statements/`) - Upload of e-sprawozdanie finansowe XML (micro-entity `JednostkaMikro` only for now; mała/inna are rejected with `unsupported_format`) and of the wFirma interim RZiS XLSX (`interim-rzis-parser.ts`, stored with `kind = interim`; any period is stored, `get_current_result` uses the year-to-date rows): `statement-parser.ts` (safe XML parse, line tree, key metrics, zł normalization), per-scope (organization/user) storage in `FinancialStatement` keyed by NIP + period, prior-year consistency warnings; REST in `routes/financial-statement.routes.ts` (`/api/financial-statements`), read-only AI tools in `ai-chat/tools/financial-statement.tools.ts` (`list_/get_/compare_financial_statements`, `get_current_result`). See `docs/FINANCIAL_STATEMENTS.md`
 - **YearResultService** (`services/year-result/`) - Answers "how much did I earn this year" from the best available source, stopping at the first with data: interim RZiS → wFirma KPiR → wFirma documents (net sales − booked expenses) → own data (our KSeF invoices + AI Budget company-account expenses) → ask the user; each level fails soft. "wFirma connected" = the user's own credentials (the factory otherwise falls back to the env default account). AI tool `estimate_year_result` labels source and confidence. `SalaryCostsService` (same folder) answers salary / board-remuneration (uchwała) questions: interim RZiS line B.III → HR module payroll → KPiR salaries (HR first for board remuneration); AI tool `get_salary_costs`
+- **AccountDeletionService** (`services/account-deletion/`) - Self-service account deletion (`DELETE /api/users/me`, Google Play requirement): typed email (+ password) confirmation, 409 `org_admin_has_members` for a sole admin with members, Stripe subscription cancelled first (502 aborts with nothing deleted), purge of personal data, anonymized User row (`deletedAt` set; auth middleware/refresh/login reject it); the last active member takes the organization with them; public page `/delete-account`. See `docs/ACCOUNT_DELETION.md`
 - **TaxCalendarService** - Polish statutory tax deadlines (VAT, CIT, PIT, ZUS, PCC, dividends) with weekend/holiday shifting
 
 ### Frontend Structure (packages/web/src/)
@@ -98,6 +99,7 @@ Web requires `.env.local` with: NEXT_PUBLIC_API_URL
 
 ## Key Patterns
 
+- Google Play app = Trusted Web Activity in `android/` (package `pl.eksiegowyai.twa`, opens `/chat?source=twa`); `/.well-known/assetlinks.json` from runtime env `ANDROID_TWA_SHA256_FINGERPRINTS`; `usePlayApp()` (`lib/play-app.ts`, sessionStorage flag, never localStorage since TWA shares Chrome storage) hides every price/checkout/billing-portal/upgrade CTA in the Play app until EEA alternative billing is integrated; upload keystore never in git. See `docs/GOOGLE_PLAY.md`
 - PWA: `public/sw.js` is non-caching (only `/offline.html` fallback for navigations + push/notificationclick handlers); registered in production only; notification permission is requested only on an explicit user click (`usePushNotifications`), never on load
 - Receipt card status machine: `pending → added | cancelled | expired`; transitions are guarded (only from `pending`, otherwise 409 `not_pending`) so terminal states are never overwritten and double taps cannot create duplicate expenses
 - Singleton services via `*.instance.ts` files
@@ -124,7 +126,7 @@ Web requires `.env.local` with: NEXT_PUBLIC_API_URL
 ## Documentation
 
 Detailed docs in `packages/api/docs/` (API.md, ARCHITECTURE.md, AUTH_API.md)
-Feature docs: `docs/ORGANIZATIONS_AND_SHARING.md`, `docs/WFIRMA_INTEGRATION.md`, `docs/AI_BUDGET_INTEGRATION.md`, `docs/STRIPE_SETUP.md`, `docs/REFERRAL_PROGRAM.md`, `docs/PWA_AND_PUSH.md`, `docs/FINANCIAL_STATEMENTS.md`
+Feature docs: `docs/ORGANIZATIONS_AND_SHARING.md`, `docs/WFIRMA_INTEGRATION.md`, `docs/AI_BUDGET_INTEGRATION.md`, `docs/STRIPE_SETUP.md`, `docs/REFERRAL_PROGRAM.md`, `docs/PWA_AND_PUSH.md`, `docs/FINANCIAL_STATEMENTS.md`, `docs/GOOGLE_PLAY.md`
 Service docs: `packages/api/src/services/README.wfirma.md`, `README.cache.md`, `README.tts.md`
 
 ## Claude Code Subagents
