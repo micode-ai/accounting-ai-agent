@@ -493,7 +493,7 @@
         },
         "complaints": {
           "title": "11. Complaints Procedure",
-          "content": "Complaints regarding the Service may be submitted electronically to the Administrator's e-mail address. A complaint should include: name or company name, e-mail address, description of the issue. We will process complaints within 14 business days of receipt, in accordance with applicable Polish consumer protection law."
+          "content": "Complaints regarding the Service may be submitted electronically to the Administrator's e-mail address. A complaint should include: name or company name, e-mail address, description of the issue. We will process complaints within 14 business days of receipt, in accordance with applicable Polish consumer protection law. The same procedure applies to disputes over payments for the Pro plan, including payments you did not authorize (also when bought in the Android app): write to the Administrator's e-mail address with the payment date and amount; card payments processed by Stripe can also be disputed with your card issuer."
         },
         "governingLaw": {
           "title": "12. Governing Law and Jurisdiction",
