@@ -282,6 +282,25 @@ export class SubscriptionService {
   }
 
   /**
+   * Cancel a subscription immediately (account deletion): no further charges, no period-end grace.
+   * An already cancelled / unknown subscription counts as cancelled; any other failure throws.
+   */
+  async cancelSubscriptionImmediately(subscriptionId: string): Promise<void> {
+    if (!isStripeConfigured()) {
+      throw new Error('Stripe is not configured');
+    }
+    const stripe = getStripeClient();
+    try {
+      const existing = await stripe.subscriptions.retrieve(subscriptionId);
+      if (existing.status === 'canceled' || existing.status === 'incomplete_expired') return;
+      await stripe.subscriptions.cancel(subscriptionId);
+    } catch (error) {
+      if ((error as { code?: string })?.code === 'resource_missing') return;
+      throw error;
+    }
+  }
+
+  /**
    * Handle Stripe webhook events
    */
   async handleWebhookEvent(event: Stripe.Event): Promise<void> {

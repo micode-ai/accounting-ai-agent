@@ -10,6 +10,7 @@ import {
   type ProfileTranslations,
   ApiCredentialsModal,
   type ApiCredentialsTranslations,
+  DeleteAccountModal,
   type TelegramLinkTranslations,
   type PushNotificationsTranslations,
 } from '@/components/profile';
@@ -70,6 +71,7 @@ export function HeaderUserMenu({
 }: HeaderUserMenuProps) {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isApiCredentialsModalOpen, setIsApiCredentialsModalOpen] = useState(false);
+  const [isDeleteAccountModalOpen, setIsDeleteAccountModalOpen] = useState(false);
   const [isHelpPanelOpen, setIsHelpPanelOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
@@ -287,7 +289,11 @@ export function HeaderUserMenu({
         onOpenChange={setIsProfileModalOpen}
         translations={profileTranslations}
         onOpenApiCredentials={() => setIsApiCredentialsModalOpen(true)}
+        onOpenDeleteAccount={() => setIsDeleteAccountModalOpen(true)}
       />
+
+      {/* Delete Account Modal */}
+      <DeleteAccountModal open={isDeleteAccountModalOpen} onOpenChange={setIsDeleteAccountModalOpen} />
 
       {/* API Credentials Modal */}
       <ApiCredentialsModal

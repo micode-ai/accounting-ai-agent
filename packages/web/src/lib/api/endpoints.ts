@@ -26,6 +26,7 @@ export const API_ENDPOINTS = {
     PROFILE: '/api/users/profile',
     UPDATE: '/api/users/update',
     ANALYTICS: '/api/users/me/analytics',
+    ME: '/api/users/me',
   },
 
   // Invoices

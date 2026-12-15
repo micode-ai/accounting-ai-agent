@@ -21,6 +21,8 @@ export interface User {
   locale: string;
   role: UserRole;
   hasGoogleAuth: boolean;
+  /** False for OAuth-only accounts (no password to confirm with). */
+  hasPassword?: boolean;
   company: any;
   organizationId: string | null;
   orgRole: 'admin' | 'member';

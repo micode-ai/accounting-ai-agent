@@ -294,7 +294,7 @@ export class ApiClient {
           headers,
         };
 
-        if (data && (method === 'POST' || method === 'PUT' || method === 'PATCH')) {
+        if (data && (method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE')) {
           requestOptions.body = JSON.stringify(data);
         }
 
@@ -416,8 +416,8 @@ export class ApiClient {
   /**
    * DELETE request
    */
-  async delete<T>(path: string, options?: RequestOptions): Promise<T> {
-    return this.request<T>('DELETE', path, undefined, options);
+  async delete<T>(path: string, options?: RequestOptions, data?: unknown): Promise<T> {
+    return this.request<T>('DELETE', path, data, options);
   }
 
   /**

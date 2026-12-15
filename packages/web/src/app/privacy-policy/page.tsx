@@ -2,6 +2,7 @@
 
 import { useLocale } from '@/contexts/LocaleContext';
 import { LegalPageLayout } from '@/components/legal/LegalPageLayout';
+import { LocaleLink as Link } from '@/components/LocaleLink';
 import enTranslations from '@/i18n/locales/en.json';
 import plTranslations from '@/i18n/locales/pl.json';
 import ruTranslations from '@/i18n/locales/ru.json';
@@ -43,6 +44,11 @@ export default function PrivacyPolicyPage() {
           <section key={key}>
             <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">{section.title}</h2>
             <p className="text-gray-700 dark:text-gray-300 leading-relaxed">{section.content}</p>
+            {key === 'userRights' && (
+              <Link href="/delete-account" className="mt-2 inline-block text-blue-600 hover:underline dark:text-blue-400">
+                {translations[locale].accountDeletion.privacyPolicyLink}
+              </Link>
+            )}
           </section>
         );
       })}
