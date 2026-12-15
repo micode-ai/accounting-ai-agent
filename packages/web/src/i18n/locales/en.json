@@ -503,7 +503,7 @@
     },
     "privacyPolicy": {
       "title": "Privacy Policy",
-      "lastUpdated": "Last updated: January 2025",
+      "lastUpdated": "Last updated: December 2026",
       "sections": {
         "introduction": {
           "title": "1. Introduction",
@@ -559,7 +559,7 @@
         },
         "dataRetention": {
           "title": "Data Retention Periods",
-          "content": "Account data and conversation history are retained for the duration of the contract plus 3 years after termination (civil claims). Invoice and financial documents — 5 years from the end of the tax year (accounting law requirements). System and security logs — 12 months. Consent-based data — until consent is withdrawn."
+          "content": "We keep your account data, conversation history and other data you enter or connect for as long as you have an account. When you delete your account (yourself in the app or on request, see \"How to delete your account\"), we delete it without delay and anonymize the account record. Chats and HR data shared with an organization stay with it if it has other members; if you were its last member, the organization and its data are deleted too. Subscription payment records (Stripe) are kept for 5 years from the end of the tax year (Accounting Act, art. 74). System and security logs — 12 months; after account deletion they keep only the type and time of each operation. Consent-based data — until consent is withdrawn."
         },
         "dpoInfo": {
           "title": "Data Protection Officer (DPO)",
@@ -611,7 +611,7 @@
     },
     "rodoClause": {
       "title": "GDPR Information Clause (Art. 13 and Art. 14)",
-      "lastUpdated": "Last updated: January 2025",
+      "lastUpdated": "Last updated: December 2026",
       "sections": {
         "controller": {
           "title": "1. Data Controller",
@@ -631,7 +631,7 @@
         },
         "retention": {
           "title": "5. Retention Periods",
-          "content": "We process data for the following periods: (a) account data and conversation history — for the duration of the contract and 3 years after termination (civil claims limitation); (b) financial data and accounting documents — 5 years from the end of the tax year in which the document was created (Accounting Act); (c) system and security logs — 12 months; (d) consent-based data — until consent is withdrawn; (e) tax-required data — for periods specified in the Tax Ordinance."
+          "content": "We process data for the following periods: (a) account data, conversation history and data entered into the service — until the account is deleted; after deletion (yourself in the app or on request) we delete it without delay and anonymize the account record; data shared with an organization stays with it if it has other members, and if you were its last member the organization and its data are deleted; (b) payment records and accounting documents — 5 years from the end of the tax year in which the document was created (Accounting Act); (c) system and security logs — 12 months, and after account deletion only the type and time of each operation; (d) consent-based data — until consent is withdrawn; (e) tax-required data — for periods specified in the Tax Ordinance."
         },
         "rights": {
           "title": "6. Your Rights",

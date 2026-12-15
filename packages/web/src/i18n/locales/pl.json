@@ -503,7 +503,7 @@
     },
     "privacyPolicy": {
       "title": "Polityka Prywatności",
-      "lastUpdated": "Ostatnia aktualizacja: Styczeń 2025",
+      "lastUpdated": "Ostatnia aktualizacja: Grudzień 2026",
       "sections": {
         "introduction": {
           "title": "1. Wprowadzenie",
@@ -559,7 +559,7 @@
         },
         "dataRetention": {
           "title": "Okresy Retencji Danych",
-          "content": "Dane konta i historię rozmów przechowujemy przez czas trwania umowy oraz 3 lata od jej rozwiązania (roszczenia cywilne). Dane faktur i dokumenty finansowe — 5 lat od końca roku podatkowego (art. 74 Ustawy o rachunkowości). Logi systemowe i bezpieczeństwa — 12 miesięcy. Dane przetwarzane na podstawie zgody — do czasu jej wycofania."
+          "content": "Dane konta, historię rozmów i pozostałe dane, które wprowadzasz lub łączysz z serwisem, przechowujemy, dopóki masz konto. Po usunięciu konta (samodzielnie w aplikacji lub na wniosek, zob. „Jak usunąć konto”) usuwamy je niezwłocznie. Rekord konta zostaje zanonimizowany. Czaty i dane kadrowe udostępnione organizacji pozostają w niej, jeśli ma innych członków; jeśli byłeś jej ostatnim członkiem, usuwamy także organizację z jej danymi. Dokumentację płatności za subskrypcję (Stripe) przechowujemy 5 lat od końca roku podatkowego (art. 74 Ustawy o rachunkowości). Logi systemowe i bezpieczeństwa — 12 miesięcy; po usunięciu konta zostaje w nich tylko rodzaj i czas operacji. Dane przetwarzane na podstawie zgody — do czasu jej wycofania."
         },
         "dpoInfo": {
           "title": "Inspektor Ochrony Danych (IOD/DPO)",
@@ -611,7 +611,7 @@
     },
     "rodoClause": {
       "title": "Klauzula Informacyjna RODO (Art. 13 i Art. 14)",
-      "lastUpdated": "Ostatnia aktualizacja: Styczeń 2025",
+      "lastUpdated": "Ostatnia aktualizacja: Grudzień 2026",
       "sections": {
         "controller": {
           "title": "1. Administrator Danych Osobowych",
@@ -631,7 +631,7 @@
         },
         "retention": {
           "title": "5. Okres Retencji Danych",
-          "content": "Dane przetwarzamy przez następujące okresy: (a) dane konta i historia rozmów — przez czas obowiązywania umowy i 3 lata po jej rozwiązaniu (przedawnienie roszczeń cywilnych); (b) dane finansowe i dokumenty księgowe — 5 lat od końca roku podatkowego, w którym dokument powstał (art. 74 Ustawy o rachunkowości); (c) logi systemowe i bezpieczeństwa — 12 miesięcy; (d) dane przetwarzane na podstawie zgody — do czasu jej cofnięcia; (e) dane wymagane przez prawo podatkowe — przez okresy wskazane w Ordynacji podatkowej."
+          "content": "Dane przetwarzamy przez następujące okresy: (a) dane konta, historia rozmów i dane wprowadzone do serwisu — do czasu usunięcia konta; po usunięciu (samodzielnie w aplikacji lub na wniosek) usuwamy je niezwłocznie, a rekord konta anonimizujemy; dane udostępnione organizacji pozostają w niej, jeśli ma innych członków, a jeśli byłeś jej ostatnim członkiem, usuwamy organizację wraz z danymi; (b) dokumentacja płatności i dokumenty księgowe — 5 lat od końca roku podatkowego, w którym dokument powstał (art. 74 Ustawy o rachunkowości); (c) logi systemowe i bezpieczeństwa — 12 miesięcy, a po usunięciu konta tylko rodzaj i czas operacji; (d) dane przetwarzane na podstawie zgody — do czasu jej cofnięcia; (e) dane wymagane przez prawo podatkowe — przez okresy wskazane w Ordynacji podatkowej."
         },
         "rights": {
           "title": "6. Twoje Prawa",
