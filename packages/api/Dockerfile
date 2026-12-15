@@ -47,6 +47,9 @@ RUN --mount=type=cache,target=/root/.npm \
 # Copy built files
 COPY --from=builder /app/packages/api/dist ./dist
 
+# Email templates are read at runtime from /app/templates (EmailService)
+COPY --from=builder /app/packages/api/templates ./templates
+
 # Copy Prisma schema and generate client for this platform
 COPY --from=builder /app/packages/api/prisma ./prisma
 RUN npx prisma generate
