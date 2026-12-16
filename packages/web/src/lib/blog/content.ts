@@ -219,3 +219,20 @@ export function getTranslations(
 export function getAllPublishedAllLocales(baseDir?: string): PostMeta[] {
   return LOCALES.flatMap((locale) => getAllPublished(locale, baseDir));
 }
+
+/**
+ * Locales (other than `exclude`) that have a post with this exact slug — so a
+ * visitor who switches language on an article without that translation (e.g. a
+ * Polish-only post opened at `/en/blog/<slug>`) can be sent to an existing
+ * version instead of a 404. Drafts count only when `includeDrafts` is set
+ * (local preview). Ordered by LOCALES, so Polish wins when present.
+ */
+export function findSlugInOtherLocales(
+  slug: string,
+  exclude: BlogLocale,
+  { includeDrafts = false, baseDir }: { includeDrafts?: boolean; baseDir?: string } = {},
+): BlogLocale[] {
+  return LOCALES.filter((l) => l !== exclude).filter((l) =>
+    includeDrafts ? getAnyPostBySlug(l, slug, baseDir) !== null : getPostBySlug(l, slug, baseDir) !== null,
+  );
+}

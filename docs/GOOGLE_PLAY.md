@@ -144,12 +144,13 @@ Stripe, so it does not fit Stripe-only. Conditions (as of Dec 2026):
   within 24 hours (Play Developer API `externaltransactions`, service account);
 - service fee from 30 Jun 2026: 10% for auto-renewing subscriptions.
 
-Planned phase 2 (not built yet): a native billing activity in `android/` opened
-from the web checkout button (intent link), which calls the Billing Library,
-gets the token and opens Stripe Checkout with it; the API stores the token on the
-Stripe subscription and reports the initial and renewal transactions from the
-Stripe webhook. Until then the Play app sells nothing (flag above), which needs
-no enrollment.
+Phase 2 is live (2026-12-16): a native billing activity in `android/` is
+opened from the web checkout button (intent link), calls the Billing Library,
+gets the token and opens Stripe Checkout with it; the API stores the token and
+reports the initial, renewal and refund transactions from the Stripe webhooks.
+Enrollment is approved and Poland is opted in. Installs still on 1.0.0 keep
+selling nothing (flag above) until they update. Details and current status:
+[GOOGLE_PLAY_ALT_BILLING.md](GOOGLE_PLAY_ALT_BILLING.md).
 
 Sources: [Offering an alternative billing system for users in the EEA](https://support.google.com/googleplay/android-developer/answer/12348241),
 [Billing choice programme](https://support.google.com/googleplay/android-developer/answer/17161464),

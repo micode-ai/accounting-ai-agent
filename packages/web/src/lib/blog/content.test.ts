@@ -8,6 +8,7 @@ import {
   getAllPosts,
   getAnyPostBySlug,
   parseFaqFromBody,
+  findSlugInOtherLocales,
 } from './content';
 
 let base: string;
@@ -254,5 +255,27 @@ describe('getTranslations', () => {
 
   it('excludes a translation whose only variant is a draft', () => {
     expect(getTranslations('grp3', base)).toEqual([]);
+  });
+});
+
+describe('findSlugInOtherLocales (single-locale posts)', () => {
+  it('finds the Polish version of a Polish-only post opened in another locale', () => {
+    expect(findSlugInOtherLocales('older', 'en', { baseDir: base })).toEqual(['pl']);
+    expect(findSlugInOtherLocales('older', 'ru', { baseDir: base })).toEqual(['pl']);
+  });
+
+  it('excludes the requested locale itself', () => {
+    expect(findSlugInOtherLocales('older', 'pl', { baseDir: base })).toEqual([]);
+  });
+
+  it('ignores drafts unless includeDrafts is set (preview)', () => {
+    expect(findSlugInOtherLocales('secret', 'en', { baseDir: base })).toEqual([]);
+    expect(findSlugInOtherLocales('secret', 'en', { baseDir: base, includeDrafts: true })).toEqual([
+      'pl',
+    ]);
+  });
+
+  it('returns [] for an unknown slug', () => {
+    expect(findSlugInOtherLocales('nope', 'en', { baseDir: base })).toEqual([]);
   });
 });

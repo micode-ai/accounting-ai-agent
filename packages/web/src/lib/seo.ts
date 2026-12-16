@@ -370,8 +370,11 @@ export function blogAlternatesFor(
   for (const t of translations) {
     languages[LOCALE_BCP47[t.locale]] = localizedPath(`/blog/${t.slug}`, t.locale);
   }
-  const defaultSlug = slugFor(DEFAULT_LOCALE);
-  if (defaultSlug) languages['x-default'] = localizedPath(`/blog/${defaultSlug}`, DEFAULT_LOCALE);
+  // x-default points at the default-locale version, or — for an article that
+  // exists in a single non-default locale only — at the first available one, so
+  // every hreflang set has an x-default (mirrors the sitemap's primary choice).
+  const fallback = translations.find((t) => t.locale === DEFAULT_LOCALE) ?? translations[0];
+  if (fallback) languages['x-default'] = localizedPath(`/blog/${fallback.slug}`, fallback.locale);
   const activeSlug = slugFor(activeLocale) ?? translations[0]?.slug ?? '';
   return { canonical: localizedPath(`/blog/${activeSlug}`, activeLocale), languages };
 }
