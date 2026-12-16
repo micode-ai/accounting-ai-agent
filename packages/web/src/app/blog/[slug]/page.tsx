@@ -4,11 +4,10 @@ import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { getRequestLocale } from '@/lib/locale.server';
 import {
-  SITE_NAME,
   LOCALE_BCP47,
   ARTICLE_AUTHOR,
   findLinkedIn,
-  blogAlternatesFor,
+  buildBlogPostMetadata,
   blogPostingJsonLd,
   faqPageJsonLd,
   localizedPath,
@@ -70,21 +69,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const post = loadPost(locale, slug);
   if (!post) return { title: 'Blog' };
 
-  const translations = getTranslations(post.translationKey);
-  return {
-    title: post.title,
-    description: post.description,
-    // Only published articles have real hreflang alternates; drafts must never be indexed.
-    ...(post.status === 'published'
-      ? { alternates: blogAlternatesFor(translations, locale) }
-      : { robots: { index: false, follow: false } }),
-    openGraph: {
-      title: `${post.title} | ${SITE_NAME}`,
-      description: post.description,
-      type: 'article',
-      images: post.ogImage ? [post.ogImage] : undefined,
-    },
-  };
+  return buildBlogPostMetadata(post, getTranslations(post.translationKey), locale);
 }
 
 export default async function BlogArticlePage({ params }: Params) {
