@@ -1575,10 +1575,11 @@
   "title": "MICODE products",
   "subtitle": "We build AI tools that keep finances in order — at work and at home.",
   "visit": "Open site",
+  "playStore": "eKsięgowy AI on Google Play",
   "items": {
     "eksiegowy": {
       "name": "eKsięgowy AI",
-      "description": "An AI accounting assistant for Polish businesses: wFirma integration, KSeF e-invoices, and answers about VAT, PIT, CIT and ZUS."
+      "description": "An AI accounting assistant for Polish businesses: wFirma integration, KSeF e-invoices, and answers about VAT, PIT, CIT and ZUS. Available in the browser and on Android."
     },
     "micode": {
       "name": "MICODE",
@@ -1601,7 +1602,8 @@
       "title": "AI-Powered Accounting for Polish Businesses",
       "subtitle": "Your intelligent accounting assistant that integrates with wFirma. Ask about VAT, PIT, CIT, ZUS, invoices, and more — in Polish, English, or Russian.",
       "ctaRegister": "Start Free",
-      "ctaLogin": "Sign in"
+      "ctaLogin": "Sign in",
+      "appCaption": "The eKsięgowy AI app is also available for Android"
     },
     "features": {
       "title": "Everything You Need",
@@ -1651,10 +1653,15 @@
       "subtitle": "Start free with your own API key, or upgrade for included credits.",
       "viewAll": "View All Plans"
     },
+    "googlePlay": {
+      "badgeAlt": "Get it on Google Play",
+      "trademark": "Google Play and the Google Play logo are trademarks of Google LLC."
+    },
     "cta": {
       "title": "Ready to Simplify Your Accounting?",
       "subtitle": "Join Polish businesses using AI to manage their finances smarter.",
-      "button": "Get Started Free"
+      "button": "Get Started Free",
+      "appCaption": "or get the Android app"
     },
     "footer": {
       "description": "AI-powered accounting assistant for Polish businesses. Integrates with wFirma, supports KSeF, and answers your tax questions.",
@@ -1933,7 +1940,8 @@
   },
   "pwa": {
     "install": "Install app",
-    "iosHint": "Tap Share → Add to Home Screen"
+    "iosHint": "Tap Share → Add to Home Screen",
+    "getOnPlay": "Get it on Google Play"
   },
   "reminders": {
     "title": "Reminders",

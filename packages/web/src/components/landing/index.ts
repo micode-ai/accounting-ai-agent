@@ -5,3 +5,4 @@ export { HowItWorksSection } from './HowItWorksSection';
 export { PricingPreviewSection } from './PricingPreviewSection';
 export { CTASection } from './CTASection';
 export { LandingFooter } from './LandingFooter';
+export { GooglePlayBadge, GooglePlayTrademark } from './GooglePlayBadge';

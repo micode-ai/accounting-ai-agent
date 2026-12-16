@@ -3,6 +3,7 @@
 import { LocaleLink as Link } from '@/components/LocaleLink';
 import { useLocale } from '@/contexts/LocaleContext';
 import { MICODE_LINKS } from '@/lib/external-links';
+import { GooglePlayBadge, GooglePlayTrademark } from './GooglePlayBadge';
 import enTranslations from '@/i18n/locales/en.json';
 import plTranslations from '@/i18n/locales/pl.json';
 import ruTranslations from '@/i18n/locales/ru.json';
@@ -40,6 +41,7 @@ export function LandingFooter() {
             <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
               {t.description}
             </p>
+            <GooglePlayBadge height={56} className="mt-4" />
           </div>
 
           {/* Product links */}
@@ -166,6 +168,7 @@ export function LandingFooter() {
             &copy; 2026 eKsięgowy AI &mdash; MICODE sp. z o.o. {t.allRightsReserved}
           </p>
         </div>
+        <GooglePlayTrademark className="mt-3 text-xs text-gray-500 dark:text-gray-500 text-center" />
       </div>
     </footer>
   );

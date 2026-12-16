@@ -17,6 +17,8 @@ import {
 import { HelpButton, HelpPanel, type HelpPanelTranslations } from '@/components/help';
 import { useAuth } from '@/contexts/AuthContext';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt';
+import { useAndroidPlayStoreOffer } from '@/hooks/useAndroidPlayStoreOffer';
+import { PLAY_STORE_URL } from '@/lib/app-links';
 import enTranslations from '@/i18n/locales/en.json';
 import plTranslations from '@/i18n/locales/pl.json';
 import ruTranslations from '@/i18n/locales/ru.json';
@@ -78,7 +80,9 @@ export function HeaderUserMenu({
   const { logout, isAdmin } = useAuth();
   const { canPrompt, isIosSafari, isStandalone, promptInstall } = useInstallPrompt();
   const pwaT = pwaTranslations[locale];
-  const showInstall = !isStandalone && (canPrompt || isIosSafari);
+  // Android browsers get the Google Play app instead of the PWA install.
+  const offerPlayStore = useAndroidPlayStoreOffer() && !isStandalone;
+  const showInstall = !offerPlayStore && !isStandalone && (canPrompt || isIosSafari);
 
   // Close mobile menu on outside click
   useEffect(() => {
@@ -135,6 +139,19 @@ export function HeaderUserMenu({
         >
           <Download className="w-4 h-4" />
         </Button>
+      )}
+
+      {offerPlayStore && (
+        <a
+          href={PLAY_STORE_URL}
+          target="_blank"
+          rel="noopener"
+          className="hidden sm:flex items-center gap-1 text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100 px-3"
+          title={pwaT.getOnPlay}
+          aria-label={pwaT.getOnPlay}
+        >
+          <Download className="w-4 h-4" />
+        </a>
       )}
 
       <Button
@@ -201,6 +218,20 @@ export function HeaderUserMenu({
               <Plug className="w-4 h-4" />
               {profileTranslations.integrations || 'Integrations'}
             </Link>
+
+            {/* Android browsers: the Google Play app */}
+            {offerPlayStore && (
+              <a
+                href={PLAY_STORE_URL}
+                target="_blank"
+                rel="noopener"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+              >
+                <Download className="w-4 h-4" />
+                {pwaT.getOnPlay}
+              </a>
+            )}
 
             {/* Install app: native prompt where available, inline hint on iOS Safari */}
             {showInstall && (canPrompt ? (
