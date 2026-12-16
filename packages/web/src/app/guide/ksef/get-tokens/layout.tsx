@@ -22,7 +22,7 @@ const META: Record<Locale, PageMeta> = {
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();
-  return buildPageMetadata(META, '/guide/ksef/get-tokens', locale);
+  return buildPageMetadata(META, '/guide/ksef/get-tokens', locale, { ownOgImage: true });
 }
 
 export default function GuideKsefTokensLayout({ children }: { children: React.ReactNode }) {

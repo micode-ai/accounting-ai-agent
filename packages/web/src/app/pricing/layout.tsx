@@ -28,7 +28,7 @@ const META: Record<Locale, PageMeta> = {
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();
-  return buildPageMetadata(META, '/pricing', locale);
+  return buildPageMetadata(META, '/pricing', locale, { ownOgImage: true });
 }
 
 export default function PricingLayout({ children }: { children: React.ReactNode }) {
