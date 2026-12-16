@@ -6,8 +6,10 @@ Developer API credentials configured on the server, Stripe refund events
 subscribed, the reporting job running, and app 1.1.0 (versionCode 2, with the
 bridge) live in production. The request format was validated with a dry run
 using a fake token (Google answered `external_transaction_token is invalid`,
-so authentication passed and the request reached token validation). Still to observe: the first real purchase
-and its report to Google. This is phase 2 of [GOOGLE_PLAY.md](GOOGLE_PLAY.md).
+so authentication passed and the request reached token validation); a GET of a
+nonexistent external transaction returned 404, not 403, which confirms the
+service account is authorized. Still to observe: the first real purchase and its
+report to Google. This is phase 2 of [GOOGLE_PLAY.md](GOOGLE_PLAY.md).
 
 The Play app (`pl.eksiegowyai.twa`, Poland only) sells the Pro subscription
 through Stripe, not Google Play Billing, under Google's
@@ -108,7 +110,8 @@ Stripe success_url (https://eksiegowyai.pl/…, app link) returns to the TWA
 ## Rollout
 
 Done as of 2026-12-16: enrollment and the Poland opt-in, the service account key,
-the Stripe refund events, versionCode 2 in production and the flag. Still open:
+the Stripe refund events, versionCode 2 in production and the flag. Step 4 was done with a
+deviation (see the note below it). Still open:
 observing the first real purchase and its report to Google.
 
 1. Enroll the developer account (owner accepts the terms and sets up
@@ -119,4 +122,14 @@ observing the first real purchase and its report to Google.
    `charge.refund.updated` (besides the existing events).
 4. Ship app versionCode 2 (bridge) to internal testing, test with a Stripe
    test-mode price, then production.
+   Done differently: there is no Stripe test mode (live only). 1.1.0 was
+   tested on the internal track on a real device: Google's alternative billing
+   information dialog appeared and the app redirected to Stripe Checkout
+   (live); the payment was cancelled on purpose, no real purchase was made.
 5. Set `PLAY_ALT_BILLING_ENABLED=true`.
+
+## Known behaviour
+
+- Stripe Adaptive Pricing shows the price in the buyer's local currency (for
+  example UAH). This is known and accepted: it is an account-wide Stripe setting
+  shared with another product and is intentionally left on.
