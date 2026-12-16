@@ -2,6 +2,7 @@
 
 import { LocaleLink as Link } from '@/components/LocaleLink';
 import { useLocale } from '@/contexts/LocaleContext';
+import { GooglePlayBadge } from './GooglePlayBadge';
 import enTranslations from '@/i18n/locales/en.json';
 import plTranslations from '@/i18n/locales/pl.json';
 import ruTranslations from '@/i18n/locales/ru.json';
@@ -27,6 +28,11 @@ export function CTASection() {
         >
           {t.button}
         </Link>
+        <GooglePlayBadge
+          className="mt-8"
+          caption={t.appCaption}
+          captionClassName="text-sm text-blue-100"
+        />
       </div>
     </section>
   );

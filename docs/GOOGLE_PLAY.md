@@ -38,6 +38,19 @@ colours, package settings, native code).
   See [GOOGLE_PLAY_ALT_BILLING.md](GOOGLE_PLAY_ALT_BILLING.md).
 - **Account deletion:** in-app (profile) and public page `/delete-account`
   (Play requires both). See `docs/ACCOUNT_DELETION.md`.
+- **Install links on the website:** `packages/web/src/lib/app-links.ts` holds the
+  Play listing URL (not `external-links.ts`, which is for the other MICODE
+  products). `GooglePlayBadge` (`components/landing/`) shows Google's official
+  badge, unmodified, from `public/badges/google-play/<pl|en|ru>.png` (the
+  `<lang>_badge_web_generic.png` files from Google's badge page) in the landing
+  hero, the final CTA and the footer; the footer carries the "Google Play ... are
+  trademarks of Google LLC" line. `/products` links to the listing, Android
+  browsers get "Get it on Google Play" instead of the PWA install in the app
+  header menu (`useAndroidPlayStoreOffer`), and the home page emits a
+  `MobileApplication` JSON-LD (no ratings). The web manifest lists the app in
+  `related_applications` with `prefer_related_applications: false`, so the PWA
+  stays installable on iOS and desktop. None of this renders inside the Play app
+  (`usePlayApp()`).
 
 ## Signing
 

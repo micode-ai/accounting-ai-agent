@@ -1575,10 +1575,11 @@
   "title": "Produkty MICODE",
   "subtitle": "Budujemy narzędzia AI, które porządkują finanse — firmowe i domowe.",
   "visit": "Otwórz stronę",
+  "playStore": "eKsięgowy AI w Google Play",
   "items": {
     "eksiegowy": {
       "name": "eKsięgowy AI",
-      "description": "Asystent księgowy AI dla polskich firm: integracja z wFirma, e-faktury KSeF oraz odpowiedzi na pytania o VAT, PIT, CIT i ZUS."
+      "description": "Asystent księgowy AI dla polskich firm: integracja z wFirma, e-faktury KSeF oraz odpowiedzi na pytania o VAT, PIT, CIT i ZUS. Dostępny w przeglądarce i na Androidzie."
     },
     "micode": {
       "name": "MICODE",
@@ -1601,7 +1602,8 @@
       "title": "Księgowość AI dla polskich firm",
       "subtitle": "Twój inteligentny asystent księgowy zintegrowany z wFirma. Pytaj o VAT, PIT, CIT, ZUS, faktury i więcej — po polsku, angielsku lub rosyjsku.",
       "ctaRegister": "Zacznij za darmo",
-      "ctaLogin": "Zaloguj się"
+      "ctaLogin": "Zaloguj się",
+      "appCaption": "Aplikacja eKsięgowy AI jest dostępna również na Androida"
     },
     "features": {
       "title": "Wszystko, czego potrzebujesz",
@@ -1651,10 +1653,15 @@
       "subtitle": "Zacznij za darmo z własnym kluczem API lub ulepsz, aby otrzymać kredyty.",
       "viewAll": "Zobacz wszystkie plany"
     },
+    "googlePlay": {
+      "badgeAlt": "Pobierz z Google Play",
+      "trademark": "Google Play i logo Google Play są znakami towarowymi Google LLC."
+    },
     "cta": {
       "title": "Gotowy uprościć swoją księgowość?",
       "subtitle": "Dołącz do polskich firm korzystających z AI do mądrzejszego zarządzania finansami.",
-      "button": "Zacznij za darmo"
+      "button": "Zacznij za darmo",
+      "appCaption": "lub pobierz aplikację na Androida"
     },
     "footer": {
       "description": "Asystent księgowy AI dla polskich firm. Integracja z wFirma, obsługa KSeF i odpowiedzi na pytania podatkowe.",
@@ -1933,7 +1940,8 @@
   },
   "pwa": {
     "install": "Zainstaluj aplikację",
-    "iosHint": "Stuknij Udostępnij → Dodaj do ekranu początkowego"
+    "iosHint": "Stuknij Udostępnij → Dodaj do ekranu początkowego",
+    "getOnPlay": "Pobierz z Google Play"
   },
   "reminders": {
     "title": "Przypomnienia",

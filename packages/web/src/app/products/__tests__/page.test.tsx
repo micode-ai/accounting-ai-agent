@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import ProductsPage from '../page';
 import { MICODE_LINKS } from '@/lib/external-links';
 import { PRODUCTS_ITEMLIST_JSONLD } from '@/lib/seo';
+import { PLAY_STORE_URL } from '@/lib/app-links';
 
 jest.mock('@/contexts/LocaleContext', () => ({
   useLocale: () => ({ locale: 'pl', setLocale: jest.fn() }),
@@ -31,5 +32,20 @@ describe('ProductsPage', () => {
       container.querySelectorAll('script[type="application/ld+json"]'),
     ).map((s) => JSON.parse(s.innerHTML.replace(/\u003c/g, '<')));
     expect(scripts).toContainEqual(PRODUCTS_ITEMLIST_JSONLD);
+  });
+
+  it('links to the eKsięgowy AI app on Google Play', () => {
+    sessionStorage.clear();
+    render(<ProductsPage />);
+    const link = screen.getByRole('link', { name: /eKsięgowy AI w Google Play/ });
+    expect(link).toHaveAttribute('href', PLAY_STORE_URL);
+    expect(link).toHaveAttribute('target', '_blank');
+  });
+
+  it('hides the Google Play link inside the Play app', () => {
+    sessionStorage.setItem('eka:play-app', '1');
+    const { container } = render(<ProductsPage />);
+    expect(container.querySelector(`a[href="${PLAY_STORE_URL}"]`)).toBeNull();
+    sessionStorage.clear();
   });
 });

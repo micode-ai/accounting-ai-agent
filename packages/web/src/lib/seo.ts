@@ -8,6 +8,7 @@
  */
 
 import { MICODE_SAME_AS, micodeLink } from './external-links';
+import { PLAY_STORE_LISTING_TITLE, PLAY_STORE_PUBLISHER, PLAY_STORE_URL } from './app-links';
 
 export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || 'https://eksiegowyai.pl'
@@ -258,6 +259,36 @@ export const SOFTWARE_APPLICATION_JSONLD = {
     priceCurrency: 'PLN',
   },
   publisher: { '@type': 'Organization', name: 'MICODE sp. z o.o.' },
+};
+
+// ============================================
+// MobileApplication (the Android app on Google Play)
+// ============================================
+
+/**
+ * The Google Play build of the product. Free to install; Pro is an in-app
+ * purchase, so the offer is the free install only. No rating is emitted: we
+ * publish only what we can back with the listing itself.
+ */
+export const MOBILE_APPLICATION_JSONLD = {
+  '@context': 'https://schema.org',
+  '@type': 'MobileApplication',
+  name: PLAY_STORE_LISTING_TITLE,
+  alternateName: SITE_NAME,
+  applicationCategory: 'BusinessApplication',
+  operatingSystem: 'ANDROID',
+  url: PLAY_STORE_URL,
+  installUrl: PLAY_STORE_URL,
+  downloadUrl: PLAY_STORE_URL,
+  description:
+    'Aplikacja eKsięgowy AI na Androida: asystent księgowy AI dla polskich firm z integracją wFirma i obsługą e-faktur KSeF.',
+  inLanguage: ['pl-PL', 'en-US', 'ru-RU'],
+  offers: {
+    '@type': 'Offer',
+    price: '0',
+    priceCurrency: 'PLN',
+  },
+  publisher: { '@type': 'Organization', name: PLAY_STORE_PUBLISHER },
 };
 
 /**
