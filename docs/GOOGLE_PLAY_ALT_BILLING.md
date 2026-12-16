@@ -1,12 +1,19 @@
 # Google Play: Stripe payments under EEA alternative billing
 
-Status: code done, waiting for enrollment and credentials (phase 2 of [GOOGLE_PLAY.md](GOOGLE_PLAY.md)).
+Status (2026-12-16): **live in production**. Enrollment approved, Poland
+opted in as "Alternative billing only", `PLAY_ALT_BILLING_ENABLED=true`, Play
+Developer API credentials configured on the server, Stripe refund events
+subscribed, the reporting job running, and app 1.1.0 (versionCode 2, with the
+bridge) live in production. The request format was validated with a dry run
+using a fake token (Google answered `external_transaction_token is invalid`,
+so authentication passed and the request reached token validation). Still to observe: the first real purchase
+and its report to Google. This is phase 2 of [GOOGLE_PLAY.md](GOOGLE_PLAY.md).
 
 The Play app (`pl.eksiegowyai.twa`, Poland only) sells the Pro subscription
 through Stripe, not Google Play Billing, under Google's
-**alternative billing (EEA), without user choice**. Until this ships and the
-developer account is enrolled, the Play app hides every purchase CTA
-(`usePlayApp`, see GOOGLE_PLAY.md).
+**alternative billing (EEA), without user choice**. Installs still on 1.0.0
+(versionCode 1, no bridge) keep every purchase CTA hidden (`usePlayApp`, see
+GOOGLE_PLAY.md) until they update.
 
 ## Google requirements (checked 2026-12-15)
 
@@ -99,6 +106,10 @@ Stripe success_url (https://eksiegowyai.pl/…, app link) returns to the TWA
 - API responses use the usual envelope `{ success, data }`.
 
 ## Rollout
+
+Done as of 2026-12-16: enrollment and the Poland opt-in, the service account key,
+the Stripe refund events, versionCode 2 in production and the flag. Still open:
+observing the first real purchase and its report to Google.
 
 1. Enroll the developer account (owner accepts the terms and sets up
    invoicing) and opt the app in for Poland.
