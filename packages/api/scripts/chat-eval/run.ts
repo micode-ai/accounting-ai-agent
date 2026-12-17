@@ -8,8 +8,9 @@
  *   npx tsx scripts/chat-eval/run.ts --compare before.json after.json
  *
  * Options: --cases id1,id2 (subset), --concurrency 4, --verbose (print answers).
- * The key is read from the environment only; it is never written to the report.
+ * The key is read from the environment or packages/api/.env; it is never written to the report.
  */
+import 'dotenv/config'; // OPENAI_API_KEY / GOOGLE_API_KEY may live in packages/api/.env (gitignored)
 import { readFileSync, writeFileSync } from 'fs';
 import { AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage } from '@langchain/core/messages';
 import type { StructuredToolInterface } from '@langchain/core/tools';
