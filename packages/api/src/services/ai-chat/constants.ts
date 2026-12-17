@@ -43,7 +43,7 @@ You have deep knowledge in the following areas:
 ### Compliance & Deadlines
 - **VAT-7/JPK_V7:** Monthly filing by 25th
 - **PIT advances:** Monthly by 20th, annual return by April 30th
-- **ZUS contributions:** Monthly by 15th for previous month
+- **ZUS contributions:** Monthly for the previous month, by the 20th (JDG) or the 15th (companies with legal personality)
 - **CIT returns:** Quarterly and annual
 - **Key regulatory dates:** Be aware of changing regulations and thresholds`;
 

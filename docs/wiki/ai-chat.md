@@ -24,6 +24,7 @@ The core product feature: a LangGraph-based AI accounting assistant with 100 too
 - **TTS integration** — `TTSIntegration` post-processes AI replies to strip markdown before TTS synthesis.
 - **Memory injection** — `AIMemoryService` injects persistent facts into the system prompt before each request.
 
+- **Tax data per year** — `ai-chat/tax-data.ts` holds one section per year; the prompt gets the current year plus the next and previous ones when known (falls back to the latest known year and says so). Add a new year when its figures are published; payroll figures are separate (`services/hr/tax-config.ts`).
 - **Current date** — `getSystemPrompt` appends today's Warsaw date (after the stable fragments, before memory) so relative periods ("last month") resolve correctly.
 
 ## Eval (prompt and tool changes)

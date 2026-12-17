@@ -34,9 +34,15 @@ describe('calculateEasterSunday', () => {
 });
 
 describe('getPolishHolidays', () => {
-  it('returns 13 holidays per year', () => {
-    const holidays = getPolishHolidays(2026);
-    expect(holidays.size).toBe(13);
+  it('returns 14 holidays per year from 2025 (13 before)', () => {
+    expect(getPolishHolidays(2026).size).toBe(14);
+    expect(getPolishHolidays(2024).size).toBe(13);
+  });
+
+  it('includes Christmas Eve from 2025 only', () => {
+    expect(getPolishHolidays(2025).has('2025-12-24')).toBe(true);
+    expect(getPolishHolidays(2027).has('2027-12-24')).toBe(true);
+    expect(getPolishHolidays(2024).has('2024-12-24')).toBe(false);
   });
 
   it('includes fixed holidays', () => {

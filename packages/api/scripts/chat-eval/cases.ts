@@ -379,6 +379,35 @@ export function buildCases(): EvalCase[] {
       maxToolCalls: 0,
       answer: contains(/12\s?%/),
     },
+    // Year-specific figures (tax data section: current, next and previous year)
+    {
+      id: 'min-wage-2027-pl',
+      lang: 'pl',
+      message: 'Ile wynosi płaca minimalna w 2027 roku?',
+      maxToolCalls: 0,
+      answer: hasNumbers('4950'),
+    },
+    {
+      id: 'min-wage-2026-en',
+      lang: 'en',
+      message: 'What was the monthly minimum wage in Poland in 2026?',
+      maxToolCalls: 0,
+      answer: hasNumbers('4806'),
+    },
+    {
+      id: 'full-zus-2027-ru',
+      lang: 'ru',
+      message: 'Сколько будет полный ZUS для JDG в 2027 году вместе с chorobowe?',
+      maxToolCalls: 0,
+      answer: hasNumbers('205215'),
+    },
+    {
+      id: 'small-taxpayer-2027-en',
+      lang: 'en',
+      message: 'What is the small taxpayer limit in PLN for 2027?',
+      maxToolCalls: 0,
+      answer: hasNumbers('8754000'),
+    },
     {
       id: 'thanks-en',
       lang: 'en',

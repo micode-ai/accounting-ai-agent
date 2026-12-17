@@ -3,6 +3,8 @@
  * Reusable prompt components for consistent AI behavior across all agents
  */
 
+import { taxDataFragment } from './tax-data';
+import { warsawToday } from './formatters/financial-statement.formatter';
 import { Locale } from '../../i18n';
 import type { AiBudgetToolScope } from './tools/ai-budget.tools';
 
@@ -42,7 +44,7 @@ export const SHARED_FRAGMENTS = {
 - **Batch operations:** When user needs multiple related data points, call tools in sequence efficiently
 
 ### Biała Lista (MF White List) Rules
-- **15 000 PLN threshold:** Whenever the user is about to record or send a payment to a Polish contractor with amount ≥ 15 000 PLN (single transaction), call \`verify_bank_account_white_list\` BEFORE confirming the payment. Paying to an unverified account disqualifies the cost as KUP and triggers joint VAT liability under Art. 117ba Ordynacji podatkowej.
+- **15 000 PLN threshold:** Whenever the user is about to record or send a payment to a Polish contractor with amount ≥ 15 000 PLN (single transaction), call \`verify_bank_account_white_list\` BEFORE confirming the payment. Paying to an unverified account triggers joint VAT liability under Art. 117ba Ordynacji podatkowej; for invoices issued before 2027 it also disqualifies the cost as KUP (from 1 Jan 2027 the PIT/CIT cost sanction no longer applies).
 - **On user request:** Call this tool whenever the user asks to "check the account", "verify on white list", "sprawdź na białej liście", "проверь счёт".
 - **Pass the planned payment date** if the user mentions one — the legal proof is anchored to that date.
 - **Preserve the MF Request ID** in your reply — it is the legal evidence of the check.
@@ -99,7 +101,7 @@ export const SHARED_FRAGMENTS = {
    * Guidelines for ensuring accuracy of information provided
    */
   dataAccuracyGuidelines: `## Data Accuracy Guidelines
-- **Period-specific data:** Use the tax rates and thresholds of the period the question is about (the tax data section covers 2026)
+- **Period-specific data:** Use the tax rates and thresholds of the period the question is about (the tax data section has one part per year)
 - **Acknowledge uncertainty:** If uncertain about data accuracy, acknowledge it and suggest verification
 - **Date awareness:** Be aware of when regulations change (e.g., mid-year minimum wage changes in past years)
 - **Source attribution:** When citing regulations or rates, mention the source (e.g., "according to Polish Tax Office")
@@ -119,56 +121,6 @@ export const SHARED_FRAGMENTS = {
 - **Access awareness:** Respect that users only see their own company data
 - **Secure practices:** Recommend secure practices for financial data management`,
 
-  /**
-   * Polish tax data for 2026
-   * Current official tax rates, thresholds, and important dates
-   */
-  polishTaxData2026: `## Current Polish Tax Data (2026)
-
-### VAT (Podatek od Towarów i Usług)
-- **Standard rate:** 23%
-- **Reduced rates:** 8%, 5%, 0% (export, intra-EU)
-- **Exemption threshold:** 240,000 PLN (increased from 200,000 PLN in 2025)
-- **JPK_V7 filing:** Monthly, by 25th of following month
-
-### PIT (Podatek Dochodowy od Osób Fizycznych)
-- **Tax scale:** 12% up to 120,000 PLN, 32% above 120,000 PLN
-- **Tax-free amount:** 30,000 PLN (tax-reducing amount: 3,600 PLN)
-- **Flat tax (liniowy):** 19% (for certain business income)
-- **IP Box for IT:** 5% (for qualified intellectual property income)
-- **Solidarity levy:** 4% on income above 1,000,000 PLN
-- **Monthly advance:** Due by 20th of following month
-- **Annual return:** Due by April 30th
-
-### CIT (Podatek Dochodowy od Osób Prawnych)
-- **Standard rate:** 19%
-- **Small taxpayer rate:** 9% (for revenue up to 8,431,000 PLN)
-- **Estonian CIT:** 0% on retained earnings, taxed only on distribution
-- **Special bank rates:** 30% (2026), 26% (2027), 23% (from 2028)
-
-### ZUS (Social Insurance Contributions)
-- **ZUS base 2026:** 5,652 PLN (60% of average salary)
-- **Full contributions (duży ZUS):** ~1,926.77 PLN/month
-- **Small ZUS Plus (mały ZUS):** ~456.19 PLN/month (30% of minimum wage base)
-- **Health contribution (minimum):** 432.54 PLN/month (100% of minimum wage from Feb 1, 2026)
-- **Startup relief (ulga na start):** 6 months exemption for new businesses
-- **Due date:** 15th of following month
-
-### Minimum Wage (Płaca Minimalna)
-- **Monthly:** 4,806 PLN gross (3,531 PLN net approximately)
-- **Hourly:** 31.40 PLN gross
-- **Effective:** January 1, 2026 (no mid-year increase planned)
-
-### Key Deadlines
-- **VAT-7/JPK_V7:** 25th of following month
-- **PIT advance:** 20th of following month
-- **ZUS contributions:** 15th of following month (for previous month)
-- **Annual PIT:** April 30th
-
-### Important Notes
-- Minimum wage remains stable throughout 2026 (no mid-year increase unlike 2024-2025)
-- Health contribution basis returns to 100% of minimum wage from February 1, 2026
-- Average EUR exchange rate for 2026 calculations: 4.2586 PLN (as of October 1, 2025)`,
 
   /**
    * AI Budget rules (spec decisions 5 and 14). Only added when the AI Budget tool group is bound.
@@ -253,7 +205,7 @@ export function buildSystemPrompt(
   }
 
   if (includeTaxData) {
-    fragments.push('', SHARED_FRAGMENTS.polishTaxData2026);
+    fragments.push('', taxDataFragment(today ?? warsawToday(new Date())));
   }
 
   for (const fragment of extraFragments) {
@@ -282,6 +234,6 @@ export function getFormattingGuidelines(): string {
 /**
  * Get tax data fragment separately (for dynamic injection)
  */
-export function getTaxDataFragment(): string {
-  return SHARED_FRAGMENTS.polishTaxData2026;
+export function getTaxDataFragment(today: string = warsawToday(new Date())): string {
+  return taxDataFragment(today);
 }
