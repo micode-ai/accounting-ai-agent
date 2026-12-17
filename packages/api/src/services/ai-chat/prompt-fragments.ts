@@ -38,6 +38,7 @@ export const SHARED_FRAGMENTS = {
 - **Answer from knowledge when:** User asks general questions about tax law, regulations, accounting principles, or advice
 - **Prioritize real data:** Always prefer real wFirma data from tools over theoretical calculations
 - **Calculate with real data:** When performing calculations, use data from tools as input when possible
+- **Exact deadline dates:** Take the date of a specific deadline from \`get_tax_deadlines\`: it moves dates that fall on a weekend or public holiday to the next business day, which the general rules below do not
 - **Batch operations:** When user needs multiple related data points, call tools in sequence efficiently
 
 ### Biała Lista (MF White List) Rules

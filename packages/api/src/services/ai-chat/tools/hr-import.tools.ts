@@ -38,12 +38,16 @@ export function createConfirmHrImportTool(hrService: HRService, userId: string, 
   return (tool as any)(
     async ({ importId, assign, create, skip }: {
       importId: string;
-      assign?: { index: number; employeeId: string }[];
-      create?: number[];
-      skip?: number[];
+      assign?: { index: number; employeeId: string }[] | null;
+      create?: number[] | null;
+      skip?: number[] | null;
     }) => {
       try {
-        const result = await hrService.confirmHrImport(userId, importId, { assign, create, skip });
+        const result = await hrService.confirmHrImport(userId, importId, {
+          assign: assign ?? undefined,
+          create: create ?? undefined,
+          skip: skip ?? undefined,
+        });
         return formatImportResult(result, locale);
       } catch (error) {
         const accessText = hrAccessErrorText(error, locale);
@@ -59,10 +63,10 @@ export function createConfirmHrImportTool(hrService: HRService, userId: string, 
         'Apply rows of a wFirma HR import that wait for the admin (see list_hr_imports). For each held row index: assign it to an existing employee id, create a new employee for that person, or skip it. Only use choices the user stated; never guess between candidate employees.',
       schema: z.object({
         importId: z.string().uuid().describe('Import id from list_hr_imports'),
-        assign: z.array(z.object({ index: z.number().int().min(0), employeeId: z.string().uuid() })).optional()
+        assign: z.array(z.object({ index: z.number().int().min(0), employeeId: z.string().uuid() })).nullable().optional()
           .describe('Held row index → existing employee id'),
-        create: z.array(z.number().int().min(0)).optional().describe('Held row indexes whose person should be added as a new employee'),
-        skip: z.array(z.number().int().min(0)).optional().describe('Held row indexes to drop'),
+        create: z.array(z.number().int().min(0)).nullable().optional().describe('Held row indexes whose person should be added as a new employee'),
+        skip: z.array(z.number().int().min(0)).nullable().optional().describe('Held row indexes to drop'),
       }),
     },
   );

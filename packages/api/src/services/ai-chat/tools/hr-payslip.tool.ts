@@ -68,11 +68,15 @@ export function createGetPayslipTool(
 ): StructuredToolInterface {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return (tool as any)(
-    async (input: { employee?: string; period?: string; wholeMonth?: boolean }) => {
+    async (input: { employee?: string | null; period?: string | null; wholeMonth?: boolean | null }) => {
       // Outside a private chat everyone in it reads the answer: nothing is looked up, nobody is named.
       if (!opts.audiencePrivate) return getHRTranslations(locale).payslipChat.privateOnly;
       try {
-        const result = await hr.findPayslips(userId, { employee: input.employee, period: input.period, wholeMonth: input.wholeMonth });
+        const result = await hr.findPayslips(userId, {
+          employee: input.employee ?? undefined,
+          period: input.period ?? undefined,
+          wholeMonth: input.wholeMonth ?? undefined,
+        });
         if (result.status === 'ok') result.attachments.forEach(a => opts.collector.add(a));
         logger.info('Payslip tool', { status: result.status, attachments: result.status === 'ok' ? result.attachments.length : 0 });
         return lookupText(result, locale);
@@ -90,10 +94,10 @@ export function createGetPayslipTool(
         'An admin may name an employee or ask for all payslips of a month (wholeMonth). The app attaches the file ' +
         'itself: never repeat or invent any amounts, just relay the tool text.',
       schema: z.object({
-        employee: z.string().max(120).optional()
+        employee: z.string().max(120).nullable().optional()
           .describe('Employee name as written in the HR card (Latin/Polish letters, nominative), only when the user asks for someone else\'s payslip'),
-        period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional().describe('Month YYYY-MM; omit for the latest'),
-        wholeMonth: z.boolean().optional().describe('All payslips of the month in one PDF (admin only)'),
+        period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).nullable().optional().describe('Month YYYY-MM; omit for the latest'),
+        wholeMonth: z.boolean().nullable().optional().describe('All payslips of the month in one PDF (admin only)'),
       }),
     },
   );
