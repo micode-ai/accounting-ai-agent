@@ -1,7 +1,7 @@
 # AI Chat Agent
 
 ## What this is
-The core product feature: a LangGraph-based AI accounting assistant with 58 domain tools (up to 82 when HR and KSeF services are available). Users interact via the web chat UI or Telegram. The agent auto-detects language (pl/en/ru), calls wFirma APIs as needed, and streams replies back to the client.
+The core product feature: a LangGraph-based AI accounting assistant with 100 tools when HR and KSeF services are available (plus AI Budget tools when connected). Users interact via the web chat UI or Telegram. The agent auto-detects language (pl/en/ru), calls wFirma APIs as needed, and streams replies back to the client.
 
 ## Entry points
 - `packages/api/src/services/ai-chat/ai-chat.service.ts` — `AIChatService`; a **thin orchestrator** exposing `processMessage()`, `getConversations()`, `getMessages()`. Delegates the actual work to the three pieces below.
@@ -23,6 +23,19 @@ The core product feature: a LangGraph-based AI accounting assistant with 58 doma
 - **LangSmith tracing** — every `processMessage` call is wrapped with `traceable()` for observability.
 - **TTS integration** — `TTSIntegration` post-processes AI replies to strip markdown before TTS synthesis.
 - **Memory injection** — `AIMemoryService` injects persistent facts into the system prompt before each request.
+
+- **Current date** — `getSystemPrompt` appends today's Warsaw date (after the stable fragments, before memory) so relative periods ("last month") resolve correctly.
+
+## Eval (prompt and tool changes)
+`packages/api/scripts/chat-eval/` runs ~30 PL/RU/EN cases against a real model with the production system prompt and tool schemas; tool calls are answered from fixtures (no wFirma/DB/Redis). It scores tool choice, date arguments, extra calls, no-tool knowledge answers, numbers and answer language, and records tokens and approximate cost.
+
+```bash
+# key from the environment or packages/api/.env (OPENAI_API_KEY / GOOGLE_API_KEY)
+npm run eval:chat -w packages/api -- --model gpt-4o --repeat 3 --out before.json
+npm run eval:chat -w packages/api -- --compare before.json after.json
+```
+
+Run it before and after any change to the prompt or tool descriptions. Writing rules: state the goal and the reason, no "double-check"/"cross-reference" rituals and no IMPORTANT/MUST/CRITICAL emphasis (they add calls and tokens without accuracy). Input tokens are dominated by tool schemas (~28k per question with gpt-4o), not by the prompt text.
 
 ## Cross-references
 - Talks to: `wfirma-integration` via `WFirmaServiceFactory` (tools call wFirma services)

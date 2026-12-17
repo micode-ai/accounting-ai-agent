@@ -67,7 +67,7 @@ export function createGetInvoicesTool(
     },
     {
       name: 'get_invoices',
-      description: 'Get list of OUTGOING invoices (faktury sprzedaży — issued by the user to their clients) from wFirma. For INCOMING bills/purchases (wydatki), use get_expenses instead. CRITICAL: whenever the user mentions any period (month, year, quarter, "last month", "April 2026", etc.) you MUST pass dateFrom and dateTo. Never call this tool without date filters if a period was mentioned — returning unfiltered results is a bug.',
+      description: 'Get list of OUTGOING invoices (faktury sprzedaży — issued by the user to their clients) from wFirma. For INCOMING bills/purchases (wydatki), use get_expenses instead. When the user mentions a period (month, quarter, year, "last month", "April 2026"), pass it as dateFrom and dateTo: without them the tool returns documents from every period.',
       schema: z.object({
         dateFrom: z.string().nullable().optional().describe('Start date YYYY-MM-DD inclusive. REQUIRED when user specifies any period. For "April 2026" pass "2026-04-01".'),
         dateTo: z.string().nullable().optional().describe('End date YYYY-MM-DD inclusive. REQUIRED when user specifies any period. For "April 2026" pass "2026-04-30".'),
@@ -542,7 +542,7 @@ export function createCreateInvoiceTool(
     },
     {
       name: 'create_invoice',
-      description: 'Create a new invoice in wFirma. Requires contractor and at least one item. IMPORTANT: Use type="bill" for invoices without VAT (bez VAT, без НДС). Use type="normal" only if company is VAT payer.',
+      description: 'Create a new invoice in wFirma. Requires contractor and at least one item. Use type="bill" for a seller who is not a VAT payer (bez VAT, без НДС); type="normal" is a VAT invoice and only a VAT payer may issue it.',
       schema: z.object({
         contractorName: z.string().nullable().optional().describe('Contractor name (use if no ID)'),
         contractorId: z.string().nullable().optional().describe('Contractor ID from wFirma'),

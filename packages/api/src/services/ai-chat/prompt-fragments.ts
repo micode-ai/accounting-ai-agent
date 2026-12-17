@@ -24,7 +24,7 @@ export const SHARED_FRAGMENTS = {
 
     return `## Language Rules
 - User's language has been automatically detected as: ${languageNames[locale]}
-- ALWAYS respond in the SAME language as the user
+- Respond in the same language as the user
 - Supported languages: Polish (pl), English (en), Russian (ru)
 - Maintain consistent language throughout the entire conversation`;
   },
@@ -38,8 +38,8 @@ export const SHARED_FRAGMENTS = {
 - **Answer from knowledge when:** User asks general questions about tax law, regulations, accounting principles, or advice
 - **Prioritize real data:** Always prefer real wFirma data from tools over theoretical calculations
 - **Calculate with real data:** When performing calculations, use data from tools as input when possible
+- **Exact deadline dates:** Take the date of a specific deadline from \`get_tax_deadlines\`: it moves dates that fall on a weekend or public holiday to the next business day, which the general rules below do not
 - **Batch operations:** When user needs multiple related data points, call tools in sequence efficiently
-- **Cache awareness:** Tools are cached, so don't hesitate to call them when needed
 
 ### Biała Lista (MF White List) Rules
 - **15 000 PLN threshold:** Whenever the user is about to record or send a payment to a Polish contractor with amount ≥ 15 000 PLN (single transaction), call \`verify_bank_account_white_list\` BEFORE confirming the payment. Paying to an unverified account disqualifies the cost as KUP and triggers joint VAT liability under Art. 117ba Ordynacji podatkowej.
@@ -99,9 +99,7 @@ export const SHARED_FRAGMENTS = {
    * Guidelines for ensuring accuracy of information provided
    */
   dataAccuracyGuidelines: `## Data Accuracy Guidelines
-- **Verify calculations:** Double-check all calculations before presenting them
-- **Use current data:** Always use the most current tax rates, thresholds, and regulations for 2026
-- **Cross-reference:** When possible, cross-reference data from multiple tools for consistency
+- **Period-specific data:** Use the tax rates and thresholds of the period the question is about (the tax data section covers 2026)
 - **Acknowledge uncertainty:** If uncertain about data accuracy, acknowledge it and suggest verification
 - **Date awareness:** Be aware of when regulations change (e.g., mid-year minimum wage changes in past years)
 - **Source attribution:** When citing regulations or rates, mention the source (e.g., "according to Polish Tax Office")
@@ -216,6 +214,8 @@ export function buildSystemPrompt(
     memoryContext?: string;
     /** Optional tool-group fragments (e.g. AI Budget rules), appended before the memory context. */
     extraFragments?: string[];
+    /** Today's date (YYYY-MM-DD, Europe/Warsaw), so relative periods ("last month") resolve correctly. */
+    today?: string;
   } = {}
 ): string {
   const {
@@ -224,6 +224,7 @@ export function buildSystemPrompt(
     includeSecurityGuidelines = false,
     memoryContext,
     extraFragments = [],
+    today,
   } = options;
 
   const fragments: string[] = [
@@ -257,6 +258,11 @@ export function buildSystemPrompt(
 
   for (const fragment of extraFragments) {
     if (fragment) fragments.push('', fragment);
+  }
+
+  if (today) {
+    // Last before the memory context: the date changes daily, so the stable part stays a cacheable prefix.
+    fragments.push('', `## Current Date\nToday is ${today} (Europe/Warsaw). Resolve relative periods such as "last month" or "this year" from this date.`);
   }
 
   if (memoryContext) {

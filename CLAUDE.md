@@ -36,6 +36,9 @@ npm run test --filter=@accounting-ai-agent/web
 
 # E2E tests (from packages/web)
 npm run test:e2e
+
+# Chat agent eval (real model, fixture tools; run before/after prompt or tool changes)
+npm run eval:chat -w packages/api -- --model gpt-4o --out before.json
 ```
 
 ## Architecture
