@@ -1,6 +1,25 @@
 import { cryptoService } from '../crypto.instance';
 
-export const AI_BUDGET_SCOPES = 'expenses:read expenses:write categories:read receipts:read';
+/**
+ * What the connection asks for. A manual (developer) client is not restricted by AI Budget, so a new scope here
+ * needs no change to the app registration, only a reconnect of each existing connection (see `missingAiBudgetScopes`).
+ */
+export const AI_BUDGET_SCOPE_LIST = [
+  'expenses:read', 'expenses:write', 'categories:read', 'receipts:read',
+  'incomes:read', 'incomes:write', 'debts:read', 'shopping:read', 'shopping:write', 'goals:read',
+] as const;
+export type AiBudgetScope = (typeof AI_BUDGET_SCOPE_LIST)[number];
+export const AI_BUDGET_SCOPES = AI_BUDGET_SCOPE_LIST.join(' ');
+
+/**
+ * The requested scopes a stored grant does not carry (a connection made before they were added). An empty or
+ * unknown `granted` (an old row without the token's `scope`) is treated as the original four.
+ */
+export function missingAiBudgetScopes(granted: string | null | undefined): AiBudgetScope[] {
+  const have = new Set((granted ?? '').split(/\s+/).filter(Boolean));
+  if (have.size === 0) ['expenses:read', 'expenses:write', 'categories:read', 'receipts:read'].forEach((s) => have.add(s));
+  return AI_BUDGET_SCOPE_LIST.filter((s) => !have.has(s));
+}
 
 export interface AiBudgetConfig {
   clientId: string;

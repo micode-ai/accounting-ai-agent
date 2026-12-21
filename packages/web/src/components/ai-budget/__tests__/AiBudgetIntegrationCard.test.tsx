@@ -113,6 +113,29 @@ describe('AiBudgetIntegrationCard', () => {
     expect(m.connect.mutate).toHaveBeenCalled();
   });
 
+  test('a grant missing the new permissions offers a reconnect, which starts the connect flow', () => {
+    const m = renderCard(connected([account()], { missingScopes: ['debts:read'] }));
+    const banner = screen.getByText(t.settings.upgradeBanner).closest('[role="status"]') as HTMLElement;
+    fireEvent.click(within(banner).getByRole('button', { name: t.settings.reconnect }));
+    expect(m.connect.mutate).toHaveBeenCalled();
+  });
+
+  test('no upgrade banner when nothing is missing', () => {
+    renderCard(connected([account()], { missingScopes: [] }));
+    expect(screen.queryByText(t.settings.upgradeBanner)).toBeNull();
+  });
+
+  test('no upgrade banner on an older API without missingScopes', () => {
+    renderCard(connected([account()]));
+    expect(screen.queryByText(t.settings.upgradeBanner)).toBeNull();
+  });
+
+  test('needs_reconnect shows only the reconnect banner, not the upgrade one', () => {
+    renderCard(connected([account()], { status: 'needs_reconnect', missingScopes: ['debts:read'] }));
+    expect(screen.queryByText(t.settings.upgradeBanner)).toBeNull();
+    expect(screen.getByText(t.settings.reconnectBanner)).toBeInTheDocument();
+  });
+
   test('disconnect asks for confirmation before calling disconnect', () => {
     const m = renderCard(connected([account()]));
     fireEvent.click(screen.getByRole('button', { name: t.settings.disconnect }));

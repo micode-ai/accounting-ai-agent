@@ -1,7 +1,7 @@
 # AI Chat Agent
 
 ## What this is
-The core product feature: a LangGraph-based AI accounting assistant with 100 tools when HR and KSeF services are available (plus AI Budget tools when connected). Users interact via the web chat UI or Telegram. The agent auto-detects language (pl/en/ru), calls wFirma APIs as needed, and streams replies back to the client.
+The core product feature: a LangGraph-based AI accounting assistant with 100 tools when HR and KSeF services are available (plus 22 AI Budget tools when connected: expenses, receipt lines and prices, projects, incomes, debts, shopping lists and savings goals; see `docs/AI_BUDGET_INTEGRATION.md`). Users interact via the web chat UI or Telegram. The agent auto-detects language (pl/en/ru), calls wFirma APIs as needed, and streams replies back to the client.
 
 ## Entry points
 - `packages/api/src/services/ai-chat/ai-chat.service.ts` — `AIChatService`; a **thin orchestrator** exposing `processMessage()`, `getConversations()`, `getMessages()`. Delegates the actual work to the three pieces below.
