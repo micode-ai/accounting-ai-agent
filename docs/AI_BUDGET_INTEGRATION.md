@@ -20,7 +20,9 @@ Every connected account has exactly one of three labels: `company`, `other_busin
 
 ## OAuth flow and environment
 
-Authorization code + PKCE `S256`, confidential client, scopes exactly `expenses:read expenses:write categories:read receipts:read`.
+Authorization code + PKCE `S256`, confidential client, scopes exactly `expenses:read expenses:write categories:read receipts:read incomes:read incomes:write debts:read shopping:read shopping:write goals:read` (`AI_BUDGET_SCOPE_LIST` in `ai-budget.config.ts`).
+
+AI Budget does not restrict the scopes of a manual (developer) client, so adding a scope here needs no change to the app registration. A connection made before a scope was added keeps its old grant (the token's `scope` is stored on the connection): `/status` reports `missingScopes`, the settings card shows a "reconnect to allow the new features" banner, and the tools that need a missing scope answer with a reconnect message without calling AI Budget. A reconnect replaces the grant.
 
 1. `POST /api/integrations/ai-budget/connect` (authenticated) stores a single-use `state` (bound to the user id, 600 s) and the PKCE verifier in Redis and returns the AI Budget authorize URL.
 2. The user consents in AI Budget. AI Budget redirects the browser to `GET /api/integrations/ai-budget/callback`. The API does **not** exchange the code there: it validates the state shape and 302-redirects to `${FRONTEND_URL}/settings/integrations/ai-budget/complete?code&state` (or to the error redirect).
@@ -45,7 +47,7 @@ If the client id, the secret, `BACKEND_URL`, `FRONTEND_URL` or `CREDENTIALS_ENCR
 
 ### Registering the app in AI Budget
 
-In AI Budget: Settings → Developers → create an application. Type: **confidential** client. Redirect URI: exactly `https://api.eksiegowyai.pl/api/integrations/ai-budget/callback` (no trailing slash, byte for byte). Scopes: `expenses:read expenses:write categories:read receipts:read`. Put the issued id and secret in `.env.production` and force-recreate the `api` service (`docker restart` does not reload env).
+In AI Budget: Settings → Developers → create an application. Type: **confidential** client. Redirect URI: exactly `https://api.eksiegowyai.pl/api/integrations/ai-budget/callback` (no trailing slash, byte for byte). Scopes: not set on the app (the authorize request names them). Put the issued id and secret in `.env.production` and force-recreate the `api` service (`docker restart` does not reload env).
 
 ## Tokens, refresh and the lock
 
@@ -89,9 +91,22 @@ Scope: company spending expenses dated from the first day of the previous month 
 
 Unknown must look unknown. Explicit states, never zeros or "all matched": not available, not connected, needs reconnect (mirror figures are not shown as current), syncing, sync failed with no prior success, no company chosen (company choice prompt), wFirma not connected / wFirma error (reconciliation card). The private card shows live, per-currency figures and says they are never included in company figures.
 
+## Receipt lines, prices, projects, incomes, debts, shopping lists, goals
+
+Served by `AiBudgetExtrasService` (`ai-budget-extras.service.ts`) over the `/public/v1` routes added in AI Budget for the data its MCP connector exposes (ABA-989/990): `receipt-items`, `products`, `products/price-history`, `tags`, `projects`, `incomes`, `debts`, `shopping-lists`, `shopping-lists/{id|default}`, `shopping-lists/items`, `shopping-list-items/{id}`, `savings-goals`; project spending uses `GET /expenses?project_id=`.
+
+- **Never stored, for any label**, the company included: every read is live and cached only as ciphertext in Redis for at most 300 s (`AiBudgetLiveReadService.read`, keyed by account version and the read's `kind` + filter). Every write bumps the account's cache version, also when it fails (the outcome may have landed).
+- Writes (incomes, shopping items) go through the same account checks as expense writes: explicit account, in the conversation's scope (company only in a shared chat), active, `read_write`. Creates send an `Idempotency-Key` and retry once with the same key on an unknown outcome (status 0).
+- One account failing (encrypted, outage) is reported in its own section as unknown, never as empty; a missing scope (`insufficient_scope` or a stale grant) or an AI Budget that does not serve the route yet (a 404 without the `not_found` envelope) answers once for the whole call.
+- Receipt lines and prices are refused by AI Budget for end-to-end encrypted accounts (`account_encrypted`); tag/project/debt names come back null there.
+- A write whose answer never came, even after the same-key retry, answers "outcome unknown, check before retrying" (expense writes too): a repeated tool call would carry a new idempotency key.
+- Model-supplied income, list and item ids must be UUIDs; server fields printed to the model are validated (dates, ids, enum values).
+- Receipt and product search text is sent to AI Budget as a query parameter (unlike the expense text filter, which stays local): AI Budget already holds that data.
+- Debt contact names are personal data: hidden in a shared chat (organization or Telegram group), elsewhere shown only when the user asks about debts (prompt rule). AI Budget incomes are not wFirma sales and AI Budget debts are not wFirma receivables; the prompt forbids mixing them.
+
 ## Chat tools and the shared-chat scope
 
-AI Budget tools are bound per run by `AiBudgetChatFactory.forRun`. In a **shared organization chat** the tools see only the company account; other accounts are invisible, their tools refuse and the prompt says so. A private Telegram chat and non-shared chats see every account; a Telegram group (any chat that is not `private`) gets the company-only scope, as a shared chat does.
+AI Budget tools are bound per run by `AiBudgetChatFactory.forRun`: the expense tools (`ai-chat/tools/ai-budget.tools.ts`) and, when the extras service is available, 15 more (`ai-budget-more.tools.ts`): `search_receipt_items`, `list_products`, `product_price_history`, `list_projects_and_tags`, `project_expenses`, `get_incomes`, `create_income`, `update_income`, `delete_income`, `get_debts`, `get_shopping_lists`, `add_shopping_items`, `update_shopping_item`, `remove_shopping_item`, `get_savings_goals` (all prefixed `ai_budget_`, so LangSmith redaction and the memory skip apply). In a **shared organization chat** the tools see only the company account; other accounts are invisible, their tools refuse and the prompt says so. A private Telegram chat and non-shared chats see every account; a Telegram group (any chat that is not `private`) gets the company-only scope, as a shared chat does.
 
 Chat filters: a text filter is matched locally on merchant and description for every account (the mirror and live reads alike) and is never sent to AI Budget's `search`. A category filter takes a category **name**, matched case-insensitively per account (splits decide); an unknown name answers with the available names.
 
@@ -108,7 +123,7 @@ Untrusted text: merchants, descriptions, account and category names are written 
 ## Rollout checklist
 
 1. Prod Redis is 6.2 or newer (met by `redis:7-alpine` in `docker-compose.prod.yml`).
-2. App registered in AI Budget (confidential, exact redirect URI, the four scopes); env set; `api` force-recreated; `BACKEND_URL=https://api.eksiegowyai.pl`.
+2. App registered in AI Budget (confidential, exact redirect URI); env set; `api` force-recreated; `BACKEND_URL=https://api.eksiegowyai.pl`.
 3. The AI Budget multi-account contract (ABA-709) is deployed.
 4. Pilot account: connect; the three labels are correct; the company choice works with two business accounts.
 5. A company expense and a private expense created from chat land in the right AI Budget accounts.
@@ -116,3 +131,4 @@ Untrusted text: merchants, descriptions, account and category names are written 
 7. A LangSmith trace of a private chat is blank.
 8. wFirma total currency check with a foreign-currency document.
 9. Disconnect clears the mirror and the connection can be re-established.
+10. Extended features: AI Budget with the `/public/v1` extended routes is deployed before (or with) this app; until then the tools answer "AI Budget does not offer this yet". Existing connections see the reconnect banner; after a reconnect `missingScopes` is empty and debts / shopping / goals / incomes answer.

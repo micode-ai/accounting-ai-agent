@@ -90,7 +90,8 @@ export interface ExpensePatch {
   amount?: string; date?: string; currency?: string; categoryName?: string | null; merchant?: string | null; description?: string | null;
 }
 
-const isReadable = (a: AccountRow): boolean => a.active && a.type !== '';
+/** Active and not hidden by AI Budget (an unavailable account has no type). */
+export const isReadable = (a: AccountRow): boolean => a.active && a.type !== '';
 
 function fromMirror(r: MirrorExpenseRow, a: AccountRow): ExpenseView {
   return {

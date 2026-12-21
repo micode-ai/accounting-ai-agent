@@ -1857,6 +1857,7 @@
       "pageTitle": "Integracje",
       "intro": "Połącz zewnętrzne usługi, aby zasilić tę aplikację swoimi danymi.",
       "reconnectBanner": "Połączenie z AI Budget wygasło. Połącz ponownie, aby zobaczyć aktualne dane.",
+      "upgradeBanner": "AI Budget może teraz udostępniać asystentowi pozycje paragonów i ceny, przychody, długi, listy zakupów i cele oszczędnościowe. Połącz ponownie, aby na to pozwolić.",
       "syncNow": "Synchronizuj teraz",
       "syncStarted": "Synchronizacja rozpoczęta",
       "cancel": "Anuluj",

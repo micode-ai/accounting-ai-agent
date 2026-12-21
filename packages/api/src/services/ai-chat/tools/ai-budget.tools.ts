@@ -18,11 +18,13 @@ import { AiBudgetApiError, AiBudgetNotConnectedError, AiBudgetReconnectRequiredE
 import {
   AiBudgetWriteRefused, type AiBudgetExpensesService, type ExpensePatch,
 } from '../../ai-budget/ai-budget-expenses.service';
+import type { AiBudgetExtrasService } from '../../ai-budget/ai-budget-extras.service';
 import type { AiBudgetReconciliationService } from '../../ai-budget/ai-budget-reconciliation.service';
 import {
   fill, untrustedText, formatAiBudgetAccounts, formatAiBudgetDeleted, formatAiBudgetExpenses, formatAiBudgetSummary, formatAiBudgetUnmatched,
   formatAiBudgetWrite, type CategoryNames,
 } from '../formatters/ai-budget.formatter';
+import { createAiBudgetMoreTools } from './ai-budget-more.tools';
 
 export const AI_BUDGET_TOOL_PREFIX = 'ai_budget_';
 
@@ -41,23 +43,25 @@ export interface AiBudgetToolContext {
   accounts: AiBudgetAccountsService;
   reconciliation: AiBudgetReconciliationService;
   repo: AiBudgetRepository;
+  /** Receipt lines, prices, projects, incomes, debts, shopping lists and goals; without it those tools are not bound. */
+  extras?: AiBudgetExtrasService;
   /** Called whenever a tool puts private or other-business data into the conversation. */
   onNonCompanyData: () => void;
   now?: () => Date;
 }
 
-const AMOUNT = z.string().regex(/^\d{1,10}(\.\d{1,2})?$/, 'Decimal string, at most 2 decimal places, e.g. "42.50"');
-const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD');
-const CURRENCY = z.string().regex(/^[A-Za-z]{3}$/, 'ISO 4217 code, e.g. PLN');
-const LABEL = z.enum(['company', 'other_business', 'private']);
-const ACCOUNT_ID = z.string().min(1).describe('AI Budget account id, exactly as shown by ai_budget_list_accounts');
+export const AMOUNT = z.string().regex(/^\d{1,10}(\.\d{1,2})?$/, 'Decimal string, at most 2 decimal places, e.g. "42.50"');
+export const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD');
+export const CURRENCY = z.string().regex(/^[A-Za-z]{3}$/, 'ISO 4217 code, e.g. PLN');
+export const LABEL = z.enum(['company', 'other_business', 'private']);
+export const ACCOUNT_ID = z.string().min(1).describe('AI Budget account id, exactly as shown by ai_budget_list_accounts');
 
-const readable = (a: AccountRow): boolean => a.active && a.type !== '';
+export const readable = (a: AccountRow): boolean => a.active && a.type !== '';
 
-type Resolved = { ok: true; row: AccountRow } | { ok: false; message: string };
+export type Resolved = { ok: true; row: AccountRow } | { ok: false; message: string };
 
 /** Shared plumbing: connection gate, scope-aware account resolution, error → localized text. */
-class Toolkit {
+export class Toolkit {
   readonly t: AiBudgetTranslations;
 
   constructor(readonly ctx: AiBudgetToolContext) {
@@ -100,8 +104,11 @@ class Toolkit {
     return names;
   }
 
-  errorMessage(err: unknown, extra: { categoryName?: string } = {}): string {
+  errorMessage(err: unknown, extra: { categoryName?: string; write?: boolean } = {}): string {
     const t = this.t;
+    // A write whose answer never came (even after the same-key retry) may have landed: a new call would get a new
+    // idempotency key, so the user must check before repeating it.
+    if (extra.write && err instanceof AiBudgetApiError && err.status === 0) return t.more.outcomeUnknown;
     if (err instanceof AiBudgetWriteRefused) {
       if (err.reason === 'read_only') return t.readOnly;
       if (err.reason === 'inactive') return t.inactive;
@@ -125,7 +132,7 @@ class Toolkit {
   }
 
   /** Wraps a tool body: reconnect gate first, every failure becomes localized text. */
-  guard<A>(name: string, body: (args: A) => Promise<string>, extra?: (args: A) => { categoryName?: string }) {
+  guard<A>(name: string, body: (args: A) => Promise<string>, extra?: (args: A) => { categoryName?: string; write?: boolean }) {
     return async (args: A): Promise<string> => {
       if (this.ctx.connectionStatus === 'needs_reconnect') return this.t.reconnect;
       try {
@@ -159,7 +166,7 @@ class Toolkit {
   }
 }
 
-const strip = <T extends Record<string, unknown>>(o: T): Partial<T> =>
+export const strip = <T extends Record<string, unknown>>(o: T): Partial<T> =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null)) as Partial<T>;
 
 export function createAiBudgetTools(ctx: AiBudgetToolContext): StructuredToolInterface[] {
@@ -261,7 +268,7 @@ export function createAiBudgetTools(ctx: AiBudgetToolContext): StructuredToolInt
       if (input.currency) input.currency = input.currency.toUpperCase();
       const created = await ctx.expenses.create(ctx.userId, r.row.id, input, k.writeOptions());
       return formatAiBudgetWrite('created', created, ctx.locale);
-    }, (a) => ({ categoryName: a.categoryName ?? undefined })),
+    }, (a) => ({ categoryName: a.categoryName ?? undefined, write: true })),
     {
       name: 'ai_budget_create_expense',
       description: 'Create an expense in one AI Budget account. Requires an explicit accountId. Before calling, state the amount, date and target account with its label to the user and get confirmation.',
@@ -297,7 +304,7 @@ export function createAiBudgetTools(ctx: AiBudgetToolContext): StructuredToolInt
       k.touch([r.row]);
       const updated = await ctx.expenses.update(ctx.userId, r.row.id, args.expenseId, patch, k.writeOptions());
       return formatAiBudgetWrite('updated', updated, ctx.locale);
-    }, (a) => ({ categoryName: a.categoryName ?? undefined })),
+    }, (a) => ({ categoryName: a.categoryName ?? undefined, write: true })),
     {
       name: 'ai_budget_update_expense',
       description: 'Change an expense in one AI Budget account. Requires accountId and expenseId. Pass only the fields to change; null for categoryName, merchant or description clears it. Confirm the change, the account and its label with the user first.',
@@ -322,7 +329,7 @@ export function createAiBudgetTools(ctx: AiBudgetToolContext): StructuredToolInt
       k.touch([r.row]);
       await ctx.expenses.remove(ctx.userId, r.row.id, args.expenseId, k.writeOptions());
       return formatAiBudgetDeleted(r.row, args.expenseId, ctx.locale);
-    }),
+    }, () => ({ write: true })),
     {
       name: 'ai_budget_delete_expense',
       description: 'Delete an expense from one AI Budget account. Requires accountId and expenseId. Warn that it cannot be undone and confirm the account and its label first.',
@@ -350,5 +357,6 @@ export function createAiBudgetTools(ctx: AiBudgetToolContext): StructuredToolInt
     },
   );
 
-  return [listAccounts, getExpenses, spendingSummary, createExpense, updateExpense, deleteExpense, withoutDocument];
+  const base = [listAccounts, getExpenses, spendingSummary, createExpense, updateExpense, deleteExpense, withoutDocument];
+  return ctx.extras ? [...base, ...createAiBudgetMoreTools(ctx, k, ctx.extras)] : base;
 }

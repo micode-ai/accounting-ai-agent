@@ -38,6 +38,8 @@ export interface AiBudgetStatusDto {
     lastSyncedAt: string | null;
     lastSyncError: string | null;
     needsCompanyChoice: boolean;
+    /** Permissions the stored grant lacks (connected before they were added); optional for an older API. */
+    missingScopes?: string[];
     accounts: AiBudgetAccountDto[];
   };
 }

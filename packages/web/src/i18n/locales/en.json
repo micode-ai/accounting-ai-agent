@@ -1857,6 +1857,7 @@
       "pageTitle": "Integrations",
       "intro": "Connect external services to bring your data into this app.",
       "reconnectBanner": "The connection to AI Budget has expired. Reconnect to see current data.",
+      "upgradeBanner": "AI Budget can now share receipt lines and prices, incomes, debts, shopping lists and savings goals with the assistant. Reconnect once to allow it.",
       "syncNow": "Sync now",
       "syncStarted": "Sync started",
       "cancel": "Cancel",

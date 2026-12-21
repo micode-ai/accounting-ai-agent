@@ -60,6 +60,15 @@ export class AiBudgetLiveReadService {
     await this.redis.incr(versionKey(userId, accountRowId));
   }
 
+  /**
+   * Any other read of one account, under the same rules: ciphertext in Redis for at most 300 s, keyed on the
+   * account's version (bumped by `invalidate` after a write) and a hash of `filter`. `filter` must name the read
+   * (`kind`) so two different reads never share an entry.
+   */
+  read<T>(userId: string, account: LiveAccount, filter: { kind: string } & Record<string, unknown>, load: () => Promise<T>): Promise<T> {
+    return this.cached(userId, account, filter, load);
+  }
+
   private async cached<T>(userId: string, account: LiveAccount, filter: Record<string, unknown>, load: () => Promise<T>): Promise<T> {
     let key: string | null = null;
     try {

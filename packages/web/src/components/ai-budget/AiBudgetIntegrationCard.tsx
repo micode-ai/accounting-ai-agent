@@ -37,6 +37,7 @@ export interface AiBudgetCardTranslations extends AiBudgetSettingsTranslations {
     chooseCompanyHelp: string;
     unavailable: string;
     reconnectBanner: string;
+    upgradeBanner: string;
     syncNow: string;
     cancel: string;
     accountsTitle: string;
@@ -128,6 +129,15 @@ export function AiBudgetIntegrationCard({ status, translations, mutations, local
         <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800 dark:border-red-700 dark:bg-red-900/20 dark:text-red-300">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{s.reconnectBanner}</span>
+        </div>
+      )}
+
+      {!needsReconnect && (connection.missingScopes?.length ?? 0) > 0 && (
+        <div role="status" className="flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900 sm:flex-row sm:items-center sm:justify-between dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
+          <span>{s.upgradeBanner}</span>
+          <Button size="sm" className="shrink-0" onClick={() => mutations.connect.mutate()} disabled={mutations.connect.isPending}>
+            {s.reconnect}
+          </Button>
         </div>
       )}
 

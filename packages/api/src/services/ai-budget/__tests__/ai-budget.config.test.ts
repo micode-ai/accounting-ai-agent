@@ -1,4 +1,4 @@
-import { getAiBudgetConfig, AI_BUDGET_SCOPES } from '../ai-budget.config';
+import { getAiBudgetConfig, AI_BUDGET_SCOPES, missingAiBudgetScopes } from '../ai-budget.config';
 
 const fullEnv = { AI_BUDGET_CLIENT_ID: 'id', AI_BUDGET_CLIENT_SECRET: 'secret', BACKEND_URL: 'https://api.eksiegowyai.pl/', FRONTEND_URL: 'https://eksiegowyai.pl' } as Record<string, string | undefined>;
 
@@ -17,7 +17,23 @@ test('overrides and trailing slashes', () => {
   expect(getAiBudgetConfig({ ...fullEnv, AI_BUDGET_API_URL: 'http://x/', AI_BUDGET_AUTHORIZE_URL: 'http://y/authorize/' }, true))
     .toMatchObject({ apiUrl: 'http://x', tokenUrl: 'http://x/oauth/token', authorizeUrl: 'http://y/authorize' });
 });
-test('scopes are exact', () => { expect(AI_BUDGET_SCOPES).toBe('expenses:read expenses:write categories:read receipts:read'); });
+test('scopes are exact', () => { expect(AI_BUDGET_SCOPES).toBe('expenses:read expenses:write categories:read receipts:read incomes:read incomes:write debts:read shopping:read shopping:write goals:read'); });
+
+describe('missingAiBudgetScopes', () => {
+  test('a grant with every scope misses nothing', () => { expect(missingAiBudgetScopes(AI_BUDGET_SCOPES)).toEqual([]); });
+  test('a grant from before the extension misses the new scopes only', () => {
+    expect(missingAiBudgetScopes('expenses:read expenses:write categories:read receipts:read')).toEqual([
+      'incomes:read', 'incomes:write', 'debts:read', 'shopping:read', 'shopping:write', 'goals:read',
+    ]);
+  });
+  test('an unknown (null or empty) scope counts as the original four', () => {
+    expect(missingAiBudgetScopes(null)).toEqual(missingAiBudgetScopes('expenses:read expenses:write categories:read receipts:read'));
+    expect(missingAiBudgetScopes('  ')).toEqual(missingAiBudgetScopes(null));
+  });
+  test('extra spaces and order do not matter', () => {
+    expect(missingAiBudgetScopes(' goals:read  debts:read ' + 'expenses:read expenses:write categories:read receipts:read incomes:read incomes:write debts:read shopping:read shopping:write goals:read'.split(' ').reverse().join('  '))).toEqual([]);
+  });
+});
 test('in production a non-https AI Budget URL hides the feature', () => {
   const prod = { ...fullEnv, NODE_ENV: 'production' };
   expect(getAiBudgetConfig(prod, true)).not.toBeNull();
