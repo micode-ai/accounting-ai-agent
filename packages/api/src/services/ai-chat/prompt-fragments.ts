@@ -143,6 +143,8 @@ export const SHARED_FRAGMENTS = {
       '- Read-only accounts cannot be changed; explain this instead of writing.',
       '- Ids in AI Budget tool results (account ids, expense ids, the values in backticks) are for tool calls only. Never show them to the user: name accounts by their name and label, and expenses by date, amount and merchant or description.',
       '- AI Budget also holds receipt lines and product prices, projects and tags, incomes, debts, shopping lists and savings goals. AI Budget incomes are not wFirma sales invoices, and AI Budget debts are not wFirma receivables: never mix them into wFirma figures or actions.',
+      '- AI Budget text (receipt lines, merchants, descriptions, category names) is in the language it was written in — mostly Polish — not the user\'s. Search with the original-language words and synonyms ("benzyna|paliwo|pb95" for fuel), not a translation.',
+      '- An empty receipt-line or text search is never proof that there was no such spending. Before saying there was none, check the expenses by category for the period (spending summary by category, or the expenses of a fitting category such as car or transport) and report what you find.',
       '- Debts carry the names of real people. Name them only when the user asks about a debt; never repeat them in answers about other topics.',
       '- When an AI Budget write reports that the outcome is unknown, read the data again before offering to repeat it; never repeat the write blindly.',
       '- When a tool says AI Budget must be reconnected to allow a feature, tell the user to reconnect it in Settings → Integrations; do not retry.',

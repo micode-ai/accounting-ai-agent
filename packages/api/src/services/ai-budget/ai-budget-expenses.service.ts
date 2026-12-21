@@ -111,9 +111,14 @@ function fromWire(e: PublicExpenseWire, a: AccountRow): ExpenseView {
   };
 }
 
-const matchesText = (e: { merchant: string | null; description: string | null }, text: string): boolean => {
-  const needle = text.trim().toLowerCase();
-  return [e.merchant, e.description].some((f) => f !== null && f.toLowerCase().includes(needle));
+/**
+ * `text` may carry alternatives separated by `|` ("benzyna|paliwo|orlen"): AI Budget text is in the language
+ * it was written in (mostly Polish), so the model passes the original word and its synonyms in one call.
+ */
+export const matchesText = (e: { merchant: string | null; description: string | null }, text: string): boolean => {
+  const terms = text.split('|').map((t) => t.trim().toLowerCase()).filter(Boolean);
+  const needles = terms.length ? terms : [text.trim().toLowerCase()];
+  return [e.merchant, e.description].some((f) => f !== null && needles.some((n) => f.toLowerCase().includes(n)));
 };
 
 const normName = (s: string): string => s.trim().toLowerCase();

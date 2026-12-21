@@ -220,7 +220,7 @@ export function createAiBudgetTools(ctx: AiBudgetToolContext): StructuredToolInt
         dateFrom: DATE.nullable().optional().describe('Start date YYYY-MM-DD inclusive; pass it whenever the user names a period'),
         dateTo: DATE.nullable().optional().describe('End date YYYY-MM-DD inclusive'),
         categoryName: z.string().max(100).nullable().optional().describe('Category name as the user says it (case-insensitive); an unknown name returns the available names'),
-        text: z.string().max(100).nullable().optional().describe('Text to find in merchant or description'),
+        text: z.string().max(100).nullable().optional().describe('Text to find in merchant or description, in the language the data is written in (mostly Polish); separate alternatives with "|", e.g. "benzyna|paliwo|orlen"'),
         includeNonSpending: z.boolean().nullable().optional().describe('Also list debts and bill shares owed back (never counted in totals)'),
         limit: z.number().int().min(1).max(50).nullable().optional().describe('How many expenses to list (1-50, default 20); totals cover all'),
       }),
