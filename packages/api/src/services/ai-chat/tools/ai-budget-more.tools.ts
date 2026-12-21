@@ -135,10 +135,10 @@ export function createAiBudgetMoreTools(ctx: AiBudgetToolContext, k: Toolkit, ex
     }),
     {
       name: 'ai_budget_search_receipt_items',
-      description: 'Search the line items of scanned receipts in AI Budget (e.g. "paliwo", "papier A4", "kawa") by text in the line or its product name, with totals of what was paid over ALL matching lines per currency. Use it for "how much did I spend on X" at the product level. Not available for end-to-end encrypted accounts.',
+      description: 'Search the line items of scanned receipts in AI Budget (e.g. "paliwo", "papier A4", "kawa") by text in the line or its product name, with totals of what was paid over ALL matching lines per currency. Use it for "how much did I spend on X" at the product level. Receipt lines are printed in the language of the receipt (mostly Polish), not the user\'s: search the receipt\'s words with alternatives separated by "|" (e.g. "benzyna|paliwo|pb95|diesel" for fuel), never a translated word alone. No match does NOT mean no spending: the purchase may have no scanned receipt. Not available for end-to-end encrypted accounts.',
       schema: z.object({
         ...readSetSchema,
-        search: z.string().trim().min(2).max(100).describe('Text to find in the receipt line or product name (at least 2 characters)'),
+        search: z.string().trim().min(2).max(100).describe('Text to find in the receipt line or product name (at least 2 characters), in the receipt\'s language; separate alternatives with "|" (up to 8), e.g. "benzyna|paliwo|fuel"'),
         dateFrom: DATE.nullable().optional().describe('Start date YYYY-MM-DD inclusive; omit for all time'),
         dateTo: DATE.nullable().optional().describe('End date YYYY-MM-DD inclusive'),
         limit: z.number().int().min(1).max(100).nullable().optional().describe('How many lines to list (default 30); totals cover all matches'),
