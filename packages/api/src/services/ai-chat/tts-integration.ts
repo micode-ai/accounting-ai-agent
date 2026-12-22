@@ -6,12 +6,9 @@
 
 import { PrismaClient } from '@prisma/client';
 import { traceable } from 'langsmith/traceable';
-import { TTSService, TTSVoice } from '../tts.service';
+import { TTSService, TTSVoice, TTS_MODEL } from '../tts.service';
 import { logger } from '../../utils/logger';
 import { Locale, TTSMetadata, TTSSkipReason } from '../../types/ai-chat.types';
-
-// TTS pricing constants
-const TTS_COST_PER_1K_CHARS = 0.015; // $0.015 per 1K characters for tts-1
 
 export class TTSIntegration {
   constructor(
@@ -36,19 +33,16 @@ export class TTSIntegration {
       return { locale, skipped: true, skipReason };
     }
 
-    // Calculate cost
     const characterCount = responseText.length;
-    const estimatedCostUSD = (characterCount / 1000) * TTS_COST_PER_1K_CHARS;
+    let costUsd = 0;
 
     // Use traceable wrapper for LangSmith visibility
     const generateWithTracing = traceable(
       async (text: string, voice: TTSVoice): Promise<{ result: TTSMetadata; usage: object }> => {
-        const audioBuffer = await this.ttsService.synthesize(userId, text, {
-          voice,
-          model: 'tts-1',
-        });
+        const speech = await this.ttsService.synthesize(userId, text, { voice });
+        costUsd = speech.costUsd;
 
-        const audioBase64 = audioBuffer.toString('base64');
+        const audioBase64 = speech.audio.toString('base64');
 
         // Return both result and usage info for LangSmith cost tracking
         return {
@@ -58,8 +52,8 @@ export class TTSIntegration {
           },
           usage: {
             characters: characterCount,
-            cost_usd: parseFloat(estimatedCostUSD.toFixed(6)),
-            model: 'tts-1',
+            cost_usd: parseFloat(costUsd.toFixed(6)),
+            model: TTS_MODEL,
             voice,
           },
         };
@@ -70,10 +64,8 @@ export class TTSIntegration {
         metadata: {
           userId,
           locale,
-          model: 'tts-1',
+          model: TTS_MODEL,
           characters: characterCount,
-          estimated_cost_usd: parseFloat(estimatedCostUSD.toFixed(6)),
-          pricing: '$0.015 per 1K characters',
         },
         tags: [`user:${userId}`], // Required for LangSmith cost dashboard queries
       }
@@ -92,7 +84,7 @@ export class TTSIntegration {
       const { result, usage } = await generateWithTracing(responseText, voice);
 
       // Save TTS cost to database for reliable tracking
-      await this.saveTTSCost(userId, characterCount, estimatedCostUSD);
+      await this.saveTTSCost(userId, characterCount, costUsd);
 
       logger.info('TTS integration: audio generated', {
         userId,

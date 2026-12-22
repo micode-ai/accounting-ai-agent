@@ -14,7 +14,7 @@ Domain wiki for the Accounting AI Agent monorepo. Each page covers one coherent 
 | [organizations](organizations.md) | Multi-tenant company grouping, shared conversations, admin/member roles |
 | [telegram-bot](telegram-bot.md) | Telegraf chatbot orchestrator + AIChatRouter / OcrFlowHandler / RateLimiter sub-modules; account linking via 6-digit codes |
 | [tax-reminders](tax-reminders.md) | Proactive Telegram + in-chat reminders for upcoming Polish tax deadlines; hourly scheduler |
-| [ocr](ocr.md) | Receipt/invoice OCR via GPT-4o vision; structured `ParsedReceipt` output |
+| [ocr](ocr.md) | Receipt/invoice OCR via GPT-6 vision; structured `ParsedReceipt` output |
 | [subscriptions](subscriptions.md) | Stripe billing (free/pro plans), webhooks, referral program |
 | [hr](hr.md) | Employee management, Polish payroll calculations, contracts, absences |
 | [database](database.md) | PostgreSQL schema (Prisma), Redis usage, key models reference |

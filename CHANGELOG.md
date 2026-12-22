@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **HR payslip PDF** — a Polish one-page payslip per payroll row (download in Payroll and My payslips) and the whole month in one PDF for the admin; source, list number and generation date printed, figures missing from a wFirma file shown as "brak w pliku", employer cost only on the admin's copy, no PESEL or bank account. The employer NIP is set by the organization admin on the Payroll tab (personal records use the KSeF NIP). `GET /api/hr/payroll/:id/payslip.pdf`, `GET /api/hr/payroll/payslips.pdf`, `GET|PUT /api/hr/employer`.
 - **Payslip from the chat** — "send me my payslip" in the web chat or Telegram returns the PDF: own payslip, or for an admin an employee by name or every payslip of a month (`get_payslip`). The web shows download buttons under the answer (kept in history, access checked on every download); the Telegram bot sends the file only in a private chat and refuses in groups without naming anyone. Ambiguous names are asked back, former employees can be found; no amounts in chat texts or logs.
 
+### Changed
+- The chat, receipt reading and text-to-speech use GPT-6 and `gpt-audio-1.5`, because OpenAI switches off its TTS models on 2027-01-06 and GPT-4o on 2027-01-14. Stored GPT-4o and GPT-4.1 settings are replaced at call time. (AIA-172)
+
 ### Fixed
 - AI costs are read from the LangSmith v2 API (v1 run queries stop on 2027-02-15). When LangSmith cannot be read, the admin panel shows "—" and the cost pages say the data is unavailable, instead of zero costs. (AIA-171)
 - HR: the payslip of an admin's or member's own personal (non-organization) employee downloads; before, the organization scope hid it (404).

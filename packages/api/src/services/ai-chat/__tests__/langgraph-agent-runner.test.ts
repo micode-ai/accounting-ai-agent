@@ -59,6 +59,14 @@ describe('LangGraphAgentRunner.createModel', () => {
     expect(callArgs.maxTokens).toBeDefined();
   });
 
+  it('turns reasoning off and uses max_completion_tokens for GPT-6, which rejects max_tokens', () => {
+    LangGraphAgentRunner.createModel('openai', 'sk-test', 'gpt-6-luna');
+    const [callArgs] = ChatOpenAI.mock.calls[0];
+    expect(callArgs.maxTokens).toBeUndefined();
+    expect(callArgs.temperature).toBeDefined();
+    expect(callArgs.modelKwargs).toEqual({ reasoning_effort: 'none', max_completion_tokens: 4096 });
+  });
+
   it('throws when apiKey is empty string', () => {
     expect(() => LangGraphAgentRunner.createModel('openai', '')).toThrow(
       'No API key provided for provider: openai'
@@ -308,17 +316,25 @@ describe('LangGraphAgentRunner retired model fallback', () => {
   test('a retired stored model falls back to the provider default and reports it', async () => {
     const { runner, created } = setup('gpt-5-mini', retiredError());
     const result = await runner.run([], 'hello', 'u1', 'c1', 'openai');
-    expect(created).toEqual(['gpt-5-mini', 'gpt-4o']);
-    expect(result.response).toBe('answer from gpt-4o');
-    expect(result.actualModel).toBe('gpt-4o');
+    expect(created).toEqual(['gpt-5-mini', 'gpt-6-luna']);
+    expect(result.response).toBe('answer from gpt-6-luna');
+    expect(result.actualModel).toBe('gpt-6-luna');
   });
 
   test('a "model not found" error also triggers the fallback', async () => {
     const err = Object.assign(new Error('The model `gpt-9` does not exist or you do not have access to it.'), { status: 404, code: 'model_not_found' });
     const { runner } = setup('gpt-9', err);
     const result = await runner.run([], 'hello', 'u1', 'c1', 'openai');
-    expect(result.actualModel).toBe('gpt-4o');
+    expect(result.actualModel).toBe('gpt-6-luna');
   });
+
+  test.each(['gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'gpt-4.1-mini', 'gpt-4o-2024-08-06'])(
+    'a stored %s, switched off on 2027-01-14, is replaced before the call', async (stored) => {
+      const { runner, created } = setup(stored, retiredError());
+      const result = await runner.run([], 'hello', 'u1', 'c1', 'openai');
+      expect(created).toEqual(['gpt-6-luna']);
+      expect(result.actualModel).toBe('gpt-6-luna');
+    });
 
   test('other errors are not swallowed', async () => {
     const { runner, created } = setup('gpt-5-mini', Object.assign(new Error('429 Rate limit reached'), { status: 429 }));
@@ -327,8 +343,8 @@ describe('LangGraphAgentRunner retired model fallback', () => {
   });
 
   test('no fallback when the failing model already is the default', async () => {
-    const { runner, created } = setup('gpt-4o', retiredError());
+    const { runner, created } = setup('gpt-6-luna', retiredError());
     await expect(runner.run([], 'hello', 'u1', 'c1', 'openai')).rejects.toThrow('deprecated');
-    expect(created).toEqual(['gpt-4o']);
+    expect(created).toEqual(['gpt-6-luna']);
   });
 });

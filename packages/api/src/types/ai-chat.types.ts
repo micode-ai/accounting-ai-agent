@@ -21,7 +21,7 @@ export interface LLMConfig {
 export const DEFAULT_LLM_CONFIG: Record<LLMProvider, LLMConfig> = {
   openai: {
     provider: 'openai',
-    model: 'gpt-4o',
+    model: 'gpt-6-luna',
     maxTokens: 4096,
     temperature: 0.7,
   },
@@ -32,6 +32,23 @@ export const DEFAULT_LLM_CONFIG: Record<LLMProvider, LLMConfig> = {
     temperature: 0.7,
   },
 };
+
+/** OpenAI switches these off on 2027-01-14. They may still be stored in user settings or DEFAULT_LLM_MODEL. */
+const RETIRED_OPENAI_MODELS = /^gpt-(4o|4o-mini|4\.1|4\.1-mini)(-\d{4}-\d{2}-\d{2})?$/;
+
+/** The model to call for a stored setting: a retired one becomes the provider default. */
+export function resolveChatModel(provider: LLMProvider, model?: string): string | undefined {
+  if (provider === 'openai' && model && RETIRED_OPENAI_MODELS.test(model)) return DEFAULT_LLM_CONFIG.openai.model;
+  return model;
+}
+
+/**
+ * GPT-6 in Chat Completions rejects `max_tokens`, and rejects `temperature` unless reasoning is off.
+ * This LangChain version knows neither parameter, so they go through `modelKwargs`.
+ */
+export function gpt6Params(maxTokens?: number): Record<string, unknown> {
+  return { reasoning_effort: 'none', max_completion_tokens: maxTokens };
+}
 
 // ============================================
 // MESSAGE TYPES
