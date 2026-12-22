@@ -4,9 +4,14 @@
  * Provides user-level and conversation-level cost analytics
  */
 
-import { Client, Run } from 'langsmith';
 import { PrismaClient } from '@prisma/client';
 import { logger } from '../../utils/logger';
+import {
+  LangSmithRun,
+  LangSmithRunsClient,
+  LangSmithUnavailableError,
+  MAX_WINDOW_MS,
+} from './langsmith-runs.client';
 import {
   LangSmithRunMetrics,
   UserCostSummary,
@@ -26,7 +31,7 @@ interface CacheEntry<T> {
 }
 
 export class LangSmithService {
-  private client: Client;
+  private client: LangSmithRunsClient;
   private prisma: PrismaClient;
   private projectName: string;
   private apiLock: Promise<void> = Promise.resolve();
@@ -36,12 +41,13 @@ export class LangSmithService {
   constructor(prisma: PrismaClient) {
     this.prisma = prisma;
 
-    this.client = new Client({
+    this.projectName = process.env.LANGCHAIN_PROJECT || 'accounting-ai-agent';
+
+    this.client = new LangSmithRunsClient({
       apiKey: process.env.LANGCHAIN_API_KEY,
       apiUrl: process.env.LANGCHAIN_ENDPOINT || 'https://api.smith.langchain.com',
+      projectName: this.projectName,
     });
-
-    this.projectName = process.env.LANGCHAIN_PROJECT || 'accounting-ai-agent';
 
     logger.info('LangSmithService initialized', {
       projectName: this.projectName,
@@ -325,35 +331,18 @@ export class LangSmithService {
 
       try {
         // Fetch runs with user filter
-        const runs = this.client.listRuns({
-          projectName: this.projectName,
-          runType: 'llm',
+        const runs = await this.client.listLlmRuns({
+          start,
+          end,
           filter: `has(tags, "user:${params.userId}")`,
         });
 
-        let rawRunCount = 0;
-        let skippedByDate = 0;
-
-        for await (const run of runs) {
-          rawRunCount++;
-
-          // Manual date filtering
-          const runStartTime = run.start_time ? new Date(run.start_time) : null;
-          if (runStartTime && (runStartTime < start || runStartTime > end)) {
-            skippedByDate++;
-            continue;
-          }
-
-          const metric = this.convertRunToMetrics(run);
-          if (metric) {
-            metrics.push(metric);
-          }
+        for (const run of runs) {
+          metrics.push(this.convertRunToMetrics(run));
         }
 
         logger.debug('LangSmith fetchUserRuns end', {
           userId: params.userId,
-          rawRunCount,
-          skippedByDate,
           metricsCount: metrics.length,
         });
 
@@ -371,7 +360,7 @@ export class LangSmithService {
           stack: error instanceof Error ? error.stack : undefined,
           userId: params.userId
         });
-        return [];
+        throw error;
       }
     });
   }
@@ -388,17 +377,15 @@ export class LangSmithService {
     });
 
     try {
-      const runs = this.client.listRuns({
-        projectName: this.projectName,
-        runType: 'llm',
+      const end = new Date();
+      const runs = await this.client.listLlmRuns({
+        start: new Date(end.getTime() - MAX_WINDOW_MS),
+        end,
         filter: `has(tags, "conv:${conversationId}")`,
       });
 
-      for await (const run of runs) {
-        const metric = this.convertRunToMetrics(run);
-        if (metric) {
-          metrics.push(metric);
-        }
+      for (const run of runs) {
+        metrics.push(this.convertRunToMetrics(run));
       }
 
       logger.info('Fetched LangSmith runs for conversation', {
@@ -409,10 +396,10 @@ export class LangSmithService {
       return metrics;
     } catch (error) {
       logger.error('Failed to fetch LangSmith runs for conversation', {
-        error,
+        error: error instanceof Error ? error.message : error,
         conversationId,
       });
-      return [];
+      throw error;
     }
   }
 
@@ -452,32 +439,13 @@ export class LangSmithService {
 
       try {
         // Fetch ALL LLM runs without user filter
-        const runs = this.client.listRuns({
-          projectName: this.projectName,
-          runType: 'llm',
-        });
+        const runs = await this.client.listLlmRuns({ start, end });
 
-        let rawRunCount = 0;
-        let skippedByDate = 0;
-
-        for await (const run of runs) {
-          rawRunCount++;
-
-          const runStartTime = run.start_time ? new Date(run.start_time) : null;
-          if (runStartTime && (runStartTime < start || runStartTime > end)) {
-            skippedByDate++;
-            continue;
-          }
-
-          const metric = this.convertRunToMetrics(run);
-          if (metric) {
-            metrics.push(metric);
-          }
+        for (const run of runs) {
+          metrics.push(this.convertRunToMetrics(run));
         }
 
         logger.debug('LangSmith fetchAllRuns end', {
-          rawRunCount,
-          skippedByDate,
           metricsCount: metrics.length,
         });
 
@@ -494,21 +462,35 @@ export class LangSmithService {
           error: error instanceof Error ? error.message : error,
           stack: error instanceof Error ? error.stack : undefined,
         });
-        return [];
+        throw error;
       }
     });
   }
 
+  /** All runs, or null when LangSmith cannot be read: the callers still have figures from the database. */
+  private async fetchAllRunsOrNull(timeRange: string): Promise<LangSmithRunMetrics[] | null> {
+    try {
+      return await this.fetchAllRuns(timeRange);
+    } catch (error) {
+      if (error instanceof LangSmithUnavailableError) return null;
+      throw error;
+    }
+  }
+
   /**
    * Get aggregated stats for ALL users
-   * Returns a map of userId -> UserCostSummary
+   * Returns a map of userId -> UserCostSummary. With `llmAvailable: false` LangSmith could not be read:
+   * only the TTS figures are real, the LLM ones are unknown (not zero).
    */
-  async getAllUserStats(timeRange: string = 'year'): Promise<Map<string, UserCostSummary>> {
+  async getAllUserStats(
+    timeRange: string = 'year'
+  ): Promise<{ stats: Map<string, UserCostSummary>; llmAvailable: boolean }> {
     // Fetch LLM runs from LangSmith and TTS costs from database in parallel
-    const [allRuns, allUsersTTS] = await Promise.all([
-      this.fetchAllRuns(timeRange),
+    const [fetchedRuns, allUsersTTS] = await Promise.all([
+      this.fetchAllRunsOrNull(timeRange),
       this.getAllUsersTTSFromDatabase(),
     ]);
+    const allRuns = fetchedRuns ?? [];
 
     // Group LLM runs by userId
     const runsByUser = new Map<string, LangSmithRunMetrics[]>();
@@ -537,26 +519,32 @@ export class LangSmithService {
       uniqueUsers: userStats.size,
     });
 
-    return userStats;
+    return { stats: userStats, llmAvailable: fetchedRuns !== null };
   }
 
   /**
-   * Get admin dashboard aggregated totals
+   * Get admin dashboard aggregated totals. LLM figures are null when LangSmith cannot be read.
    */
   async getAdminTotals(timeRange: string = 'year'): Promise<{
-    totalCost: number;
-    totalTokens: number;
-    totalConversations: number;
-    totalRuns: number;
+    totalCost: number | null;
+    totalTokens: number | null;
+    totalConversations: number | null;
+    totalRuns: number | null;
     ttsCost: number;
     ttsCharacters: number;
     ttsCalls: number;
   }> {
     // Fetch LLM runs from LangSmith and TTS totals from database in parallel
     const [allRuns, dbTTS] = await Promise.all([
-      this.fetchAllRuns(timeRange),
+      this.fetchAllRunsOrNull(timeRange),
       this.getTotalTTSFromDatabase(),
     ]);
+
+    // ttsCalls: no longer tracking individual calls
+    const tts = { ttsCost: dbTTS.ttsCost, ttsCharacters: dbTTS.ttsCharacters, ttsCalls: 0 };
+    if (!allRuns) {
+      return { totalCost: null, totalTokens: null, totalConversations: null, totalRuns: null, ...tts };
+    }
 
     let totalCost = 0;
     let totalTokens = 0;
@@ -575,16 +563,14 @@ export class LangSmithService {
       totalTokens,
       totalConversations: conversationIds.size,
       totalRuns: allRuns.length,
-      ttsCost: dbTTS.ttsCost,
-      ttsCharacters: dbTTS.ttsCharacters,
-      ttsCalls: 0, // No longer tracking individual calls
+      ...tts,
     };
   }
 
   /**
    * Convert LangSmith Run to our metrics format
    */
-  private convertRunToMetrics(run: Run): LangSmithRunMetrics | null {
+  private convertRunToMetrics(run: LangSmithRun): LangSmithRunMetrics {
     const promptTokens = run.prompt_tokens || 0;
     const completionTokens = run.completion_tokens || 0;
 
@@ -606,8 +592,9 @@ export class LangSmithService {
 
     return {
       runId: run.id,
-      name: run.name,
-      runType: run.run_type as LangSmithRunMetrics['runType'],
+      name: run.name || 'unknown',
+      // v2 may return either casing.
+      runType: (run.run_type || 'llm').toLowerCase() as LangSmithRunMetrics['runType'],
       startTime,
       endTime,
       latencyMs,
@@ -987,9 +974,9 @@ export class LangSmithService {
   /**
    * Extract model name from run
    */
-  private extractModelName(run: Run): string | undefined {
+  private extractModelName(run: LangSmithRun): string | undefined {
     // Try different locations where model name might be stored
-    const extra = run.extra as Record<string, any> | undefined;
+    const extra = run.extra;
 
     return (
       extra?.metadata?.model ||

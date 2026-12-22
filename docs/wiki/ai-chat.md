@@ -21,6 +21,7 @@ The core product feature: a LangGraph-based AI accounting assistant with 100 too
 - **Per-user LLM** — each user may specify their own OpenAI API key and preferred model (GPT-4o, GPT-4o-mini, Gemini); falls back to platform default.
 - **Title generation** — conversation title is auto-generated from the first message using a fast LLM call (`generateTitleFromMessage`).
 - **LangSmith tracing** — every `processMessage` call is wrapped with `traceable()` for observability.
+- **LangSmith reads** (`services/langsmith/langsmith-runs.client.ts`) — cost pages query the v2 REST API directly, not the SDK: trace redaction subclasses the installed SDK client, so an SDK bump is a separate job. Always send `min_start_time` (v2 defaults to the last 24 hours; max window 401 days). A failed read throws `LangSmithUnavailableError` and is shown as unknown (`null` / "—"), never as zero.
 - **TTS integration** — `TTSIntegration` post-processes AI replies to strip markdown before TTS synthesis.
 - **Memory injection** — `AIMemoryService` injects persistent facts into the system prompt before each request.
 

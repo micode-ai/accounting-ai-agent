@@ -42,6 +42,7 @@ function AICostsDashboardContent() {
     timeRange,
     setTimeRange,
     isLoading,
+    isError,
     refetch,
   } = useAICosts();
 
@@ -78,6 +79,15 @@ function AICostsDashboardContent() {
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="space-y-6">
+          {isError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 p-4 text-sm text-amber-900 dark:text-amber-200"
+            >
+              {t.unavailable}
+            </div>
+          )}
+
           {/* Time Range Selector */}
           <div className="flex justify-between items-center">
             <TimeRangeSelector

@@ -966,6 +966,7 @@
   },
   "costs": {
     "title": "Panel Kosztów AI",
+    "unavailable": "Dane o kosztach AI są chwilowo niedostępne. Brak danych nie oznacza zerowych kosztów. Spróbuj ponownie później.",
     "backToChat": "Powrót do czatu",
     "refresh": "Odśwież dane",
     "timeRange": {

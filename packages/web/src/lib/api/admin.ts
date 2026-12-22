@@ -7,19 +7,21 @@ import { apiClient } from './api-client';
 export interface AdminDashboardStats {
   totalUsers: number;
   totalAdmins: number;
-  totalCost: number;
-  totalTokens: number;
-  totalConversations: number;
+  /** Null when LangSmith cannot be read (unknown, not zero). */
+  totalCost: number | null;
+  totalTokens: number | null;
+  totalConversations: number | null;
   ttsCost: number;
   ttsCharacters: number;
   ttsCalls: number;
 }
 
 export interface UserCosts {
-  totalCost: number;
-  totalTokens: number;
-  conversationCount: number;
-  runCount: number;
+  /** LLM figures are null when LangSmith cannot be read (unknown, not zero). */
+  totalCost: number | null;
+  totalTokens: number | null;
+  conversationCount: number | null;
+  runCount: number | null;
   ttsCost: number;
   ttsCharacters: number;
   ttsCalls: number;
@@ -109,6 +111,7 @@ export type ToolCategory = 'wfirma' | 'ksef' | 'memory' | 'hr' | 'org' | 'other'
 
 export interface UserDeepStats {
   range: StatsRange;
+  /** Null when LangSmith cannot be read (unknown, not zero). */
   cost: {
     totalUsd: number;
     totalTokens: number;
@@ -117,7 +120,7 @@ export interface UserDeepStats {
     runCount: number;
     langsmithConversationCount: number;
     avgCostPerLangsmithConversation: number;
-  };
+  } | null;
   activityByDay: Array<{ date: string; toolCalls: number; conversations: number }>;
   conversations: { totalInRange: number };
   toolUsage: {
