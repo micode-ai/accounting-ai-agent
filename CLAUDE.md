@@ -38,7 +38,7 @@ npm run test --filter=@accounting-ai-agent/web
 npm run test:e2e
 
 # Chat agent eval (real model, fixture tools; run before/after prompt or tool changes)
-npm run eval:chat -w packages/api -- --model gpt-4o --out before.json
+npm run eval:chat -w packages/api -- --model gpt-6-luna --out before.json
 ```
 
 ## Architecture
@@ -61,7 +61,7 @@ routes/      → controllers/      → services/      → Prisma/Redis
 - **AIMemoryService** - Persistent cross-session AI context memory (CRUD + prompt injection)
 - **AIMemoryExtractionService** - Fire-and-forget memory extraction from conversations (pattern-based, zero LLM cost)
 - **AuthService** - JWT + OAuth (Google); HTTP layer split into AuthCore/OAuth/Token/Profile controllers
-- **TTSService** - Text-to-speech via OpenAI TTS API
+- **TTSService** - Text-to-speech via OpenAI `gpt-audio-1.5` (a recording is used only when its transcript matches the text)
 - **OrganizationService** - Company grouping with admin/member roles and membership approval
 - **TelegramBotService** - Telegraf chatbot orchestrator; account linking via 6-digit codes. Delegates to sub-modules: `AIChatRouter` (text → AIChatService), `OcrFlowHandler` (photo → receipt OCR → expense), `TelegramRateLimiter` (Redis-backed per-user limits)
 - **TaxDeadlineReminderService** (`services/notifications/`) - Hourly scheduler (started in `index.ts`) that proactively notifies users about upcoming Polish tax deadlines and custom reminders (reads the due, still-open items from `RemindersService`; skips done/paid/opted-out) via Telegram DM and Web Push (`PushNotificationService`); each channel runs only when available; deduped per day via Redis

@@ -18,7 +18,9 @@ The core product feature: a LangGraph-based AI accounting assistant with 100 too
 - **LangGraph StateGraph** — conversation loop is a `StateGraph` with `MessagesAnnotation`; agent node → `ToolNode` → back to agent until no tool calls remain.
 - **Tool categories** — `invoice`, `contractor`, `expense`, `payment`, `declaration`, `document`, `ledger`, `taxregister`, `term`, `vehicle`, `hr`, `ksef`, `biala-lista`, `company`, `financial`, `user`, `tax-calendar`.
 - **Locale auto-detect** — `detectLocale()` inspects the last user message; formatters use `Locale` to return pl/en/ru markdown.
-- **Per-user LLM** — each user may specify their own OpenAI API key and preferred model (GPT-4o, GPT-4o-mini, Gemini); falls back to platform default.
+- **Per-user LLM** — each user may specify their own OpenAI API key and preferred model (GPT-6 Luna, GPT-6 Sol, Gemini); falls back to platform default.
+- **Retired models** — OpenAI switches off GPT-4o and GPT-4.1 on 2027-01-14 (AIA-172). `resolveChatModel` replaces a stored one with the provider default before the call, so no data migration is needed. GPT-6 rejects `max_tokens`, and `temperature` unless reasoning is off: use `gpt6Params`.
+- **Speech** — `TTSService` reads answers with `gpt-audio-1.5`, in parts of about 300 characters. It is a chat model, so a part whose transcript differs from the text is read again and then fails; auto-play answers stay text.
 - **Title generation** — conversation title is auto-generated from the first message using a fast LLM call (`generateTitleFromMessage`).
 - **LangSmith tracing** — every `processMessage` call is wrapped with `traceable()` for observability.
 - **LangSmith reads** (`services/langsmith/langsmith-runs.client.ts`) — cost pages query the v2 REST API directly, not the SDK: trace redaction subclasses the installed SDK client, so an SDK bump is a separate job. Always send `min_start_time` (v2 defaults to the last 24 hours; max window 401 days). A failed read throws `LangSmithUnavailableError` and is shown as unknown (`null` / "—"), never as zero.
@@ -33,7 +35,7 @@ The core product feature: a LangGraph-based AI accounting assistant with 100 too
 
 ```bash
 # key from the environment or packages/api/.env (OPENAI_API_KEY / GOOGLE_API_KEY)
-npm run eval:chat -w packages/api -- --model gpt-4o --repeat 3 --out before.json
+npm run eval:chat -w packages/api -- --model gpt-6-luna --repeat 3 --out before.json
 npm run eval:chat -w packages/api -- --compare before.json after.json
 ```
 

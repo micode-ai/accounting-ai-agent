@@ -293,7 +293,7 @@ model UserApiCredentials {
   // LLM Provider credentials
   llmProvider           String?  // 'openai' | 'google' | null (use app default)
   llmApiKey             String?  @db.Text
-  llmModel              String?  // e.g., 'gpt-4o', 'gemini-2.5-flash'
+  llmModel              String?  // e.g., 'gpt-6-luna', 'gemini-2.5-flash'
 
   // Metadata
   wfirmaLastValidated   DateTime?

@@ -16,7 +16,7 @@ import { companyEnrichmentService } from '../company-enrichment.instance';
 import {
   LLMProvider,
   ChatMessage,
-  DEFAULT_LLM_CONFIG,
+  DEFAULT_LLM_CONFIG, gpt6Params, resolveChatModel,
   Locale,
 } from '../../types/ai-chat.types';
 import { getSystemPrompt } from './constants';
@@ -72,7 +72,8 @@ export class LangGraphAgentRunner {
       throw new Error('No LLM API key configured. Please add your API key in Settings → API Credentials.');
     }
 
-    const { provider: selectedProvider, apiKey, model: selectedModel } = userCreds;
+    const { provider: selectedProvider, apiKey } = userCreds;
+    const selectedModel = resolveChatModel(selectedProvider, userCreds.model);
 
     logger.debug('Using user-specific LLM credentials from database', {
       userId,
@@ -274,6 +275,15 @@ export class LangGraphAgentRunner {
     }
 
     // Newer OpenAI models only accept temperature=1 and use max_completion_tokens
+    if (modelToUse.startsWith('gpt-6')) {
+      return new ChatOpenAI({
+        modelName: modelToUse,
+        temperature: config.temperature,
+        modelKwargs: gpt6Params(config.maxTokens),
+        openAIApiKey: apiKey,
+      });
+    }
+
     const isNewerModel =
       modelToUse.startsWith('gpt-5') ||
       modelToUse.startsWith('o1') ||

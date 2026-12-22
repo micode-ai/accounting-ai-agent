@@ -39,7 +39,7 @@ Returns legal form, share capital, board members for limited companies (sp. z o.
 
 ### Receipt OCR → expense (Telegram photo handler)
 
-Photographs of paragony / faktury sent to the Telegram bot are processed by `ReceiptOCRService` (OpenAI GPT-4o vision; runs on the user's per-user OpenAI key from `UserApiCredentials.llmApiKey`, mirroring the AI chat) and replied with a structured markdown card. The card now carries an inline **"✅ Add as expense"** button: pressing it dispatches to `createExpenseFromParsedReceipt` (in `packages/api/src/services/ai-chat/tools/expense.tools.ts`), which resolves the seller via `WFirmaContractorService.getContractors({ nip })` (creating the contractor with GUS BIR1.1 enrichment when missing) and then calls `WFirmaExpenseService.createExpense`. The same path is exposed to the AI chat as the `create_expense_from_receipt` tool, so the user can also book a receipt by asking in text.
+Photographs of paragony / faktury sent to the Telegram bot are processed by `ReceiptOCRService` (OpenAI GPT-6 vision; runs on the user's per-user OpenAI key from `UserApiCredentials.llmApiKey`, mirroring the AI chat) and replied with a structured markdown card. The card now carries an inline **"✅ Add as expense"** button: pressing it dispatches to `createExpenseFromParsedReceipt` (in `packages/api/src/services/ai-chat/tools/expense.tools.ts`), which resolves the seller via `WFirmaContractorService.getContractors({ nip })` (creating the contractor with GUS BIR1.1 enrichment when missing) and then calls `WFirmaExpenseService.createExpense`. The same path is exposed to the AI chat as the `create_expense_from_receipt` tool, so the user can also book a receipt by asking in text.
 
 ## HR files (Kadry i płace)
 

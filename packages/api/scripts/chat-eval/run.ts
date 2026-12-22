@@ -3,7 +3,7 @@
  * schemas, answers tool calls from fixtures (nothing reaches wFirma, the DB or Redis), scores the run
  * and records token usage, so a prompt or tool change can be compared before/after on quality AND cost.
  *
- *   OPENAI_API_KEY=... npx tsx scripts/chat-eval/run.ts --provider openai --model gpt-4o --repeat 3 --out before.json
+ *   OPENAI_API_KEY=... npx tsx scripts/chat-eval/run.ts --provider openai --model gpt-6-luna --repeat 3 --out before.json
  *   GOOGLE_API_KEY=... npx tsx scripts/chat-eval/run.ts --provider google --model gemini-2.5-flash
  *   npx tsx scripts/chat-eval/run.ts --compare before.json after.json
  *
@@ -26,6 +26,8 @@ const NO_DATA = 'No data found for these filters.';
 
 /** Approximate list prices, USD per 1M tokens (input, output). Edit when they change; cached input is not discounted here. */
 const PRICES: Record<string, [number, number]> = {
+  'gpt-6-luna': [0.1, 0.5],
+  'gpt-6-sol': [2, 10],
   'gpt-4o': [2.5, 10],
   'gpt-4o-mini': [0.15, 0.6],
   'gpt-4.1': [2, 8],
@@ -268,7 +270,7 @@ async function main(): Promise<void> {
     return;
   }
   const provider = (opts.provider === 'google' ? 'google' : 'openai') as LLMProvider;
-  const model = typeof opts.model === 'string' ? opts.model : provider === 'google' ? 'gemini-2.5-flash' : 'gpt-4o';
+  const model = typeof opts.model === 'string' ? opts.model : provider === 'google' ? 'gemini-2.5-flash' : 'gpt-6-luna';
   const apiKey = provider === 'google' ? process.env.GOOGLE_API_KEY : process.env.OPENAI_API_KEY;
   if (!apiKey) throw new Error(`Set ${provider === 'google' ? 'GOOGLE_API_KEY' : 'OPENAI_API_KEY'} in the environment.`);
   const repeat = Number(opts.repeat ?? 3);
