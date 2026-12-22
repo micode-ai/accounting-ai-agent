@@ -28,6 +28,7 @@ export type StatsRange = 'week' | 'month' | 'year';
 
 export interface UserDeepStats {
   range: StatsRange;
+  /** Null when LangSmith cannot be read (unknown, not zero). */
   cost: {
     totalUsd: number;
     totalTokens: number;
@@ -36,7 +37,7 @@ export interface UserDeepStats {
     runCount: number;
     langsmithConversationCount: number;
     avgCostPerLangsmithConversation: number;
-  };
+  } | null;
   activityByDay: Array<{ date: string; toolCalls: number; conversations: number }>;
   conversations: { totalInRange: number };
   toolUsage: {

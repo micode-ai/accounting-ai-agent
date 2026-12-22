@@ -966,6 +966,7 @@
   },
   "costs": {
     "title": "AI Cost Dashboard",
+    "unavailable": "AI cost data is temporarily unavailable. Missing figures are not zero costs. Try again later.",
     "backToChat": "Back to Chat",
     "refresh": "Refresh data",
     "timeRange": {

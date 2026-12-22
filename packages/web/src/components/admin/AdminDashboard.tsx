@@ -18,7 +18,8 @@ const translations = {
 };
 
 // Format currency
-function formatCurrency(value: number): string {
+function formatCurrency(value: number | null | undefined): string {
+  if (value == null) return '—';
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
@@ -151,20 +152,20 @@ export function AdminDashboard() {
           <StatCard
             icon={<DollarSign className="h-6 w-6" />}
             label={t.stats.totalCost}
-            value={formatCurrency(stats?.totalCost ?? 0)}
+            value={formatCurrency(stats?.totalCost)}
             isLoading={statsLoading}
           />
           <StatCard
             icon={<Volume2 className="h-6 w-6" />}
             label={t.stats.ttsCost}
-            value={formatCurrency(stats?.ttsCost ?? 0)}
+            value={formatCurrency(stats?.ttsCost)}
             isLoading={statsLoading}
             color="pink"
           />
           <StatCard
             icon={<MessageSquare className="h-6 w-6" />}
             label={t.stats.totalConversations}
-            value={stats?.totalConversations ?? 0}
+            value={stats?.totalConversations ?? '—'}
             isLoading={statsLoading}
           />
         </div>
@@ -283,7 +284,7 @@ export function AdminDashboard() {
                         {formatCurrency(user.costs.ttsCost)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-600 dark:text-gray-300">
-                        {user.costs.conversationCount}
+                        {user.costs.conversationCount ?? '—'}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-300">
                         {new Date(user.createdAt).toLocaleDateString()}

@@ -26,6 +26,7 @@ function StatCell({ label, value }: { label: string; value: string }) {
 }
 
 const fmt = new Intl.NumberFormat();
+const num = (value: number | undefined) => (value === undefined ? '—' : fmt.format(value));
 
 export function UsageStatsPanel({ stats }: UsageStatsPanelProps) {
   const { locale } = useLocale();
@@ -37,12 +38,12 @@ export function UsageStatsPanel({ stats }: UsageStatsPanelProps) {
       <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-4">{t.cost}</h2>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <StatCell label={t.totalCost} value={`$${cost.totalUsd.toFixed(4)}`} />
-        <StatCell label={t.totalTokens} value={fmt.format(cost.totalTokens)} />
-        <StatCell label={t.promptTokens} value={fmt.format(cost.promptTokens)} />
-        <StatCell label={t.completionTokens} value={fmt.format(cost.completionTokens)} />
-        <StatCell label={t.runs} value={fmt.format(cost.runCount)} />
-        <StatCell label={t.conversations} value={fmt.format(cost.langsmithConversationCount)} />
+        <StatCell label={t.totalCost} value={cost ? `$${cost.totalUsd.toFixed(4)}` : '—'} />
+        <StatCell label={t.totalTokens} value={num(cost?.totalTokens)} />
+        <StatCell label={t.promptTokens} value={num(cost?.promptTokens)} />
+        <StatCell label={t.completionTokens} value={num(cost?.completionTokens)} />
+        <StatCell label={t.runs} value={num(cost?.runCount)} />
+        <StatCell label={t.conversations} value={num(cost?.langsmithConversationCount)} />
       </div>
     </section>
   );

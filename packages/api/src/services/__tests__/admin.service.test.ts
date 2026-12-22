@@ -7,7 +7,7 @@ jest.mock('../langsmith.instance', () => ({
         runCount: 0, conversationCount: 0, avgCostPerConversation: 0,
       },
     }),
-    getAllUserStats: jest.fn().mockResolvedValue(new Map()),
+    getAllUserStats: jest.fn().mockResolvedValue({ stats: new Map(), llmAvailable: true }),
     getAdminTotals: jest.fn().mockResolvedValue({
       totalCost: 0, totalTokens: 0, totalConversations: 0,
       ttsCost: 0, ttsCharacters: 0, ttsCalls: 0,
@@ -18,6 +18,7 @@ jest.mock('../langsmith.instance', () => ({
 import { AdminService } from '../admin.service';
 import { PrismaClient } from '@prisma/client';
 import { langsmithService } from '../langsmith.instance';
+import { LangSmithUnavailableError } from '../langsmith/langsmith-runs.client';
 
 const mockPrisma = {
   user: {
@@ -565,5 +566,42 @@ describe('AdminService.getUserDeepStats', () => {
     });
     const svc = new AdminService(mockPrisma, mockAuditLogService as any);
     await expect(svc.getUserDeepStats(TARGET_ID, 'month')).rejects.toThrow(/not found/);
+  });
+});
+
+describe('AdminService when LangSmith is unavailable', () => {
+  const service = () => new AdminService(mockPrisma, mockAuditLogService as any);
+
+  it('getUsers still lists users, with unknown LLM costs and real TTS costs', async () => {
+    (mockPrisma.user.findMany as jest.Mock).mockResolvedValue([{ id: TARGET_ID }, { id: ACTOR_ID }]);
+    (mockPrisma.user.count as jest.Mock).mockResolvedValue(2);
+    (langsmithService as any).getAllUserStats = jest.fn().mockResolvedValue({
+      llmAvailable: false,
+      stats: new Map([[TARGET_ID, { totalCost: 0, totalTokens: 0, conversationCount: 0, runCount: 0, ttsCost: 0.5, ttsCharacters: 10, ttsCalls: 0 }]]),
+    });
+
+    const { users } = await service().getUsers({});
+    expect(users[0].costs).toMatchObject({ totalCost: null, conversationCount: null, ttsCost: 0.5 });
+    expect(users[1].costs).toMatchObject({ totalCost: null, ttsCost: 0 });
+  });
+
+  it('getUserDeepStats returns the rest with cost: null, and still fails on other errors', async () => {
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValue({ id: TARGET_ID, ttsCharactersUsed: 1, ttsCostUsd: 0.1 });
+    (mockPrisma.aIConversation.count as jest.Mock).mockResolvedValue(5);
+    (mockPrisma.aIConversation.aggregate as jest.Mock).mockResolvedValue({ _max: { updatedAt: null } });
+    (mockPrisma.aIToolUsage.count as jest.Mock).mockResolvedValue(0);
+    (mockPrisma.aIToolUsage.groupBy as jest.Mock).mockResolvedValue([]);
+    (mockPrisma.aIToolUsage.findFirst as jest.Mock).mockResolvedValue(null);
+    (mockPrisma.aIMemory.count as jest.Mock).mockResolvedValue(0);
+    (mockPrisma.aIMemory.groupBy as jest.Mock).mockResolvedValue([]);
+    (mockPrisma.telegramLink.findUnique as jest.Mock).mockResolvedValue(null);
+
+    (langsmithService.getDashboardData as jest.Mock).mockRejectedValue(new LangSmithUnavailableError('410', 410));
+    const stats = await service().getUserDeepStats(TARGET_ID, 'month');
+    expect(stats.cost).toBeNull();
+    expect(stats.conversations.totalInRange).toBe(5);
+
+    (langsmithService.getDashboardData as jest.Mock).mockRejectedValue(new Error('db'));
+    await expect(service().getUserDeepStats(TARGET_ID, 'month')).rejects.toThrow('db');
   });
 });
