@@ -206,6 +206,14 @@ describe('parseFaqFromBody', () => {
     expect(faq).toEqual([{ q: 'Q?', a: 'A.' }]);
   });
 
+  it('reads questions written as subheadings of the FAQ heading', () => {
+    const faq = parseFaqFromBody('## FAQ\n\n### Q1?\nA1.\n\n### Q2?\nA2.\n\n## Next\n\nText.');
+    expect(faq).toEqual([
+      { q: 'Q1?', a: 'A1.' },
+      { q: 'Q2?', a: 'A2.' },
+    ]);
+  });
+
   it('returns [] when there is no FAQ section', () => {
     expect(parseFaqFromBody('# Title\n\nNo faq here.\n\n## Spis treści\n\n1. Coś')).toEqual([]);
   });

@@ -23,7 +23,7 @@ describe('ProductsPage', () => {
   it('heads each product with its own subheading', () => {
     render(<ProductsPage />);
     const names = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(names).toEqual(['eKsięgowy AI', 'MICODE', 'AI Budget']);
+    expect(names).toEqual(['Jakie produkty tworzy MICODE?', 'eKsięgowy AI', 'MICODE', 'AI Budget']);
   });
 
   it('embeds the ItemList structured data', () => {

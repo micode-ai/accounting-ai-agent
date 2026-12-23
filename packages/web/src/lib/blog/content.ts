@@ -62,9 +62,11 @@ function faqPlainText(md: string): string {
 /**
  * Extract FAQ question/answer pairs from an article body.
  *
- * Finds the first `## …FAQ…` heading and reads the `**Question?**` /
- * answer-paragraph pairs beneath it, stopping at the next heading or a thematic
- * break (`---`, `***`, `___`) — which in our articles precedes the disclaimer.
+ * Finds the first `## …FAQ…` heading and reads the question / answer-paragraph
+ * pairs beneath it. A question is a deeper heading (`### Question?`) or a bold
+ * line (`**Question?**`). Stops at the next heading of the same or a higher
+ * level, or a thematic break (`---`, `***`, `___`) — which in our articles
+ * precedes the disclaimer.
  * Returns [] when the article has no FAQ section. Lets us feed FAQPage
  * structured data straight from the visible prose, with no frontmatter
  * duplication and no risk of body/schema drift.
@@ -73,6 +75,7 @@ export function parseFaqFromBody(body: string): BlogFaqItem[] {
   const lines = body.split(/\r?\n/);
   const start = lines.findIndex((l) => /^#{2,6}\s.*FAQ/i.test(l));
   if (start === -1) return [];
+  const faqLevel = lines[start].indexOf(' ');
 
   const items: BlogFaqItem[] = [];
   let q: string | null = null;
@@ -88,8 +91,9 @@ export function parseFaqFromBody(body: string): BlogFaqItem[] {
 
   for (let i = start + 1; i < lines.length; i++) {
     const line = lines[i];
-    if (/^#{1,6}\s/.test(line) || /^(---|\*\*\*|___)\s*$/.test(line)) break;
-    const question = line.match(/^\*\*(.+?)\*\*\s*$/);
+    const heading = line.match(/^(#{1,6})\s+(.+?)\s*$/);
+    if ((heading && heading[1].length <= faqLevel) || /^(---|\*\*\*|___)\s*$/.test(line)) break;
+    const question = heading ? [line, heading[2]] : line.match(/^\*\*(.+?)\*\*\s*$/);
     if (question) {
       flush();
       q = question[1].trim();

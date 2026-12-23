@@ -2,6 +2,7 @@
 
 import { useLocale } from '@/contexts/LocaleContext';
 import { LegalPageLayout } from '@/components/legal/LegalPageLayout';
+import { QuestionAnswer } from '@/components/seo/QuestionAnswer';
 import enTranslations from '@/i18n/locales/en.json';
 import plTranslations from '@/i18n/locales/pl.json';
 import ruTranslations from '@/i18n/locales/ru.json';
@@ -27,6 +28,7 @@ export default function RodoPage() {
   return (
     <LegalPageLayout title={t.title}>
       <p className="text-sm text-gray-500 dark:text-gray-400 -mt-4 mb-8">{t.lastUpdated}</p>
+      <QuestionAnswer {...t.question} />
       {SECTION_KEYS.map((key) => {
         const section = sections[key];
         if (!section) return null;

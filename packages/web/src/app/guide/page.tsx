@@ -3,6 +3,7 @@ import { LocaleLink as Link } from '@/components/LocaleLink';
 import { ChevronRight } from 'lucide-react';
 import { useLocale } from '@/contexts/LocaleContext';
 import { GuidePageLayout } from '@/components/guide';
+import { QuestionAnswer } from '@/components/seo/QuestionAnswer';
 import en from '@/i18n/locales/en.json';
 import pl from '@/i18n/locales/pl.json';
 import ru from '@/i18n/locales/ru.json';
@@ -26,6 +27,8 @@ export default function GuideIndexPage() {
       summary={t.description}
       breadcrumbs={[{ label: t.breadcrumbHome }]}
     >
+      <QuestionAnswer {...t.question} />
+
       <div className="grid gap-4">
         {TOPICS.map((topic) => {
           const data = t.topics[topic.i18nKey];

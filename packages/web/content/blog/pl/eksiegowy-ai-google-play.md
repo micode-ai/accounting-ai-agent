@@ -7,7 +7,7 @@ description: "Aplikacja księgowa eKsięgowy AI na Androida jest w Google Play. 
 category: AI
 tags: [aplikacja księgowa, android, google play, ksef, asystent ai]
 publishedAt: 2026-12-16
-updatedAt: 2026-12-16
+updatedAt: 2026-12-23
 author: Zespół eKsięgowy AI
 status: published
 ---
@@ -18,7 +18,7 @@ status: published
 
 Do tej pory z asystenta korzystało się głównie w przeglądarce i przez bota na Telegramie. Wiele osób pracuje jednak przede wszystkim na telefonie: zdjęcie paragonu robi się przy kasie, a o terminie VAT łatwo zapomnieć w biegu. Dlatego eKsięgowy AI ma teraz własną aplikację na Androida. Poniżej opisujemy, jak ją zainstalować, co potrafi i czym różnią się plany.
 
-## Co nowego: aplikacja na Androida w Google Play
+## Co nowego w Google Play?
 
 Aplikacja nazywa się **eKsięgowy AI** i jest dostępna w Google Play w Polsce:
 
@@ -28,7 +28,9 @@ To ten sam asystent, który znasz z przeglądarki, opakowany w aplikację: ma w�
 
 Krótki film pokazujący aplikację: [eKsięgowy AI na YouTube](https://www.youtube.com/watch?v=uKOqEfGi138).
 
-## Jak zainstalować aplikację
+## Jak zainstalować aplikację?
+
+Zainstalujesz ją z Google Play na telefonie z Androidem, a po otwarciu zalogujesz się tym samym kontem co na eksiegowyai.pl. Oto kolejne kroki:
 
 1. Otwórz na telefonie [stronę aplikacji w Google Play](https://play.google.com/store/apps/details?id=pl.eksiegowyai.twa) albo wyszukaj w sklepie „eKsięgowy AI”.
 2. Stuknij **Zainstaluj**. Aplikacja działa na Androidzie 7.0 i nowszym.
@@ -37,7 +39,7 @@ Krótki film pokazujący aplikację: [eKsięgowy AI na YouTube](https://www.yout
 
 Dane są przypisane do konta, a nie do urządzenia. Rozmowa zaczęta na komputerze jest widoczna w telefonie i odwrotnie, a połączenia z wFirma i KSeF skonfigurowane w przeglądarce działają od razu w aplikacji.
 
-## Co potrafi eKsięgowy AI w telefonie
+## Co potrafi eKsięgowy AI w telefonie?
 
 Asystenta obsługujesz zwykłym językiem, po polsku, angielsku lub rosyjsku. Odpowiada na podstawie danych z Twojego konta wFirma, KSeF i dokumentów, które mu przekażesz.
 
@@ -94,22 +96,22 @@ Pamiętaj, że asystent pomaga w codziennej pracy, ale nie zastępuje księgoweg
 
 ## Najczęstsze pytania (FAQ)
 
-**Czy aplikacja eKsięgowy AI jest darmowa?**
+### Czy aplikacja eKsięgowy AI jest darmowa?
 Tak, aplikację instalujesz bezpłatnie z Google Play. Plan darmowy działa z Twoim własnym kluczem API OpenAI. Plan Pro z pakietem 500 wiadomości AI miesięcznie kupisz w aplikacji albo na stronie eksiegowyai.pl.
 
-**Czy aplikacja działa na iPhonie?**
+### Czy aplikacja działa na iPhonie?
 Nie ma jej w App Store. Na iPhonie korzystasz z wersji webowej na eksiegowyai.pl, którą w Safari możesz dodać do ekranu początkowego i używać jak aplikacji.
 
-**Czy dane w aplikacji są te same co w przeglądarce?**
+### Czy dane w aplikacji są te same co w przeglądarce?
 Tak. Logujesz się tym samym kontem, więc rozmowy, połączenie z wFirma, ustawienia KSeF, przypomnienia i subskrypcja są wspólne dla aplikacji i przeglądarki.
 
-**Czy potrzebuję konta w wFirma?**
+### Czy potrzebuję konta w wFirma?
 Do pytań podatkowych i terminów nie. Konto wFirma z własnymi kluczami API jest potrzebne, żeby asystent pokazywał Twoje faktury i kontrahentów oraz dodawał wydatki z paragonów.
 
-**Jak usunąć konto?**
+### Jak usunąć konto?
 W aplikacji w ustawieniach profilu albo na stronie eksiegowyai.pl/delete-account. Potwierdzasz to adresem e-mail, a aktywna subskrypcja zostaje anulowana.
 
-**Czy dostanę powiadomienia o terminach podatkowych?**
+### Czy dostanę powiadomienia o terminach podatkowych?
 Tak, jeśli włączysz powiadomienia push w profilu aplikacji. Przypomnienia możesz też otrzymywać na Telegramie po połączeniu konta z botem.
 
 ---

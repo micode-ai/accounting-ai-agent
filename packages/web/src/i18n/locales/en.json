@@ -610,6 +610,10 @@
       }
     },
     "rodoClause": {
+      "question": {
+        "title": "Who is the controller of your personal data in eKsięgowy AI?",
+        "answer": "MICODE sp. z o.o., based in Gdańsk, Poland. The full controller details, the purposes of processing and your rights are described below."
+      },
       "title": "GDPR Information Clause (Art. 13 and Art. 14)",
       "lastUpdated": "Last updated: December 2026",
       "sections": {
@@ -649,6 +653,10 @@
     }
   },
   "guide": {
+    "question": {
+      "title": "How do I get started with eKsięgowy AI?",
+      "answer": "Pick a guide for what you want to connect: KSeF, wFirma, the Telegram bot or AI Budget. Each topic takes you through the setup step by step."
+    },
     "title": "Guide",
     "description": "Step-by-step guides to set up and use eKsięgowy AI.",
     "breadcrumbHome": "Guide",
@@ -658,6 +666,10 @@
         "description": "Working with Poland's National e-Invoicing System.",
         "articles": {
           "getTokens": {
+            "question": {
+              "title": "How do I get a KSeF token?",
+              "answer": "Sign in to the KSeF portal with Profil Zaufany or a qualified signature, open Tokeny → Generuj token, tick issuing and viewing invoices, and copy the generated token at once. It is shown only once."
+            },
             "title": "How to get KSeF tokens",
             "summary": "Generate an authentication token in the KSeF portal and connect it to eKsięgowy AI.",
             "intro": "To send and receive invoices through KSeF, eKsięgowy AI needs an authentication token issued by the KSeF portal. This guide walks you through generating one and pasting it into the app. You will need a Qualified Electronic Signature (KEP) or a Trusted Profile (Profil Zaufany).",
@@ -766,6 +778,10 @@
         "description": "Set up the Telegram bot for mobile AI chat and receipt scanning.",
         "articles": {
           "setup": {
+            "question": {
+              "title": "How do I link my account to the Telegram bot?",
+              "answer": "Open a chat with @eKsiegowyAIBot and send /link. The bot replies with a 6-digit code valid for 5 minutes. Enter it on the Telegram setup page in the web app and click Link."
+            },
             "title": "How to set up the Telegram bot",
             "summary": "Link your Telegram account and start using AI chat on mobile.",
             "intro": "The eKsięgowy AI Telegram bot gives you AI chat on mobile, receipt scanning via photo, and automatic tax deadline reminders — all without opening the web app.",
@@ -803,6 +819,10 @@
         "description": "Connect AI Budget Assistant, choose your company account and reconcile expenses with wFirma.",
         "articles": {
           "connect": {
+            "question": {
+              "title": "How do I connect AI Budget to eKsięgowy AI?",
+              "answer": "In Settings → Integrations, click Connect on the AI Budget card and approve access. Then check the account labels and, if you have several business accounts, choose which one is your company."
+            },
             "title": "How to connect AI Budget",
             "summary": "Link your AI Budget accounts, choose which one is your company and keep private money out of company figures.",
             "intro": "AI Budget Assistant is a personal and business budgeting app. Once connected, eKsięgowy AI can show your company expenses, answer questions about them in chat and check them against the documents in wFirma. Your private accounts are never mixed into company figures.",
@@ -820,7 +840,7 @@
                 "body": "If you have several business accounts, none is picked for you: they all show as Other business until you choose which one is your company. Only one account can be the company. Choosing another one moves the previous one to Other business."
               },
               {
-                "title": "What Private means",
+                "title": "What does Private mean?",
                 "body": "Private and Other business data is read live when you ask for it and is kept for at most five minutes, encrypted. It is never saved in eKsięgowy AI, never counted in company figures, never used for reconciliation and never sent to wFirma. Only the company account is copied and kept in sync."
               },
               {
@@ -867,6 +887,10 @@
         "description": "Connecting eKsięgowy AI to your wFirma account.",
         "articles": {
           "getApiCredentials": {
+            "question": {
+              "title": "Where do I find wFirma API keys?",
+              "answer": "In wFirma, click “Aplikacje” in the “Bezpieczeństwo” section, open the “Klucze API” tab and add a new key. Copy the Access Key and Secret Key. The Company ID is next to “Moja firma” in the header."
+            },
             "title": "How to get wFirma API credentials",
             "summary": "Generate API credentials in wFirma and paste them into eKsięgowy AI.",
             "intro": "Our wFirma integration needs three values: Access Key, Secret Key, and Company ID. This guide walks you through generating them in wFirma and connecting them to eKsięgowy AI.",
@@ -1314,6 +1338,10 @@
       "approachingLimit": "You are approaching your limit. Consider upgrading or adding your own API key."
     },
     "pages": {
+      "question": {
+        "title": "Can I use eKsięgowy AI for free?",
+        "answer": "Yes, on the Free plan. It needs your own OpenAI API key, which gives you unlimited AI messages, and includes 30 wFirma requests per month."
+      },
       "pricing": "Subscription Plans",
       "subscription": "Subscription",
       "success": {
@@ -1573,6 +1601,10 @@
     }
   },
 "productsPage": {
+    "question": {
+      "title": "What products does MICODE make?",
+      "answer": "eKsięgowy AI, an AI accounting assistant for Polish businesses, and AI Budget, AI-powered household budgeting. Both are available in the browser and on Android."
+    },
   "title": "MICODE products",
   "subtitle": "We build AI tools that keep finances in order — at work and at home.",
   "visit": "Open site",

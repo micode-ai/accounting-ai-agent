@@ -610,6 +610,10 @@
       }
     },
     "rodoClause": {
+      "question": {
+        "title": "Kto jest administratorem Twoich danych osobowych w eKsięgowy AI?",
+        "answer": "MICODE spółka z ograniczoną odpowiedzialnością z siedzibą w Gdańsku. Pełne dane administratora, cele przetwarzania i Twoje prawa opisujemy poniżej."
+      },
       "title": "Klauzula Informacyjna RODO (Art. 13 i Art. 14)",
       "lastUpdated": "Ostatnia aktualizacja: Grudzień 2026",
       "sections": {
@@ -649,6 +653,10 @@
     }
   },
   "guide": {
+    "question": {
+      "title": "Jak zacząć korzystać z eKsięgowy AI?",
+      "answer": "Wybierz przewodnik według tego, co chcesz podłączyć: KSeF, wFirma, bota na Telegramie albo AI Budget. Każdy temat prowadzi przez konfigurację krok po kroku."
+    },
     "title": "Przewodnik",
     "description": "Przewodniki krok po kroku, jak skonfigurować i korzystać z eKsięgowy AI.",
     "breadcrumbHome": "Przewodnik",
@@ -658,6 +666,10 @@
         "description": "Praca z Krajowym Systemem e-Faktur.",
         "articles": {
           "getTokens": {
+            "question": {
+              "title": "Jak uzyskać token KSeF?",
+              "answer": "Zaloguj się w portalu KSeF Profilem Zaufanym lub podpisem kwalifikowanym, otwórz Tokeny → Generuj token, zaznacz wystawianie i przeglądanie faktur, a wygenerowany token od razu skopiuj. Wyświetla się tylko raz."
+            },
             "title": "Jak uzyskać tokeny KSeF",
             "summary": "Wygeneruj token uwierzytelniający w portalu KSeF i podłącz go do eKsięgowy AI.",
             "intro": "Aby wysyłać i odbierać faktury przez KSeF, eKsięgowy AI potrzebuje tokenu uwierzytelniającego wydanego przez portal KSeF. Ten przewodnik przeprowadzi Cię przez proces jego wygenerowania i wklejenia do aplikacji. Będziesz potrzebować Kwalifikowanego Podpisu Elektronicznego (KEP) lub Profilu Zaufanego.",
@@ -766,6 +778,10 @@
         "description": "Skonfiguruj bota Telegram do czatu AI na telefonie i skanowania paragonów.",
         "articles": {
           "setup": {
+            "question": {
+              "title": "Jak połączyć konto z botem na Telegramie?",
+              "answer": "Otwórz czat z @eKsiegowyAIBot i wyślij komendę /link. Bot odpowie 6-cyfrowym kodem ważnym przez 5 minut. Wpisz go na stronie konfiguracji Telegrama w aplikacji webowej i kliknij Połącz."
+            },
             "title": "Jak skonfigurować bota Telegram",
             "summary": "Połącz konto Telegram i zacznij korzystać z czatu AI na telefonie.",
             "intro": "Bot Telegram eKsięgowy AI umożliwia czat z AI na telefonie, skanowanie paragonów przez zdjęcie i automatyczne przypomnienia o terminach podatkowych — bez otwierania aplikacji webowej.",
@@ -803,6 +819,10 @@
         "description": "Połącz AI Budget Assistant, wybierz konto firmowe i uzgadniaj wydatki z dokumentami we wFirma.",
         "articles": {
           "connect": {
+            "question": {
+              "title": "Jak połączyć AI Budget z eKsięgowy AI?",
+              "answer": "W Ustawienia → Integracje kliknij Połącz na karcie AI Budget i zatwierdź dostęp. Potem sprawdź etykiety kont, a jeśli masz kilka kont biznesowych, wskaż, które jest firmowe."
+            },
             "title": "Jak połączyć AI Budget",
             "summary": "Połącz konta AI Budget, wybierz, które jest firmowe, i nie mieszaj prywatnych pieniędzy z danymi firmy.",
             "intro": "AI Budget Assistant to aplikacja do budżetu osobistego i firmowego. Po połączeniu eKsięgowy AI pokaże wydatki firmy, odpowie na pytania o nie w czacie i porówna je z dokumentami we wFirma. Konta prywatne nigdy nie trafiają do danych firmy.",
@@ -820,7 +840,7 @@
                 "body": "Jeśli masz kilka kont biznesowych, żadne nie jest wybierane za Ciebie: wszystkie są oznaczone jako Inna działalność, dopóki nie wskażesz firmy. Firmą może być tylko jedno konto. Wybór innego przenosi poprzednie do Innej działalności."
               },
               {
-                "title": "Co oznacza Prywatne",
+                "title": "Co oznacza Prywatne?",
                 "body": "Dane Prywatne i Innej działalności są pobierane na żywo, gdy o nie pytasz, i przechowywane najwyżej pięć minut, w postaci zaszyfrowanej. Nie są zapisywane w eKsięgowy AI, nie wchodzą do danych firmy, do uzgadniania ani do wFirma. Kopiowane i synchronizowane jest tylko konto firmowe."
               },
               {
@@ -867,6 +887,10 @@
         "description": "Łączenie eKsięgowy AI z Twoim kontem wFirma.",
         "articles": {
           "getApiCredentials": {
+            "question": {
+              "title": "Gdzie znaleźć klucze API w wFirma?",
+              "answer": "W wFirma, w sekcji „Bezpieczeństwo” kliknij „Aplikacje”, otwórz zakładkę „Klucze API” i dodaj nowy klucz. Skopiuj Access Key i Secret Key. Company ID znajdziesz obok „Moja firma” w nagłówku."
+            },
             "title": "Jak uzyskać dane uwierzytelniające API wFirma",
             "summary": "Wygeneruj dane uwierzytelniające API w wFirma i wklej je do eKsięgowy AI.",
             "intro": "Nasza integracja z wFirma potrzebuje trzech wartości: Klucza dostępu (Access Key), Klucza tajnego (Secret Key) oraz identyfikatora firmy (Company ID). Ten przewodnik przeprowadzi Cię przez ich wygenerowanie w wFirma i podłączenie do eKsięgowy AI.",
@@ -1314,6 +1338,10 @@
       "approachingLimit": "Zbliżasz się do limitu. Rozważ ulepszenie lub dodanie własnego klucza API."
     },
     "pages": {
+      "question": {
+        "title": "Czy z eKsięgowy AI można korzystać za darmo?",
+        "answer": "Tak, w planie Darmowym. Wymaga on własnego klucza API OpenAI, wtedy wiadomości AI są bez limitu, i obejmuje 30 żądań wFirma miesięcznie."
+      },
       "pricing": "Plany subskrypcji",
       "subscription": "Subskrypcja",
       "success": {
@@ -1573,6 +1601,10 @@
     }
   },
 "productsPage": {
+    "question": {
+      "title": "Jakie produkty tworzy MICODE?",
+      "answer": "eKsięgowy AI, czyli asystenta księgowego AI dla polskich firm, oraz AI Budget, budżet domowy z AI. Oba działają w przeglądarce i na Androidzie."
+    },
   "title": "Produkty MICODE",
   "subtitle": "Budujemy narzędzia AI, które porządkują finanse — firmowe i domowe.",
   "visit": "Otwórz stronę",
