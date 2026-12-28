@@ -258,7 +258,7 @@ export class AuthService {
       where: { email: validated.email },
     });
 
-    if (!user) {
+    if (!user || user.deletedAt) {
       throw new Error('Invalid email or password');
     }
 
@@ -305,8 +305,8 @@ export class AuthService {
         where: { email: validated.email },
       });
 
-      // If found by email, update OAuth ID
-      if (user) {
+      // If found by email, update OAuth ID (never on a deleted account: rejected below)
+      if (user && !user.deletedAt) {
         user = await prisma.user.update({
           where: { id: user.id },
           data: { [oauthIdField]: validated.id },
@@ -334,6 +334,11 @@ export class AuthService {
           wfirmaConfig: validated.picture ? JSON.stringify({ picture: validated.picture }) : undefined,
         },
       });
+    }
+
+    // A deleted account is never resurrected (self-deletion also clears email and googleId)
+    if (user.deletedAt) {
+      throw new Error('Account deleted');
     }
 
     // Check if user has LLM credentials configured
@@ -372,7 +377,7 @@ export class AuthService {
         where: { id: payload.userId },
       });
 
-      if (!user) {
+      if (!user || user.deletedAt) {
         throw new Error('User not found');
       }
 

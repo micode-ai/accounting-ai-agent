@@ -14,4 +14,15 @@ describe('sitemap', () => {
       'x-default': `${SITE_URL}/products`,
     });
   });
+
+  it('lists a Polish-only article once, with only pl-PL + x-default alternates', () => {
+    const slug = 'eksiegowy-ai-google-play';
+    const matches = entries.filter((e) => e.url.includes(`/blog/${slug}`));
+    expect(matches).toHaveLength(1);
+    expect(matches[0].url).toBe(`${SITE_URL}/blog/${slug}`);
+    expect(matches[0].alternates?.languages).toEqual({
+      'pl-PL': `${SITE_URL}/blog/${slug}`,
+      'x-default': `${SITE_URL}/blog/${slug}`,
+    });
+  });
 });

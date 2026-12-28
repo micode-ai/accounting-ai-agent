@@ -7,7 +7,7 @@ jest.mock('../langsmith.instance', () => ({
         runCount: 0, conversationCount: 0, avgCostPerConversation: 0,
       },
     }),
-    getAllUserStats: jest.fn().mockResolvedValue(new Map()),
+    getAllUserStats: jest.fn().mockResolvedValue({ stats: new Map(), llmAvailable: true }),
     getAdminTotals: jest.fn().mockResolvedValue({
       totalCost: 0, totalTokens: 0, totalConversations: 0,
       ttsCost: 0, ttsCharacters: 0, ttsCalls: 0,
@@ -18,6 +18,7 @@ jest.mock('../langsmith.instance', () => ({
 import { AdminService } from '../admin.service';
 import { PrismaClient } from '@prisma/client';
 import { langsmithService } from '../langsmith.instance';
+import { LangSmithUnavailableError } from '../langsmith/langsmith-runs.client';
 
 const mockPrisma = {
   user: {
@@ -31,8 +32,14 @@ const mockPrisma = {
   aIToolUsage: { count: jest.fn(), groupBy: jest.fn(), aggregate: jest.fn(), findFirst: jest.fn() },
   aIMemory: { count: jest.fn(), groupBy: jest.fn() },
   telegramLink: { findUnique: jest.fn() },
+  financialStatement: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
+  employee: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
+  hrImport: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
+  hrCheckState: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
   $queryRaw: jest.fn().mockResolvedValue([]),
 } as unknown as PrismaClient;
+// hardDeleteUser runs its deletes in one transaction; the tests read them from the same mocks.
+(mockPrisma as any).$transaction = jest.fn(async (fn: (tx: unknown) => unknown) => fn(mockPrisma));
 
 const mockAuditLogService = { create: jest.fn().mockResolvedValue(undefined) };
 
@@ -117,6 +124,93 @@ describe('AdminService.hardDeleteUser', () => {
         changes: { before: expect.objectContaining({ id: TARGET_ID, email: 't@x' }), after: null },
       })
     );
+  });
+
+  it('also deletes the user-scope financial statements', async () => {
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: TARGET_ID, email: 't@x', deletedAt: null, createdAt: new Date(),
+    });
+    (mockPrisma.user.delete as jest.Mock).mockResolvedValue({});
+
+    const svc = new AdminService(mockPrisma, mockAuditLogService as any);
+    await svc.hardDeleteUser({ actorId: ACTOR_ID, targetUserId: TARGET_ID });
+
+    expect(mockPrisma.financialStatement.deleteMany).toHaveBeenCalledWith({
+      where: { scopeType: 'user', scopeId: TARGET_ID },
+    });
+  });
+
+  it('deletes personal HR records of the deleted user before the user, keeps organization ones', async () => {
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: TARGET_ID, email: 't@x', deletedAt: null, createdAt: new Date(),
+    });
+    (mockPrisma.user.delete as jest.Mock).mockResolvedValue({});
+
+    const svc = new AdminService(mockPrisma, mockAuditLogService as any);
+    await svc.hardDeleteUser({ actorId: ACTOR_ID, targetUserId: TARGET_ID });
+
+    const empDelete = mockPrisma.employee.deleteMany as jest.Mock;
+    expect(empDelete).toHaveBeenCalledWith({ where: { userId: TARGET_ID, organizationId: null } });
+    const userDelete = mockPrisma.user.delete as jest.Mock;
+    expect(empDelete.mock.invocationCallOrder[0])
+      .toBeLessThan(userDelete.mock.invocationCallOrder[userDelete.mock.invocationCallOrder.length - 1]);
+  });
+
+  it('deletes organization HR records when the deleted user was its last active member', async () => {
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: TARGET_ID, email: 't@x', deletedAt: null, createdAt: new Date(), organizationId: 'o1',
+    });
+    (mockPrisma.user.count as jest.Mock).mockResolvedValue(0);
+    (mockPrisma.user.delete as jest.Mock).mockResolvedValue({});
+    (mockPrisma.employee.deleteMany as jest.Mock).mockClear();
+
+    await new AdminService(mockPrisma, mockAuditLogService as any).hardDeleteUser({ actorId: ACTOR_ID, targetUserId: TARGET_ID });
+
+    expect(mockPrisma.employee.deleteMany).toHaveBeenCalledWith({ where: { organizationId: 'o1' } });
+    expect(mockPrisma.user.count).toHaveBeenCalledWith({
+      where: { organizationId: 'o1', orgMembershipStatus: 'active', deletedAt: null, id: { not: TARGET_ID } },
+    });
+  });
+
+  it('keeps organization HR records when other active members remain', async () => {
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: TARGET_ID, email: 't@x', deletedAt: null, createdAt: new Date(), organizationId: 'o1',
+    });
+    (mockPrisma.user.count as jest.Mock).mockResolvedValue(2);
+    (mockPrisma.user.delete as jest.Mock).mockResolvedValue({});
+    (mockPrisma.employee.deleteMany as jest.Mock).mockClear();
+
+    await new AdminService(mockPrisma, mockAuditLogService as any).hardDeleteUser({ actorId: ACTOR_ID, targetUserId: TARGET_ID });
+
+    expect(mockPrisma.employee.deleteMany).not.toHaveBeenCalledWith({ where: { organizationId: 'o1' } });
+  });
+
+  it('deletes the HR data and the user in one transaction', async () => {
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: TARGET_ID, email: 't@x', deletedAt: null, createdAt: new Date(), organizationId: 'o1',
+    });
+    (mockPrisma.user.count as jest.Mock).mockResolvedValue(0);
+    const tx = {
+      financialStatement: { deleteMany: jest.fn() }, employee: { deleteMany: jest.fn() },
+      hrImport: { deleteMany: jest.fn() }, hrCheckState: { deleteMany: jest.fn() },
+      user: { count: jest.fn().mockResolvedValue(0), delete: jest.fn() },
+    };
+    const withTx = { ...mockPrisma, $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)) } as any;
+    (mockPrisma.user.delete as jest.Mock).mockClear();
+    (mockPrisma.employee.deleteMany as jest.Mock).mockClear();
+
+    await new AdminService(withTx, mockAuditLogService as any).hardDeleteUser({ actorId: ACTOR_ID, targetUserId: TARGET_ID });
+
+    expect(withTx.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.user.delete).toHaveBeenCalledWith({ where: { id: TARGET_ID } });
+    expect(tx.employee.deleteMany).toHaveBeenCalledWith({ where: { organizationId: 'o1' } });
+    // The organization's imports (held rows, re-import changes) and check marks go too, else an orphan is claimable with them.
+    expect(tx.hrImport.deleteMany).toHaveBeenCalledWith({ where: { organizationId: 'o1' } });
+    expect(tx.hrCheckState.deleteMany).toHaveBeenCalledWith({ where: { scopeType: 'organization', scopeId: 'o1' } });
+    expect(withTx.$transaction).toHaveBeenCalledWith(expect.any(Function), { timeout: 30000 });
+    expect(tx.financialStatement.deleteMany).toHaveBeenCalled();
+    expect(mockPrisma.user.delete).not.toHaveBeenCalled();
+    expect(mockPrisma.employee.deleteMany).not.toHaveBeenCalled();
   });
 
   it('works on non-soft-deleted users too', async () => {
@@ -472,5 +566,42 @@ describe('AdminService.getUserDeepStats', () => {
     });
     const svc = new AdminService(mockPrisma, mockAuditLogService as any);
     await expect(svc.getUserDeepStats(TARGET_ID, 'month')).rejects.toThrow(/not found/);
+  });
+});
+
+describe('AdminService when LangSmith is unavailable', () => {
+  const service = () => new AdminService(mockPrisma, mockAuditLogService as any);
+
+  it('getUsers still lists users, with unknown LLM costs and real TTS costs', async () => {
+    (mockPrisma.user.findMany as jest.Mock).mockResolvedValue([{ id: TARGET_ID }, { id: ACTOR_ID }]);
+    (mockPrisma.user.count as jest.Mock).mockResolvedValue(2);
+    (langsmithService as any).getAllUserStats = jest.fn().mockResolvedValue({
+      llmAvailable: false,
+      stats: new Map([[TARGET_ID, { totalCost: 0, totalTokens: 0, conversationCount: 0, runCount: 0, ttsCost: 0.5, ttsCharacters: 10, ttsCalls: 0 }]]),
+    });
+
+    const { users } = await service().getUsers({});
+    expect(users[0].costs).toMatchObject({ totalCost: null, conversationCount: null, ttsCost: 0.5 });
+    expect(users[1].costs).toMatchObject({ totalCost: null, ttsCost: 0 });
+  });
+
+  it('getUserDeepStats returns the rest with cost: null, and still fails on other errors', async () => {
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValue({ id: TARGET_ID, ttsCharactersUsed: 1, ttsCostUsd: 0.1 });
+    (mockPrisma.aIConversation.count as jest.Mock).mockResolvedValue(5);
+    (mockPrisma.aIConversation.aggregate as jest.Mock).mockResolvedValue({ _max: { updatedAt: null } });
+    (mockPrisma.aIToolUsage.count as jest.Mock).mockResolvedValue(0);
+    (mockPrisma.aIToolUsage.groupBy as jest.Mock).mockResolvedValue([]);
+    (mockPrisma.aIToolUsage.findFirst as jest.Mock).mockResolvedValue(null);
+    (mockPrisma.aIMemory.count as jest.Mock).mockResolvedValue(0);
+    (mockPrisma.aIMemory.groupBy as jest.Mock).mockResolvedValue([]);
+    (mockPrisma.telegramLink.findUnique as jest.Mock).mockResolvedValue(null);
+
+    (langsmithService.getDashboardData as jest.Mock).mockRejectedValue(new LangSmithUnavailableError('410', 410));
+    const stats = await service().getUserDeepStats(TARGET_ID, 'month');
+    expect(stats.cost).toBeNull();
+    expect(stats.conversations.totalInRange).toBe(5);
+
+    (langsmithService.getDashboardData as jest.Mock).mockRejectedValue(new Error('db'));
+    await expect(service().getUserDeepStats(TARGET_ID, 'month')).rejects.toThrow('db');
   });
 });

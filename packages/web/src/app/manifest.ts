@@ -1,5 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { SITE_NAME } from '@/lib/seo';
+import { PLAY_STORE_URL } from '@/lib/app-links';
+import { PLAY_APP_PACKAGE } from '@/lib/play-app-config';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -21,5 +23,9 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: '/logo.svg', type: 'image/svg+xml', sizes: 'any', purpose: 'any' },
     ],
     shortcuts: [{ name: 'New chat', url: '/chat' }],
+    // Declares the Google Play app as the native version of this site. Not
+    // preferred: the PWA stays installable on iOS and desktop.
+    related_applications: [{ platform: 'play', url: PLAY_STORE_URL, id: PLAY_APP_PACKAGE }],
+    prefer_related_applications: false,
   };
 }

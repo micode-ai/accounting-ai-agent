@@ -168,6 +168,12 @@
     }
   },
   "chat": {
+    "payslips": {
+      "record": "Pasek {period} (PDF)",
+      "month": "Wszystkie paski {period} (PDF)",
+      "unavailable": "Ten pasek nie jest dostępny dla Twojego konta.",
+      "failed": "Nie udało się pobrać paska. Spróbuj ponownie."
+    },
     "sidebar": {
       "title": "Rozmowy",
       "noConversations": "Brak rozmów",
@@ -217,6 +223,11 @@
       "voicePermissionDenied": "Brak dostępu do mikrofonu",
       "voiceError": "Błąd dyktowania",
       "receiptPhoto": "Zdjęcie paragonu"
+    },
+    "attach": {
+      "label": "Załącz",
+      "receipt": "Zdjęcie paragonu",
+      "statement": "Sprawozdanie / RZiS (XML, XLSX)"
     },
     "receipt": {
       "addExpense": "Dodaj jako wydatek",
@@ -307,7 +318,8 @@
     "cancel": "Anuluj",
     "success": "Profil zaktualizowany pomyślnie",
     "apiCredentials": "Zarządzaj kluczami API",
-    "integrations": "Integracje"
+    "integrations": "Integracje",
+    "deleteAccount": "Usuń konto"
   },
   "apiCredentials": {
     "title": "Klucze API",
@@ -481,7 +493,7 @@
         },
         "complaints": {
           "title": "11. Tryb Reklamacyjny",
-          "content": "Reklamacje dotyczące Usługi można składać drogą elektroniczną na adres e-mail Administratora. Reklamacja powinna zawierać: imię i nazwisko lub nazwę, adres e-mail, opis problemu. Rozpatrzymy reklamację w terminie 14 dni roboczych od jej otrzymania, zgodnie z art. 7a Ustawy o prawach konsumenta (Dz.U. 2014 poz. 827 ze zm.)."
+          "content": "Reklamacje dotyczące Usługi można składać drogą elektroniczną na adres e-mail Administratora. Reklamacja powinna zawierać: imię i nazwisko lub nazwę, adres e-mail, opis problemu. Rozpatrzymy reklamację w terminie 14 dni roboczych od jej otrzymania, zgodnie z art. 7a Ustawy o prawach konsumenta (Dz.U. 2014 poz. 827 ze zm.). Ta sama procedura dotyczy sporów o płatności za plan Pro, w tym płatności, których nie autoryzowałeś (także dokonanych w aplikacji na Androida): napisz na adres e-mail Administratora, podając datę i kwotę płatności; płatności kartą obsługiwane przez Stripe możesz też zakwestionować u wydawcy karty."
         },
         "governingLaw": {
           "title": "12. Prawo Właściwe i Sąd Właściwy",
@@ -491,7 +503,7 @@
     },
     "privacyPolicy": {
       "title": "Polityka Prywatności",
-      "lastUpdated": "Ostatnia aktualizacja: Styczeń 2025",
+      "lastUpdated": "Ostatnia aktualizacja: Grudzień 2026",
       "sections": {
         "introduction": {
           "title": "1. Wprowadzenie",
@@ -547,7 +559,7 @@
         },
         "dataRetention": {
           "title": "Okresy Retencji Danych",
-          "content": "Dane konta i historię rozmów przechowujemy przez czas trwania umowy oraz 3 lata od jej rozwiązania (roszczenia cywilne). Dane faktur i dokumenty finansowe — 5 lat od końca roku podatkowego (art. 74 Ustawy o rachunkowości). Logi systemowe i bezpieczeństwa — 12 miesięcy. Dane przetwarzane na podstawie zgody — do czasu jej wycofania."
+          "content": "Dane konta, historię rozmów i pozostałe dane, które wprowadzasz lub łączysz z serwisem, przechowujemy, dopóki masz konto. Po usunięciu konta (samodzielnie w aplikacji lub na wniosek, zob. „Jak usunąć konto”) usuwamy je niezwłocznie. Rekord konta zostaje zanonimizowany. Czaty i dane kadrowe udostępnione organizacji pozostają w niej, jeśli ma innych członków; jeśli byłeś jej ostatnim członkiem, usuwamy także organizację z jej danymi. Dokumentację płatności za subskrypcję (Stripe) przechowujemy 5 lat od końca roku podatkowego (art. 74 Ustawy o rachunkowości). Logi systemowe i bezpieczeństwa — 12 miesięcy; po usunięciu konta zostaje w nich tylko rodzaj i czas operacji. Dane przetwarzane na podstawie zgody — do czasu jej wycofania."
         },
         "dpoInfo": {
           "title": "Inspektor Ochrony Danych (IOD/DPO)",
@@ -598,8 +610,12 @@
       }
     },
     "rodoClause": {
+      "question": {
+        "title": "Kto jest administratorem Twoich danych osobowych w eKsięgowy AI?",
+        "answer": "MICODE spółka z ograniczoną odpowiedzialnością z siedzibą w Gdańsku. Pełne dane administratora, cele przetwarzania i Twoje prawa opisujemy poniżej."
+      },
       "title": "Klauzula Informacyjna RODO (Art. 13 i Art. 14)",
-      "lastUpdated": "Ostatnia aktualizacja: Styczeń 2025",
+      "lastUpdated": "Ostatnia aktualizacja: Grudzień 2026",
       "sections": {
         "controller": {
           "title": "1. Administrator Danych Osobowych",
@@ -619,7 +635,7 @@
         },
         "retention": {
           "title": "5. Okres Retencji Danych",
-          "content": "Dane przetwarzamy przez następujące okresy: (a) dane konta i historia rozmów — przez czas obowiązywania umowy i 3 lata po jej rozwiązaniu (przedawnienie roszczeń cywilnych); (b) dane finansowe i dokumenty księgowe — 5 lat od końca roku podatkowego, w którym dokument powstał (art. 74 Ustawy o rachunkowości); (c) logi systemowe i bezpieczeństwa — 12 miesięcy; (d) dane przetwarzane na podstawie zgody — do czasu jej cofnięcia; (e) dane wymagane przez prawo podatkowe — przez okresy wskazane w Ordynacji podatkowej."
+          "content": "Dane przetwarzamy przez następujące okresy: (a) dane konta, historia rozmów i dane wprowadzone do serwisu — do czasu usunięcia konta; po usunięciu (samodzielnie w aplikacji lub na wniosek) usuwamy je niezwłocznie, a rekord konta anonimizujemy; dane udostępnione organizacji pozostają w niej, jeśli ma innych członków, a jeśli byłeś jej ostatnim członkiem, usuwamy organizację wraz z danymi; (b) dokumentacja płatności i dokumenty księgowe — 5 lat od końca roku podatkowego, w którym dokument powstał (art. 74 Ustawy o rachunkowości); (c) logi systemowe i bezpieczeństwa — 12 miesięcy, a po usunięciu konta tylko rodzaj i czas operacji; (d) dane przetwarzane na podstawie zgody — do czasu jej cofnięcia; (e) dane wymagane przez prawo podatkowe — przez okresy wskazane w Ordynacji podatkowej."
         },
         "rights": {
           "title": "6. Twoje Prawa",
@@ -637,6 +653,10 @@
     }
   },
   "guide": {
+    "question": {
+      "title": "Jak zacząć korzystać z eKsięgowy AI?",
+      "answer": "Wybierz przewodnik według tego, co chcesz podłączyć: KSeF, wFirma, bota na Telegramie albo AI Budget. Każdy temat prowadzi przez konfigurację krok po kroku."
+    },
     "title": "Przewodnik",
     "description": "Przewodniki krok po kroku, jak skonfigurować i korzystać z eKsięgowy AI.",
     "breadcrumbHome": "Przewodnik",
@@ -646,6 +666,10 @@
         "description": "Praca z Krajowym Systemem e-Faktur.",
         "articles": {
           "getTokens": {
+            "question": {
+              "title": "Jak uzyskać token KSeF?",
+              "answer": "Zaloguj się w portalu KSeF Profilem Zaufanym lub podpisem kwalifikowanym, otwórz Tokeny → Generuj token, zaznacz wystawianie i przeglądanie faktur, a wygenerowany token od razu skopiuj. Wyświetla się tylko raz."
+            },
             "title": "Jak uzyskać tokeny KSeF",
             "summary": "Wygeneruj token uwierzytelniający w portalu KSeF i podłącz go do eKsięgowy AI.",
             "intro": "Aby wysyłać i odbierać faktury przez KSeF, eKsięgowy AI potrzebuje tokenu uwierzytelniającego wydanego przez portal KSeF. Ten przewodnik przeprowadzi Cię przez proces jego wygenerowania i wklejenia do aplikacji. Będziesz potrzebować Kwalifikowanego Podpisu Elektronicznego (KEP) lub Profilu Zaufanego.",
@@ -754,6 +778,10 @@
         "description": "Skonfiguruj bota Telegram do czatu AI na telefonie i skanowania paragonów.",
         "articles": {
           "setup": {
+            "question": {
+              "title": "Jak połączyć konto z botem na Telegramie?",
+              "answer": "Otwórz czat z @eKsiegowyAIBot i wyślij komendę /link. Bot odpowie 6-cyfrowym kodem ważnym przez 5 minut. Wpisz go na stronie konfiguracji Telegrama w aplikacji webowej i kliknij Połącz."
+            },
             "title": "Jak skonfigurować bota Telegram",
             "summary": "Połącz konto Telegram i zacznij korzystać z czatu AI na telefonie.",
             "intro": "Bot Telegram eKsięgowy AI umożliwia czat z AI na telefonie, skanowanie paragonów przez zdjęcie i automatyczne przypomnienia o terminach podatkowych — bez otwierania aplikacji webowej.",
@@ -791,6 +819,10 @@
         "description": "Połącz AI Budget Assistant, wybierz konto firmowe i uzgadniaj wydatki z dokumentami we wFirma.",
         "articles": {
           "connect": {
+            "question": {
+              "title": "Jak połączyć AI Budget z eKsięgowy AI?",
+              "answer": "W Ustawienia → Integracje kliknij Połącz na karcie AI Budget i zatwierdź dostęp. Potem sprawdź etykiety kont, a jeśli masz kilka kont biznesowych, wskaż, które jest firmowe."
+            },
             "title": "Jak połączyć AI Budget",
             "summary": "Połącz konta AI Budget, wybierz, które jest firmowe, i nie mieszaj prywatnych pieniędzy z danymi firmy.",
             "intro": "AI Budget Assistant to aplikacja do budżetu osobistego i firmowego. Po połączeniu eKsięgowy AI pokaże wydatki firmy, odpowie na pytania o nie w czacie i porówna je z dokumentami we wFirma. Konta prywatne nigdy nie trafiają do danych firmy.",
@@ -808,7 +840,7 @@
                 "body": "Jeśli masz kilka kont biznesowych, żadne nie jest wybierane za Ciebie: wszystkie są oznaczone jako Inna działalność, dopóki nie wskażesz firmy. Firmą może być tylko jedno konto. Wybór innego przenosi poprzednie do Innej działalności."
               },
               {
-                "title": "Co oznacza Prywatne",
+                "title": "Co oznacza Prywatne?",
                 "body": "Dane Prywatne i Innej działalności są pobierane na żywo, gdy o nie pytasz, i przechowywane najwyżej pięć minut, w postaci zaszyfrowanej. Nie są zapisywane w eKsięgowy AI, nie wchodzą do danych firmy, do uzgadniania ani do wFirma. Kopiowane i synchronizowane jest tylko konto firmowe."
               },
               {
@@ -855,6 +887,10 @@
         "description": "Łączenie eKsięgowy AI z Twoim kontem wFirma.",
         "articles": {
           "getApiCredentials": {
+            "question": {
+              "title": "Gdzie znaleźć klucze API w wFirma?",
+              "answer": "W wFirma, w sekcji „Bezpieczeństwo” kliknij „Aplikacje”, otwórz zakładkę „Klucze API” i dodaj nowy klucz. Skopiuj Access Key i Secret Key. Company ID znajdziesz obok „Moja firma” w nagłówku."
+            },
             "title": "Jak uzyskać dane uwierzytelniające API wFirma",
             "summary": "Wygeneruj dane uwierzytelniające API w wFirma i wklej je do eKsięgowy AI.",
             "intro": "Nasza integracja z wFirma potrzebuje trzech wartości: Klucza dostępu (Access Key), Klucza tajnego (Secret Key) oraz identyfikatora firmy (Company ID). Ten przewodnik przeprowadzi Cię przez ich wygenerowanie w wFirma i podłączenie do eKsięgowy AI.",
@@ -954,6 +990,7 @@
   },
   "costs": {
     "title": "Panel Kosztów AI",
+    "unavailable": "Dane o kosztach AI są chwilowo niedostępne. Brak danych nie oznacza zerowych kosztów. Spróbuj ponownie później.",
     "backToChat": "Powrót do czatu",
     "refresh": "Odśwież dane",
     "timeRange": {
@@ -1263,6 +1300,23 @@
       "canceling": "Anulowanie...",
       "yesCancel": "Tak, anuluj"
     },
+    "playApp": {
+      "purchasesUnavailableTitle": "Zakupy nie są dostępne w aplikacji",
+      "purchasesUnavailableDesc": "W tej wersji aplikacji nie można kupić subskrypcji. Twój obecny plan i limity działają tu bez zmian.",
+      "altBillingErrors": {
+        "already_subscribed": "Masz już aktywną subskrypcję.",
+        "invalid_price": "Ten plan jest teraz niedostępny. Odśwież stronę i spróbuj ponownie.",
+        "unavailable": "Zakupy w aplikacji są chwilowo niedostępne. Spróbuj ponownie później.",
+        "failed": "Nie udało się rozpocząć płatności. Spróbuj ponownie za kilka minut lub skontaktuj się z pomocą techniczną."
+      },
+      "manageOnWeb": "Subskrypcją zarządzasz na eksiegowyai.pl",
+      "checkoutSuccessTitle": "Dziękujemy za płatność!",
+      "checkoutSuccessPending": "Aktywujemy Twój plan Pro. Zwykle trwa to kilka sekund.",
+      "checkoutSuccessActive": "Twój plan Pro jest aktywny.",
+      "checkoutSuccessDelayed": "Płatność otrzymana. Plan wkrótce się zaktualizuje; jeśli nie, otwórz aplikację ponownie za kilka minut.",
+      "checkoutCancel": "Płatność została anulowana. Nie pobraliśmy żadnej opłaty.",
+      "dismiss": "Zamknij"
+    },
     "upgrade": {
       "apiKeyRequired": "Wymagany klucz API",
       "apiKeyRequiredDesc": "Plan darmowy wymaga własnego klucza API OpenAI. Dodaj swój klucz, aby rozpocząć czat, lub ulepsz do Pro, aby otrzymać kredyty.",
@@ -1284,6 +1338,10 @@
       "approachingLimit": "Zbliżasz się do limitu. Rozważ ulepszenie lub dodanie własnego klucza API."
     },
     "pages": {
+      "question": {
+        "title": "Czy z eKsięgowy AI można korzystać za darmo?",
+        "answer": "Tak, w planie Darmowym. Wymaga on własnego klucza API OpenAI, wtedy wiadomości AI są bez limitu, i obejmuje 30 żądań wFirma miesięcznie."
+      },
       "pricing": "Plany subskrypcji",
       "subscription": "Subskrypcja",
       "success": {
@@ -1543,13 +1601,18 @@
     }
   },
 "productsPage": {
+    "question": {
+      "title": "Jakie produkty tworzy MICODE?",
+      "answer": "eKsięgowy AI, czyli asystenta księgowego AI dla polskich firm, oraz AI Budget, budżet domowy z AI. Oba działają w przeglądarce i na Androidzie."
+    },
   "title": "Produkty MICODE",
   "subtitle": "Budujemy narzędzia AI, które porządkują finanse — firmowe i domowe.",
   "visit": "Otwórz stronę",
+  "playStore": "eKsięgowy AI w Google Play",
   "items": {
     "eksiegowy": {
       "name": "eKsięgowy AI",
-      "description": "Asystent księgowy AI dla polskich firm: integracja z wFirma, e-faktury KSeF oraz odpowiedzi na pytania o VAT, PIT, CIT i ZUS."
+      "description": "Asystent księgowy AI dla polskich firm: integracja z wFirma, e-faktury KSeF oraz odpowiedzi na pytania o VAT, PIT, CIT i ZUS. Dostępny w przeglądarce i na Androidzie."
     },
     "micode": {
       "name": "MICODE",
@@ -1572,7 +1635,8 @@
       "title": "Księgowość AI dla polskich firm",
       "subtitle": "Twój inteligentny asystent księgowy zintegrowany z wFirma. Pytaj o VAT, PIT, CIT, ZUS, faktury i więcej — po polsku, angielsku lub rosyjsku.",
       "ctaRegister": "Zacznij za darmo",
-      "ctaLogin": "Zaloguj się"
+      "ctaLogin": "Zaloguj się",
+      "appCaption": "Aplikacja eKsięgowy AI jest dostępna również na Androida"
     },
     "features": {
       "title": "Wszystko, czego potrzebujesz",
@@ -1622,10 +1686,15 @@
       "subtitle": "Zacznij za darmo z własnym kluczem API lub ulepsz, aby otrzymać kredyty.",
       "viewAll": "Zobacz wszystkie plany"
     },
+    "googlePlay": {
+      "badgeAlt": "Pobierz z Google Play",
+      "trademark": "Google Play i logo Google Play są znakami towarowymi Google LLC."
+    },
     "cta": {
       "title": "Gotowy uprościć swoją księgowość?",
       "subtitle": "Dołącz do polskich firm korzystających z AI do mądrzejszego zarządzania finansami.",
-      "button": "Zacznij za darmo"
+      "button": "Zacznij za darmo",
+      "appCaption": "lub pobierz aplikację na Androida"
     },
     "footer": {
       "description": "Asystent księgowy AI dla polskich firm. Integracja z wFirma, obsługa KSeF i odpowiedzi na pytania podatkowe.",
@@ -1821,6 +1890,7 @@
       "pageTitle": "Integracje",
       "intro": "Połącz zewnętrzne usługi, aby zasilić tę aplikację swoimi danymi.",
       "reconnectBanner": "Połączenie z AI Budget wygasło. Połącz ponownie, aby zobaczyć aktualne dane.",
+      "upgradeBanner": "AI Budget może teraz udostępniać asystentowi pozycje paragonów i ceny, przychody, długi, listy zakupów i cele oszczędnościowe. Połącz ponownie, aby na to pozwolić.",
       "syncNow": "Synchronizuj teraz",
       "syncStarted": "Synchronizacja rozpoczęta",
       "cancel": "Anuluj",
@@ -1904,7 +1974,8 @@
   },
   "pwa": {
     "install": "Zainstaluj aplikację",
-    "iosHint": "Stuknij Udostępnij → Dodaj do ekranu początkowego"
+    "iosHint": "Stuknij Udostępnij → Dodaj do ekranu początkowego",
+    "getOnPlay": "Pobierz z Google Play"
   },
   "reminders": {
     "title": "Przypomnienia",
@@ -1946,5 +2017,339 @@
     "errorGeneric": "Coś poszło nie tak. Spróbuj ponownie.",
     "showEvidence": "Pokaż szczegóły płatności dla {title}",
     "showGroup": "Pokaż przypomnienia {group}"
+  },
+  "financialStatement": {
+    "autoMessageInterim": "Wgrałem RZiS śródroczny na {date}. Jaki mam wynik od początku roku?",
+    "autoMessageInterimPeriod": "Wgrałem RZiS śródroczny za okres {from} – {to}. Omów wynik.",
+    "autoMessage": "Wgrałem sprawozdanie finansowe za {year}. Wyjaśnij, jak zamknął się rok.",
+    "error": "Nie udało się wgrać sprawozdania finansowego. Spróbuj ponownie."
+  },
+  "hrImport": {
+    "autoMessage": "Wgrałem plik z wFirma ({kind}). Pokaż, co się zaimportowało i co czeka na potwierdzenie.",
+    "kinds": {
+      "employees": "pracownicy",
+      "contracts": "umowy",
+      "payroll": "listy płac"
+    },
+    "adminOnly": "Tylko administrator organizacji może importować dane kadrowe z wFirma.",
+    "notHrFile": "To nie jest eksport kadrowy z wFirma (pracownicy, Umowy albo Listy płac → Pozycje).",
+    "error": "Nie udało się zaimportować pliku z wFirma. Spróbuj ponownie."
+  },
+  "hr": {
+    "title": "Kadry",
+    "navLink": "Kadry",
+    "tabs": {
+      "payroll": "Listy płac",
+      "employees": "Pracownicy",
+      "contracts": "Umowy",
+      "absences": "Nieobecności",
+      "import": "Import",
+      "mine": "Moje paski",
+      "checks": "Kontrole"
+    },
+    "payslip": {
+      "download": "Pobierz PDF",
+      "downloadFor": "Pobierz PDF: {what}",
+      "nipInvalidKsef": "NIP w ustawieniach KSeF jest nieprawidłowy, więc nie ma go na paskach — popraw go tam.",
+      "month": "Cały miesiąc (PDF)",
+      "failed": "Nie udało się pobrać PDF. Spróbuj ponownie.",
+      "employer": "Pracodawca: {name}",
+      "nip": "NIP",
+      "change": "Zmień",
+      "nipMissing": "Uzupełnij NIP firmy — pojawi się na paskach",
+      "nipMissingPersonal": "Na paskach pojawi się Twój NIP z ustawień KSeF — uzupełnij go tam."
+    },
+    "checks": {
+      "hidden": "Oznaczono jako sprawdzone.",
+      "undo": "Cofnij",
+      "empty": "Nic do sprawdzenia",
+      "dismiss": "Sprawdzone, wszystko w porządku",
+      "mute": "Nie porównuj tego pracownika",
+      "unmute": "Porównuj ponownie",
+      "open": "Otwórz",
+      "mutedTitle": "Bez porównania z naszym wyliczeniem",
+      "banner": "Kontrole w tym miesiącu: {n}",
+      "urgent": "Pilne",
+      "ourRow": "nasze wyliczenie",
+      "list": "lista {list}",
+      "wfirmaVsOurs": "{field}: wFirma {a} / nasze {b}",
+      "change": "{field}: {a} → {b}",
+      "jump": "brutto bez premii: {a} → {b}",
+      "stale": "status wypłat z {date}: wgraj świeży plik Pozycje",
+      "staleNever": "brak pliku listy płac za ten miesiąc: wgraj Pozycje",
+      "rows": "niewypłacone wiersze: {n}",
+      "held": "wiersze czekające na Ciebie: {n}",
+      "types": {
+        "reconciliation": "Kwoty z wFirmy różnią się od naszego wyliczenia",
+        "missing_month": "Brak listy płac za miesiąc",
+        "unknown_person": "Import czeka na potwierdzenie osób",
+        "gross_jump": "Brutto zmieniło się o ponad 20%",
+        "unpaid": "Wynagrodzenie niewypłacone do 10.",
+        "unpaid_stale": "Status wypłat jest nieaktualny",
+        "reimport_changed": "Ponowny import zmienił kwoty"
+      },
+      "fields": {
+        "gross": "brutto",
+        "net": "netto",
+        "tax": "podatek",
+        "zusEmployee": "ZUS pracownika",
+        "zusEmployer": "ZUS pracodawcy"
+      }
+    },
+    "askAdmin": "Twoja karta pracownika nie jest jeszcze połączona z Twoim kontem. Poproś administratora organizacji o jej połączenie.",
+    "loading": "Ładowanie…",
+    "loadError": "Nie udało się wczytać danych kadrowych.",
+    "retry": "Spróbuj ponownie",
+    "save": "Zapisz",
+    "cancel": "Anuluj",
+    "edit": "Edytuj",
+    "delete": "Usuń",
+    "add": "Dodaj",
+    "close": "Zamknij",
+    "search": "Szukaj",
+    "confirmDelete": "Usunąć ten zapis?", "shownOf": "Pokazano {shown} z {total}",
+    "notInFile": "brak w pliku",
+    "wfirma": "wFirma",
+    "former": "były",
+    "you": "Ty",
+    "col": {
+      "employee": "Pracownik",
+      "month": "Miesiąc",
+      "gross": "Brutto",
+      "net": "Netto",
+      "tax": "Podatek",
+      "zus": "ZUS",
+      "employerCost": "Koszt pracodawcy",
+      "paid": "Wypłacono",
+      "total": "Razem",
+      "contract": "Umowa",
+      "type": "Rodzaj",
+      "status": "Status",
+      "from": "Od",
+      "to": "Do",
+      "days": "Dni"
+    },
+    "markPaid": "Oznacz jako wypłacone",
+    "unpaid": "niewypłacone",
+    "year": "Rok",
+    "month": "Miesiąc",
+    "vacation": {
+      "title": "Urlop",
+      "remaining": "Zostało {remaining} dni",
+      "ofDays": "z {total} dni, wykorzystano {used}"
+    },
+    "payroll": {
+      "emptyAdmin": "Brak list płac. Dodaj pracownika i umowę albo wgraj listę płac z wFirma.",
+      "emptyMonth": "Brak list płac w tym miesiącu.",
+      "calculateMonth": "Policz miesiąc",
+      "uploadWfirma": "Wgraj z wFirma",
+      "deleteConfirm": "Usunąć ten wyliczony zapis listy płac?"
+    },
+    "calc": {
+      "title": "Wyliczenie {period}",
+      "save": "Zapisz {count} wierszy",
+      "nothing": "Nie ma czego liczyć w tym miesiącu.",
+      "skipped": "Pominięte",
+      "reason_wfirma_record": "miesiąc już zaimportowany z wFirma",
+      "reason_already_saved": "już zapisane w tym miesiącu",
+      "bonuses": "Premia",
+      "deductions": "Potrącenia",
+      "recalculate": "Policz ponownie", "recalculatedOnSave": "przeliczone przy zapisie",
+      "saved": "Zapisano {count} wierszy."
+    },
+    "employees": {
+      "add": "Dodaj pracownika",
+      "former": "Byli pracownicy",
+      "empty": "Brak pracowników.",
+      "exportCsv": "Eksport CSV do wFirma",
+      "firstName": "Imię",
+      "lastName": "Nazwisko",
+      "pesel": "PESEL",
+      "email": "E-mail",
+      "phone": "Telefon",
+      "street": "Ulica",
+      "zip": "Kod pocztowy",
+      "city": "Miasto",
+      "bankAccount": "Rachunek bankowy",
+      "taxOffice": "Urząd skarbowy",
+      "hiredAt": "Data zatrudnienia",
+      "vacationEntitlement": "Wymiar urlopu",
+      "days20": "20 dni (staż poniżej 10 lat)",
+      "days26": "26 dni (staż od 10 lat)",
+      "link": "Połącz z członkiem",
+      "linkedTo": "Połączono z {email}",
+      "unlink": "Rozłącz",
+      "linkEmail": "E-mail członka",
+      "suggestion": "Sugestia: {email}"
+    },
+    "contracts": {
+      "add": "Dodaj umowę",
+      "empty": "Brak umów.",
+      "allEmployees": "Wszyscy pracownicy",
+      "allStatuses": "Wszystkie statusy",
+      "number": "Numer",
+      "baseSalary": "Wynagrodzenie brutto",
+      "pit2": "Złożony PIT-2", "costDeduction": "Koszty uzyskania przychodu", "costDefault": "standardowe dla rodzaju umowy", "cost20": "20%", "cost50": "50% (prawa autorskie)",
+      "notes": "Notatki",
+      "terminate": "Rozwiąż",
+      "endDate": "Data zakończenia",
+      "wfirmaReadOnly": "Zaimportowano z wFirma: można zmienić tylko PIT-2 i notatki."
+    },
+    "absences": {
+      "add": "Dodaj nieobecność",
+      "empty": "Brak nieobecności.",
+      "notes": "Notatki"
+    },
+    "import": {
+      "upload": "Wgraj plik z wFirma",
+      "hint": "Pracownicy, Umowy albo Listy płac → Pozycje (.xlsx lub .csv).",
+      "history": "Ostatnie importy",
+      "noImports": "Brak importów.",
+      "held": "Wiersze czekające na Ciebie",
+      "thisIs": "To jest…",
+      "create": "Nowa osoba",
+      "skip": "Pomiń",
+      "apply": "Zastosuj",
+      "reason_unknown_person": "nie znaleziono",
+      "reason_ambiguous": "kilka dopasowań",
+      "result": "Dodano {created}, zaktualizowano {updated}, bez zmian {unchanged}, czeka {held}."
+    },
+    "contractTypes": {
+      "employment": "Umowa o pracę",
+      "mandate_contract": "Umowa zlecenie",
+      "work_contract": "Umowa o dzieło",
+      "board_resolution": "Zarząd (uchwała)",
+      "dividend": "Dywidenda"
+    },
+    "statuses": {
+      "draft": "szkic",
+      "active": "aktywna",
+      "terminated": "rozwiązana",
+      "expired": "wygasła"
+    },
+    "absenceTypes": {
+      "vacation": "Urlop",
+      "sick_leave": "Zwolnienie lekarskie",
+      "maternity": "Urlop macierzyński",
+      "unpaid": "Urlop bezpłatny",
+      "other": "Inna"
+    },
+    "importKinds": {
+      "employees": "pracownicy",
+      "contracts": "umowy",
+      "payroll": "listy płac"
+    },
+    "importStatuses": {
+      "applied": "zastosowany",
+      "needs_confirmation": "czeka na potwierdzenie"
+    },
+    "errors": {
+      "hr_invalid_nip": "Nieprawidłowy NIP. Sprawdź 10 cyfr.",
+      "hr_payslips_empty": "Brak wypłat w tym miesiącu.",
+      "hr_employer_personal": "Dla danych prywatnych NIP pochodzi z ustawień KSeF.",
+      "hr_payslip_not_found": "Nie znaleziono paska.",
+      "hr_admin_only": "Tylko administrator organizacji może zmieniać dane kadrowe.",
+      "hr_wfirma_record": "Ten zapis pochodzi z wFirma i nie można go tu zmienić.",
+      "hr_no_organization": "Powiązanie wymaga organizacji: najpierw utwórz ją lub dołącz w Ustawieniach.",
+      "hr_link_taken": "Ten członek jest już połączony z inną kartą.",
+      "hr_link_invalid": "Ta osoba nie jest aktywnym członkiem organizacji.",
+      "hr_contract_not_found": "Umowa z tej listy nie jest już dostępna. Policz miesiąc ponownie.",
+      "already_saved": "Część wierszy została w międzyczasie zapisana. Policz miesiąc ponownie.",
+      "not_hr_file": "To nie jest eksport kadrowy z wFirma.",
+      "generic": "Coś poszło nie tak. Spróbuj ponownie."
+    }
+  },
+  "accountDeletion": {
+    "modal": {
+      "title": "Usuń konto",
+      "description": "Konto zostanie trwale usunięte. Tej operacji nie można cofnąć.",
+      "deletedTitle": "Usuwamy natychmiast",
+      "deleted": [
+        "Twój profil: imię i nazwisko, adres e-mail, hasło i logowanie przez Google",
+        "Twoje prywatne czaty z AI, pamięć AI i historię użycia",
+        "Zapisane klucze i połączenia: wFirma, dostawca AI, token i certyfikaty KSeF, AI Budget, Telegram, powiadomienia push",
+        "Twoje przypomnienia, skróty poleceń, wgrane sprawozdania finansowe i osobiste dane kadrowe",
+        "Aktywna subskrypcja zostaje anulowana od razu, bez kolejnych obciążeń",
+        "Jeśli jesteś ostatnim członkiem organizacji: także organizacja wraz z jej wspólnymi czatami, danymi kadrowymi i płacowymi oraz sprawozdaniami finansowymi"
+      ],
+      "keptTitle": "Bez zmian",
+      "kept": [
+        "Czaty udostępnione organizacji i dane kadrowe organizacji pozostają w organizacji (jeśli ma innych członków)",
+        "Faktury i dokumenty w Twoim koncie wFirma oraz w KSeF: są przechowywane tam, nie u nas",
+        "Dokumentacja płatności wymagana przepisami podatkowymi"
+      ],
+      "adminNote": "Jeśli jesteś jedynym administratorem organizacji, która ma innych członków, najpierw nadaj uprawnienia administratora innemu członkowi.",
+      "moreInfo": "Szczegóły: co usuwamy, a co zachowujemy",
+      "emailLabel": "Wpisz swój adres e-mail, aby potwierdzić",
+      "passwordLabel": "Hasło",
+      "confirm": "Trwale usuń moje konto",
+      "deleting": "Usuwanie...",
+      "cancel": "Anuluj",
+      "errors": {
+        "email_mismatch": "Adres e-mail nie jest zgodny z adresem konta.",
+        "password_required": "Wpisz hasło.",
+        "invalid_password": "Nieprawidłowe hasło.",
+        "org_admin_has_members": "Jesteś jedynym administratorem organizacji, która ma innych członków. Nadaj uprawnienia administratora innemu członkowi (ustawienia organizacji) i spróbuj ponownie.",
+        "billing_cancel_failed": "Nie udało się anulować subskrypcji, dlatego konto nie zostało usunięte. Spróbuj ponownie za kilka minut lub skontaktuj się z nami.",
+        "generic": "Nie udało się usunąć konta. Spróbuj ponownie."
+      }
+    },
+    "page": {
+      "title": "Usunięcie konta",
+      "intro": "Konto w serwisie eKsięgowy AI (aplikacja internetowa i aplikacja na Androida z Google Play) możesz usunąć w każdej chwili: samodzielnie w aplikacji albo wysyłając nam wiadomość e-mail. Administratorem danych jest MICODE sp. z o.o., ul. Jana Heweliusza 11/811, 80-890 Gdańsk.",
+      "sections": [
+        {
+          "title": "1. Usunięcie w aplikacji",
+          "items": [
+            "Zaloguj się na eksiegowyai.pl lub w aplikacji na Androida.",
+            "Otwórz profil: ikona osoby na górnym pasku (na telefonie: menu ⋮, a następnie „Edytuj profil”).",
+            "Kliknij „Usuń konto” na dole okna profilu.",
+            "Wpisz swój adres e-mail (oraz hasło, jeśli logujesz się hasłem) i potwierdź."
+          ],
+          "note": "Usunięcie następuje natychmiast, a Ty zostajesz wylogowany na wszystkich urządzeniach."
+        },
+        {
+          "title": "2. Wniosek e-mailem",
+          "items": [
+            "Wyślij wiadomość na adres perevertkinma@gmail.com z adresu e-mail przypisanego do konta, w temacie wpisz „Usunięcie konta”.",
+            "Możemy poprosić o potwierdzenie wniosku, aby nikt inny nie mógł usunąć Twojego konta.",
+            "Usuniemy konto w ciągu miesiąca od otrzymania wniosku (art. 12 ust. 3 RODO) i potwierdzimy to e-mailem."
+          ]
+        },
+        {
+          "title": "3. Co usuwamy",
+          "items": [
+            "Dane profilu: imię, nazwisko, adres e-mail, hasło, powiązanie z kontem Google. Rekord konta jest anonimizowany i nie można się już na nie zalogować.",
+            "Twoje prywatne czaty z AI, pamięć AI (zapamiętane fakty i preferencje) oraz historię użycia narzędzi AI.",
+            "Zapisane klucze i połączenia: klucze API wFirma, własny klucz dostawcy AI, token, certyfikaty i sesje KSeF, dane wFirma w pamięci podręcznej, statusy wysyłki do KSeF i lokalną listę kontrahentów.",
+            "Połączenie z AI Budget (dostęp zostaje odwołany po stronie AI Budget) oraz kopię wydatków z konta firmowego.",
+            "Powiązanie z Telegramem, subskrypcje powiadomień push, skróty poleceń, własne przypomnienia i statusy przypomnień.",
+            "Sprawozdania finansowe i dane kadrowe prowadzone bez organizacji.",
+            "Jeśli jesteś ostatnim aktywnym członkiem organizacji, organizacja zostaje usunięta wraz ze wszystkimi danymi: udostępnionymi czatami, danymi kadrowymi, sprawozdaniami finansowymi i ustawieniami.",
+            "Aktywna subskrypcja zostaje anulowana natychmiast, bez kolejnych obciążeń. Dostęp do płatnych funkcji kończy się od razu."
+          ]
+        },
+        {
+          "title": "4. Co zachowujemy i jak długo",
+          "items": [
+            "Jeśli Twoja organizacja ma innych członków: czaty udostępnione organizacji, jej dane kadrowe i sprawozdania finansowe pozostają w organizacji, która nadal nimi zarządza. Twoje powiązanie z kartą pracownika zostaje usunięte.",
+            "Faktury i dokumenty księgowe w wFirma oraz faktury w Krajowym Systemie e-Faktur (KSeF) znajdują się na Twoim koncie wFirma i w systemie Ministerstwa Finansów, a nie u nas. Usunięcie konta w naszym serwisie ich nie zmienia.",
+            "Dokumentację płatności za subskrypcję (płatności i faktury obsługiwane przez Stripe) przechowujemy przez 5 lat od końca roku podatkowego, zgodnie z przepisami podatkowymi i ustawą o rachunkowości.",
+            "Zanonimizowany rekord bez imienia, nazwiska i adresu e-mail (losowy identyfikator, numer klienta w systemie płatności, historia poleceń), aby dane rozliczeniowe i program poleceń pozostały spójne.",
+            "W logach bezpieczeństwa pozostaje wyłącznie rodzaj operacji i jej czas; treść żądań, adresy IP i dane przeglądarki są usuwane.",
+            "Wiadomości w Twoim czacie z naszym botem w Telegramie przechowuje Telegram; możesz usunąć ten czat w Telegramie."
+          ]
+        },
+        {
+          "title": "5. Pytania",
+          "items": [
+            "Napisz na adres perevertkinma@gmail.com. Więcej o przetwarzaniu danych: Polityka Prywatności i Klauzula informacyjna RODO."
+          ]
+        }
+      ],
+      "privacyLink": "Polityka Prywatności",
+      "rodoLink": "Klauzula informacyjna RODO"
+    },
+    "privacyPolicyLink": "Jak usunąć konto"
   }
 }

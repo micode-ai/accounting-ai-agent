@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="altBillingInvalidLink">Ссылка на оплату недействительна. Попробуйте ещё раз из приложения.</string>
+    <string name="altBillingUnavailable">Оплата сейчас недоступна на этом устройстве. Оформить подписку можно на eksiegowyai.pl.</string>
+    <string name="altBillingExpired">Сессия оплаты истекла. Нажмите «Подписаться» ещё раз.</string>
+    <string name="altBillingFailed">Не удалось начать оплату. Проверьте подключение и попробуйте ещё раз.</string>
+</resources>

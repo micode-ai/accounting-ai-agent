@@ -89,6 +89,27 @@ export const AssistantMessage: Story = {
   },
 };
 
+// Assistant answer with payslips attached (get_payslip): download buttons under the text
+export const WithPayslips: Story = {
+  args: {
+    message: {
+      id: '2p',
+      role: 'assistant',
+      content: 'Twój pasek wynagrodzeń za 2026-11 jest w załączniku (PDF).',
+      timestamp: new Date().toISOString(),
+      metadata: {
+        payslips: [
+          { kind: 'record', recordId: '0b9f2c1e-7777-4777-8777-777777777777', period: '2026-11' },
+          { kind: 'month', period: '2026-11' },
+        ],
+      },
+    },
+    translations: defaultTranslations,
+    toolsTranslations: defaultToolsTranslations,
+    ttsTranslations: defaultTTSTranslations,
+  },
+};
+
 // Message with Tool Calls
 export const WithToolCalls: Story = {
   args: {

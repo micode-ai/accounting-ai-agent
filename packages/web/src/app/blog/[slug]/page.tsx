@@ -1,16 +1,16 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { getRequestLocale } from '@/lib/locale.server';
 import {
-  SITE_NAME,
   LOCALE_BCP47,
   ARTICLE_AUTHOR,
   findLinkedIn,
-  blogAlternatesFor,
+  buildBlogPostMetadata,
   blogPostingJsonLd,
   faqPageJsonLd,
+  localizedPath,
   type Locale,
 } from '@/lib/seo';
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -18,8 +18,10 @@ import {
   getPostBySlug,
   getAnyPostBySlug,
   getTranslations,
+  findSlugInOtherLocales,
   type Post,
 } from '@/lib/blog/content';
+import { parseImageSize } from '@/lib/blog/image-size';
 
 /** In dev/non-production, drafts are viewable (for review); in production only
  *  published articles resolve. */
@@ -35,6 +37,30 @@ function loadPost(locale: Locale, slug: string): Post | null {
   return PREVIEW ? getAnyPostBySlug(locale, slug) : getPostBySlug(locale, slug);
 }
 
+/** Markdown images: lazy-loaded, and sized from a `"WxH"` title so the browser
+ *  reserves space before the file arrives (no layout shift). */
+const MARKDOWN_COMPONENTS: Components = {
+  img: ({ node: _node, src, alt, title, ...rest }) => {
+    const size = parseImageSize(title);
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- static files from /public, sized via title
+      <img
+        {...rest}
+        src={typeof src === 'string' ? src : undefined}
+        alt={alt ?? ''}
+        title={size ? undefined : title}
+        width={size?.width}
+        height={size?.height}
+        loading="lazy"
+        decoding="async"
+        // Tall phone screenshots would otherwise fill several screens; cap the
+        // height and let the width follow the aspect ratio.
+        className="mx-auto h-auto max-h-[36rem] w-auto rounded-lg"
+      />
+    );
+  },
+};
+
 type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
@@ -43,28 +69,21 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const post = loadPost(locale, slug);
   if (!post) return { title: 'Blog' };
 
-  const translations = getTranslations(post.translationKey);
-  return {
-    title: post.title,
-    description: post.description,
-    // Only published articles have real hreflang alternates; drafts must never be indexed.
-    ...(post.status === 'published'
-      ? { alternates: blogAlternatesFor(translations, locale) }
-      : { robots: { index: false, follow: false } }),
-    openGraph: {
-      title: `${post.title} | ${SITE_NAME}`,
-      description: post.description,
-      type: 'article',
-      images: post.ogImage ? [post.ogImage] : undefined,
-    },
-  };
+  return buildBlogPostMetadata(post, getTranslations(post.translationKey), locale);
 }
 
 export default async function BlogArticlePage({ params }: Params) {
   const { slug } = await params;
   const locale = await getRequestLocale();
   const post = loadPost(locale, slug);
-  if (!post) notFound();
+  if (!post) {
+    // An article that exists only in other locales (e.g. a Polish-only post
+    // reached via the language switcher at /en/blog/<slug>): send the reader to
+    // the existing version instead of a 404.
+    const [other] = findSlugInOtherLocales(slug, locale, { includeDrafts: PREVIEW });
+    if (other) redirect(localizedPath(`/blog/${slug}`, other));
+    notFound();
+  }
 
   const isDraft = post.status === 'draft';
 
@@ -155,7 +174,9 @@ export default async function BlogArticlePage({ params }: Params) {
       </header>
 
       <article className="prose prose-slate dark:prose-invert max-w-none">
-        <ReactMarkdown remarkPlugins={[remarkGfm]}>{body}</ReactMarkdown>
+        <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+          {body}
+        </ReactMarkdown>
       </article>
     </main>
   );

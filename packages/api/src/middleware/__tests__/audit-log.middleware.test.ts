@@ -43,6 +43,11 @@ describe('auditLogMiddleware', () => {
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
+  test('account deletion body (typed email + password) is never stored', async () => {
+    await request(app).delete('/api/users/me').send({ confirmEmail: 'a@b.c', password: 'secret' });
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
   test('push preferences are still audited', async () => {
     await request(app).patch('/api/push/preferences').send({ enabled: false });
     expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ entity: 'push' }));

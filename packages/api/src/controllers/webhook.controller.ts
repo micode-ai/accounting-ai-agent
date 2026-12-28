@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import Stripe from 'stripe';
 import { getStripeClient, STRIPE_CONFIG, isStripeConfigured } from '../config/stripe.config';
 import { subscriptionService } from '../services/subscription.instance';
+import { playAltBillingService } from '../services/play-billing/play-alt-billing.instance';
 import { logger } from '../utils/logger';
 
 export class WebhookController {
@@ -50,22 +51,36 @@ export class WebhookController {
 
     logger.info('[Webhook] Received event', { type: event.type, id: event.id });
 
+    let processingFailed = false;
     try {
       // Process the event
       await subscriptionService.handleWebhookEvent(event);
-
-      res.status(200).json({ received: true });
     } catch (error) {
+      processingFailed = true;
       logger.error('[Webhook] Error processing event', {
         type: event.type,
         id: event.id,
         error,
       });
-
-      // Return 200 to prevent Stripe from retrying
-      // Log the error for investigation
-      res.status(200).json({ received: true, error: 'Processing failed' });
     }
+
+    try {
+      // Google Play alternative billing: record (and report) Play-app transactions.
+      await playAltBillingService.handleStripeEvent(event);
+    } catch (error) {
+      // The transaction could not be recorded, so it would never be reported to Google (24 h deadline):
+      // ask Stripe to retry. Recording is idempotent (ids derived from Stripe ids).
+      logger.error('[Webhook] Play alternative billing could not record the event, Stripe will retry', {
+        type: event.type,
+        id: event.id,
+        error: (error as Error)?.message,
+      });
+      res.status(500).json({ received: false, error: 'Processing failed' });
+      return;
+    }
+
+    // Subscription processing errors return 200 to prevent Stripe from retrying; they are logged for investigation.
+    res.status(200).json(processingFailed ? { received: true, error: 'Processing failed' } : { received: true });
   }
 }
 

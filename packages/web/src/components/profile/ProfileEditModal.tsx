@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Check, X, Key, Plug } from 'lucide-react';
+import { Check, X, Key, Plug, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -43,6 +43,7 @@ export interface ProfileTranslations {
   success: string;
   apiCredentials?: string;
   integrations?: string;
+  deleteAccount?: string;
 }
 
 interface ProfileEditModalProps {
@@ -50,6 +51,7 @@ interface ProfileEditModalProps {
   onOpenChange: (open: boolean) => void;
   translations: ProfileTranslations;
   onOpenApiCredentials?: () => void;
+  onOpenDeleteAccount?: () => void;
 }
 
 export function ProfileEditModal({
@@ -57,6 +59,7 @@ export function ProfileEditModal({
   onOpenChange,
   translations,
   onOpenApiCredentials,
+  onOpenDeleteAccount,
 }: ProfileEditModalProps) {
   const { user, checkAuth } = useAuth();
   const { setLocale } = useLocale();
@@ -258,6 +261,19 @@ export function ProfileEditModal({
                 <Plug className="h-4 w-4" />
                 {translations.integrations || 'Integrations'}
               </Link>
+              {onOpenDeleteAccount && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenChange(false);
+                    onOpenDeleteAccount();
+                  }}
+                  className="flex items-center gap-2 text-sm text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  {translations.deleteAccount || 'Delete account'}
+                </button>
+              )}
             </div>
           </DialogBody>
 

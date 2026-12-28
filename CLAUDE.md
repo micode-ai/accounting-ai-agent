@@ -36,6 +36,9 @@ npm run test --filter=@accounting-ai-agent/web
 
 # E2E tests (from packages/web)
 npm run test:e2e
+
+# Chat agent eval (real model, fixture tools; run before/after prompt or tool changes)
+npm run eval:chat -w packages/api -- --model gpt-6-luna --out before.json
 ```
 
 ## Architecture
@@ -53,12 +56,12 @@ routes/      → controllers/      → services/      → Prisma/Redis
 ### Key Services
 - **WFirmaIntegrationService** - wFirma API calls with retry logic
 - **WFirmaCacheService** - PostgreSQL caching layer (TTL-based)
-- **AIChatService** - Thin orchestrator for AI chat; delegates to `LangGraphAgentRunner` (LangGraph single agent, 58 domain tools — up to 82 with HR + KSeF), `ConversationRepository` (Prisma CRUD + access control), and `TTSIntegration` (audio + cost tracking)
+- **AIChatService** - Thin orchestrator for AI chat; delegates to `LangGraphAgentRunner` (LangGraph single agent, 64 domain tools — up to 94 with HR + KSeF), `ConversationRepository` (Prisma CRUD + access control), and `TTSIntegration` (audio + cost tracking)
 - **LangGraphAgentRunner** - Builds and runs the LangGraph `StateGraph` (agent → tools loop), model selection, tool binding
 - **AIMemoryService** - Persistent cross-session AI context memory (CRUD + prompt injection)
 - **AIMemoryExtractionService** - Fire-and-forget memory extraction from conversations (pattern-based, zero LLM cost)
 - **AuthService** - JWT + OAuth (Google); HTTP layer split into AuthCore/OAuth/Token/Profile controllers
-- **TTSService** - Text-to-speech via OpenAI TTS API
+- **TTSService** - Text-to-speech via OpenAI `gpt-audio-1.5` (a recording is used only when its transcript matches the text)
 - **OrganizationService** - Company grouping with admin/member roles and membership approval
 - **TelegramBotService** - Telegraf chatbot orchestrator; account linking via 6-digit codes. Delegates to sub-modules: `AIChatRouter` (text → AIChatService), `OcrFlowHandler` (photo → receipt OCR → expense), `TelegramRateLimiter` (Redis-backed per-user limits)
 - **TaxDeadlineReminderService** (`services/notifications/`) - Hourly scheduler (started in `index.ts`) that proactively notifies users about upcoming Polish tax deadlines and custom reminders (reads the due, still-open items from `RemindersService`; skips done/paid/opted-out) via Telegram DM and Web Push (`PushNotificationService`); each channel runs only when available; deduped per day via Redis
@@ -67,11 +70,14 @@ routes/      → controllers/      → services/      → Prisma/Redis
 - **PushNotificationService** (`services/notifications/`) - Web Push via VAPID (`web-push`); stores `PushSubscription` rows, prunes dead endpoints (404/410), disabled when VAPID_* unset; routes in `routes/push.routes.ts` (`/api/push/*`)
 - **ReceiptExpenseService** (`services/ocr/`) - Web chat receipt photo → OCR → expense; parsed receipt cached in Redis (10 min TTL), shared by `routes/ocr.routes.ts` (`/api/ocr/receipt`, `/:ocrId/expense`, `/:ocrId/cancel`)
 - **ReferralService** - Referral program with Stripe credit rewards and coupon discounts
-- **AiBudget\*** (`services/ai-budget/`) - AI Budget Assistant integration: OAuth+PKCE connection (`AiBudgetOAuthService`, `AiBudgetTokenManager` with refresh lock), account labels (`AiBudgetAccountsService`), company-only mirror sync (`AiBudgetSyncService` + 15-min job), live encrypted <=300 s reads for other accounts (`AiBudgetLiveService`), reconciliation against wFirma, chat tools (`AiBudgetChatFactory`). See `docs/AI_BUDGET_INTEGRATION.md`
+- **AiBudget\*** (`services/ai-budget/`) - AI Budget Assistant integration: OAuth+PKCE connection (`AiBudgetOAuthService`, `AiBudgetTokenManager` with refresh lock), account labels (`AiBudgetAccountsService`), company-only mirror sync (`AiBudgetSyncService` + 15-min job), live encrypted <=300 s reads for other accounts (`AiBudgetLiveService`), reconciliation against wFirma, chat tools (`AiBudgetChatFactory`; receipt lines/prices, projects, incomes, debts, shopping lists and goals via `AiBudgetExtrasService`, live-only, never stored; a grant missing a newer scope shows `missingScopes` and needs a reconnect). See `docs/AI_BUDGET_INTEGRATION.md`
+- **FinancialStatementService** (`services/financial-statements/`) - Upload of e-sprawozdanie finansowe XML (micro-entity `JednostkaMikro` only for now; mała/inna are rejected with `unsupported_format`) and of the wFirma interim RZiS XLSX (`interim-rzis-parser.ts`, stored with `kind = interim`; any period is stored, `get_current_result` uses the year-to-date rows): `statement-parser.ts` (safe XML parse, line tree, key metrics, zł normalization), per-scope (organization/user) storage in `FinancialStatement` keyed by NIP + period, prior-year consistency warnings; REST in `routes/financial-statement.routes.ts` (`/api/financial-statements`), read-only AI tools in `ai-chat/tools/financial-statement.tools.ts` (`list_/get_/compare_financial_statements`, `get_current_result`). See `docs/FINANCIAL_STATEMENTS.md`
+- **YearResultService** (`services/year-result/`) - Answers "how much did I earn this year" from the best available source, stopping at the first with data: interim RZiS → wFirma KPiR → wFirma documents (net sales − booked expenses) → own data (our KSeF invoices + AI Budget company-account expenses) → ask the user; each level fails soft. "wFirma connected" = the user's own credentials (the factory otherwise falls back to the env default account). AI tool `estimate_year_result` labels source and confidence. `SalaryCostsService` (same folder) answers salary / board-remuneration (uchwała) questions: interim RZiS line B.III → HR module payroll → KPiR salaries (HR first for board remuneration); AI tool `get_salary_costs`
+- **AccountDeletionService** (`services/account-deletion/`) - Self-service account deletion (`DELETE /api/users/me`, Google Play requirement): typed email (+ password) confirmation, 409 `org_admin_has_members` for a sole admin with members, Stripe subscription cancelled first (502 aborts with nothing deleted), purge of personal data, anonymized User row (`deletedAt` set; auth middleware/refresh/login reject it); the last active member takes the organization with them; public page `/delete-account`. See `docs/ACCOUNT_DELETION.md`
 - **TaxCalendarService** - Polish statutory tax deadlines (VAT, CIT, PIT, ZUS, PCC, dividends) with weekend/holiday shifting
 
 ### Frontend Structure (packages/web/src/)
-- `app/` - Next.js App Router pages
+- `app/` - Next.js App Router pages (`app/hr` = HR section: admin tabs or a member's own payslips, `components/hr/`)
 - `components/` - React components (chat/, auth/, ui/)
 - `contexts/` - React contexts (Auth, Locale, TTS)
 - `hooks/` - Custom hooks (useChat, useAuth, useTextToSpeech, useVoiceDictation)
@@ -96,6 +102,7 @@ Web requires `.env.local` with: NEXT_PUBLIC_API_URL
 
 ## Key Patterns
 
+- Google Play app = Trusted Web Activity in `android/` (package `pl.eksiegowyai.twa`, opens `/chat?source=twa`); `/.well-known/assetlinks.json` from runtime env `ANDROID_TWA_SHA256_FINGERPRINTS`; `usePlayApp()` (`lib/play-app.ts`, sessionStorage flag, never localStorage since TWA shares Chrome storage) hides every price/checkout/billing-portal/upgrade CTA in the Play app unless the app build has the EEA alternative billing bridge (`billing=alt1`, `AltBillingActivity`) and `/api/billing/play-alt/status` is enabled; then checkout goes through the native bridge and every Stripe payment/renewal/refund is reported to Google within 24 h (`services/play-billing/`, `docs/GOOGLE_PLAY_ALT_BILLING.md`); upload keystore never in git. See `docs/GOOGLE_PLAY.md`
 - PWA: `public/sw.js` is non-caching (only `/offline.html` fallback for navigations + push/notificationclick handlers); registered in production only; notification permission is requested only on an explicit user click (`usePushNotifications`), never on load
 - Receipt card status machine: `pending → added | cancelled | expired`; transitions are guarded (only from `pending`, otherwise 409 `not_pending`) so terminal states are never overwritten and double taps cannot create duplicate expenses
 - Singleton services via `*.instance.ts` files
@@ -109,6 +116,10 @@ Web requires `.env.local` with: NEXT_PUBLIC_API_URL
 - AI Context Memory: persistent cross-session memory injected into system prompt (categories: business_fact, frequent_entity, user_preference, workflow_pattern)
 - Memory extraction is fire-and-forget after each AI response (zero LLM cost — pattern-based only)
 - Organizations: users grouped by company name, org-level roles (admin/member), membership approval flow
+- HR access: every HR read/write goes through `resolveHrAccess` (`services/hr/hr-access.ts`) — org admin sees all org HR records, a member only the card linked to them (read-only), no org = own personal records; not-visible = not found, member writes = 403 `hr_admin_only`
+- HR wFirma import (`services/hr/wfirma-import/`): pure `planner.ts` + `HrImportService`; wFirma payroll wins over our calculation and is read-only (`hr_wfirma_record`); tax/ZUS null = "not in the file", never 0; ambiguous names are held for the admin, never guessed; held rows never store PESEL
+- HR payroll checks (`services/hr/checks/`): pure `detector.ts` computes items with stable keys; `HrCheckState` stores only dismissals, reconciliation mutes and notification marks (never items); imports record re-import changes and covered periods at write time; admins (or the JDG owner) only; no amounts in logs, chat tool text or notifications
+- HR payslip PDF (`services/hr/payslip/`): pure `view.ts` + pdfkit `render.ts` (fonts from `services/pdf/fonts.ts`); employer cost only for callers who can write the record; NIP from `Organization.nip` (org) or KSeF (personal); null → "brak w pliku" (wFirma) / "—" (ours), never 0; no PESEL, bank account or names in files; chat `get_payslip` (`services/hr/payslip/lookup.ts` + `ai-chat/tools/hr-payslip.tool.ts`) only attaches record ids/periods to `metadata.payslips` (web download buttons, Telegram documents in private chats only; in a group the tool refuses before any lookup); names matched only among cards the caller can write
 - Shared conversations: org members share AI chats, real-time polling (5s messages, 10s list)
 - Telegram bot: AI chat via Telegraf, account linking via 6-digit Redis codes
 - AI Budget: company/private never mix. Only the company account is stored (mirror); private/other-business data is live, encrypted in Redis for <=300 s, never logged or put in AI memory; resolve the company only via `getCompanyAccount`; never call `/oauth/revoke` except on user disconnect
@@ -118,7 +129,7 @@ Web requires `.env.local` with: NEXT_PUBLIC_API_URL
 ## Documentation
 
 Detailed docs in `packages/api/docs/` (API.md, ARCHITECTURE.md, AUTH_API.md)
-Feature docs: `docs/ORGANIZATIONS_AND_SHARING.md`, `docs/WFIRMA_INTEGRATION.md`, `docs/AI_BUDGET_INTEGRATION.md`, `docs/STRIPE_SETUP.md`, `docs/REFERRAL_PROGRAM.md`, `docs/PWA_AND_PUSH.md`
+Feature docs: `docs/ORGANIZATIONS_AND_SHARING.md`, `docs/WFIRMA_INTEGRATION.md`, `docs/AI_BUDGET_INTEGRATION.md`, `docs/STRIPE_SETUP.md`, `docs/REFERRAL_PROGRAM.md`, `docs/PWA_AND_PUSH.md`, `docs/FINANCIAL_STATEMENTS.md`, `docs/GOOGLE_PLAY.md`
 Service docs: `packages/api/src/services/README.wfirma.md`, `README.cache.md`, `README.tts.md`
 
 ## Claude Code Subagents

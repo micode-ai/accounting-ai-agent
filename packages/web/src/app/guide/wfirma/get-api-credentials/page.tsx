@@ -7,6 +7,7 @@ import {
   GuideCallout,
   GuideExternalLink,
 } from '@/components/guide';
+import { QuestionAnswer } from '@/components/seo/QuestionAnswer';
 import en from '@/i18n/locales/en.json';
 import pl from '@/i18n/locales/pl.json';
 import ru from '@/i18n/locales/ru.json';
@@ -31,6 +32,8 @@ export default function GetApiCredentialsPage() {
       howToSteps={article.steps.map((s) => ({ name: s.title, text: s.body }))}
     >
       <p className="text-gray-700 dark:text-gray-300 leading-relaxed">{article.intro}</p>
+
+      <QuestionAnswer {...article.question} />
 
       {article.steps.map((step, i) => {
         const stepLinks = (step as { links?: { label: string; href: string }[] }).links;

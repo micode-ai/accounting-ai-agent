@@ -6,7 +6,7 @@ The TTS Service provides text-to-speech synthesis using OpenAI's TTS API. It con
 
 ## Features
 
-- **OpenAI TTS Integration**: High-quality voice synthesis using OpenAI's `tts-1` and `tts-1-hd` models
+- **OpenAI TTS Integration**: High-quality voice synthesis using OpenAI's `gpt-audio-1.5` model; the recording is used only when its transcript matches the text
 - **Multiple Voice Options**: 6 distinct voices (Nova, Alloy, Echo, Fable, Onyx, Shimmer)
 - **Markdown Stripping**: Automatic cleanup of markdown formatting for cleaner speech
 - **Flexible API Key Sources**: Uses user's OpenAI key or falls back to app's key
@@ -38,9 +38,8 @@ import { ttsService } from './services/tts.instance';
 const canUse = await ttsService.canUseTTS(userId);
 
 // Synthesize speech
-const audioBuffer = await ttsService.synthesize(userId, 'Hello, world!', {
+const { audio, costUsd } = await ttsService.synthesize(userId, 'Hello, world!', {
   voice: 'nova',
-  model: 'tts-1',
 });
 ```
 
@@ -59,8 +58,7 @@ const audioBuffer = await ttsService.synthesize(userId, 'Hello, world!', {
 
 | Model | Description |
 |-------|-------------|
-| `tts-1` | Standard quality, lower latency (default) |
-| `tts-1-hd` | High definition quality, higher latency |
+| `gpt-audio-1.5` | Chat model that reads the text aloud |
 
 ## API Endpoints
 
@@ -72,8 +70,7 @@ Synthesize text to speech.
 ```json
 {
   "text": "Text to synthesize (max 4096 chars)",
-  "voice": "nova",
-  "model": "tts-1"
+  "voice": "nova"
 }
 ```
 
@@ -143,7 +140,7 @@ The service automatically strips markdown before synthesis:
 
 ## Cost Considerations
 
-OpenAI TTS pricing: ~$0.015 per 1000 characters
+`gpt-audio-1.5` costs about $0.15 per 1000 characters. The saved cost comes from the token usage OpenAI reports.
 
 - Average AI response: ~500 chars → ~$0.0075 per response
 - Users should be aware this uses their API credits

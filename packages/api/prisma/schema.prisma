@@ -31,6 +31,27 @@ enum SubscriptionStatus {
   trialing
 }
 
+enum RecordSource {
+  calculated
+  wfirma
+}
+
+enum ContractSource {
+  manual
+  wfirma
+}
+
+enum HrImportKind {
+  employees
+  contracts
+  payroll
+}
+
+enum HrImportStatus {
+  applied
+  needs_confirmation
+}
+
 enum PaymentType {
   board_resolution
   employment
@@ -114,12 +135,16 @@ model Organization {
   id        String   @id @default(uuid()) @db.Uuid
   name      String   // original companyName
   nameNorm  String   @unique // lowercase trimmed for matching
+  /// Employer NIP printed on payslips: 10 digits, checksum-validated, set by an org admin
+  nip       String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   members            User[]
   conversations      AIConversation[]
   orgPromptShortcuts OrgPromptShortcut[]
+  employees          Employee[]
+  hrImports          HrImport[]
 
   @@index([nameNorm])
   @@map("organizations")
@@ -196,7 +221,9 @@ model User {
   conversations   AIConversation[]
   wfirmaCache     WFirmaCache[]
   apiCredentials  UserApiCredentials?
-  employees       Employee[]
+  employees       Employee[] @relation("EmployeeCreator")
+  linkedEmployees Employee[] @relation("EmployeeLinkedUser")
+  hrImports       HrImport[]
   ksefConfig        KSeFConfig?
   ksefCertificates  KSeFCertificate[]
   ksefSessions      KSeFSession[]
@@ -210,12 +237,14 @@ model User {
   referredBy        Referral?  @relation("referred_by")
   promptShortcuts      UserPromptShortcut[]
   createdOrgShortcuts  OrgPromptShortcut[] @relation("OrgShortcutCreator")
-  edoreczeniaConfig    EDoreczeniaConfig?
-  edoreczeniaLetters   EDoreczeniaLetter[]
-  edoreczeniaDeadlines EDoreczeniaDeadline[]
-  aiBudgetConnection   AiBudgetConnection?
-  pushSubscriptions    PushSubscription[]
-  customReminders      CustomReminder[]
+  edoreczeniaConfig    EDoreczeniaConfig?
+  edoreczeniaLetters   EDoreczeniaLetter[]
+  edoreczeniaDeadlines EDoreczeniaDeadline[]
+  aiBudgetConnection   AiBudgetConnection?
+  pushSubscriptions    PushSubscription[]
+  customReminders      CustomReminder[]
+  playAltBillingTokens     PlayAltBillingToken[]
+  playExternalTransactions PlayExternalTransaction[]
 
   @@index([email])
   @@index([googleId])
@@ -267,7 +296,7 @@ model UserApiCredentials {
   // LLM Provider credentials
   llmProvider           String?  // 'openai' | 'google' | null (use app default)
   llmApiKey             String?  @db.Text
-  llmModel              String?  // e.g., 'gpt-4o', 'gemini-2.5-flash'
+  llmModel              String?  // e.g., 'gpt-6-luna', 'gemini-2.5-flash'
 
   // Metadata
   wfirmaLastValidated   DateTime?
@@ -401,9 +430,14 @@ model WFirmaCache {
 // HR & PAYROLL
 // ============================================
 
+/// Raw-SQL partial unique index (migration 20261218100000): "employees_org_linked_user_active_key" on
+/// (organizationId, linkedUserId) WHERE linkedUserId IS NOT NULL AND deletedAt IS NULL. Prisma cannot express it:
+/// delete any DROP INDEX of it from a generated migration.
 model Employee {
   id            String    @id @default(uuid()) @db.Uuid
-  userId        String    @db.Uuid
+  userId        String?   @db.Uuid
+  organizationId String?  @db.Uuid
+  linkedUserId  String?   @db.Uuid
   firstName     String
   lastName      String
   pesel         String?
@@ -418,7 +452,11 @@ model Employee {
   bankAccount   String?
   taxOffice     String?
   notes         String?
+  /// 'wfirma' when the card was created or updated by a wFirma import
+  externalSource String?
   isActive      Boolean   @default(true)
+  /// Annual vacation entitlement in days (20 or 26); null = 26.
+  vacationEntitlementDays Int?
   hiredAt       DateTime?
   firedAt       DateTime?
   createdAt     DateTime  @default(now())
@@ -426,13 +464,17 @@ model Employee {
   deletedAt     DateTime?
 
   // Relations
-  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User?     @relation("EmployeeCreator", fields: [userId], references: [id], onDelete: SetNull)
+  linkedUser    User?     @relation("EmployeeLinkedUser", fields: [linkedUserId], references: [id], onDelete: SetNull)
+  organization  Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   contracts     EmploymentContract[]
   payrolls      PayrollRecord[]
   absences      Absence[]
 
   @@index([userId])
   @@index([userId, isActive])
+  @@index([organizationId])
+  @@index([linkedUserId])
   @@map("employees")
 }
 
@@ -448,6 +490,13 @@ model EmploymentContract {
   baseSalaryGross   Decimal         @db.Decimal(12, 2)
   workHoursPerWeek  Decimal?        @db.Decimal(4, 1)
   costDeductionRate Decimal?        @db.Decimal(5, 2)
+  /// The employee filed PIT-2: the monthly tax reduction (kwota zmniejszajaca) is applied
+  pit2Filed         Boolean         @default(true)
+  /// Contract number in wFirma (e.g. "OZ 21/2026")
+  externalNumber    String?
+  source            ContractSource  @default(manual)
+  /// Agreed net amount (wFirma Netto)
+  agreedNet         Decimal?        @db.Decimal(12, 2)
   notes             String?
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
@@ -458,6 +507,7 @@ model EmploymentContract {
 
   @@index([employeeId])
   @@index([employeeId, status])
+  @@index([employeeId, externalNumber])
   @@map("employment_contracts")
 }
 
@@ -473,27 +523,36 @@ model PayrollRecord {
   deductions      Decimal   @default(0) @db.Decimal(12, 2)
 
   // ZUS employee side
-  zusEmerytalne   Decimal   @default(0) @db.Decimal(12, 2)
-  zusRentowe      Decimal   @default(0) @db.Decimal(12, 2)
-  zusChorobowe    Decimal   @default(0) @db.Decimal(12, 2)
-  zusZdrowotne    Decimal   @default(0) @db.Decimal(12, 2)
+  zusEmerytalne   Decimal?   @default(0) @db.Decimal(12, 2)
+  zusRentowe      Decimal?   @default(0) @db.Decimal(12, 2)
+  zusChorobowe    Decimal?   @default(0) @db.Decimal(12, 2)
+  zusZdrowotne    Decimal?   @default(0) @db.Decimal(12, 2)
 
   // ZUS employer side
-  zusEmerytalneEmployer  Decimal @default(0) @db.Decimal(12, 2)
-  zusRentoweEmployer     Decimal @default(0) @db.Decimal(12, 2)
-  zusWypadkowe           Decimal @default(0) @db.Decimal(12, 2)
-  zusFP                  Decimal @default(0) @db.Decimal(12, 2)
-  zusFGSP                Decimal @default(0) @db.Decimal(12, 2)
+  zusEmerytalneEmployer  Decimal? @default(0) @db.Decimal(12, 2)
+  zusRentoweEmployer     Decimal? @default(0) @db.Decimal(12, 2)
+  zusWypadkowe           Decimal? @default(0) @db.Decimal(12, 2)
+  zusFP                  Decimal? @default(0) @db.Decimal(12, 2)
+  zusFGSP                Decimal? @default(0) @db.Decimal(12, 2)
 
   // Tax
-  taxBase         Decimal   @default(0) @db.Decimal(12, 2)
-  incomeTax       Decimal   @default(0) @db.Decimal(12, 2)
+  taxBase         Decimal?   @default(0) @db.Decimal(12, 2)
+  incomeTax       Decimal?   @default(0) @db.Decimal(12, 2)
 
   // Net
   netAmount       Decimal   @db.Decimal(12, 2)
 
   // Total employer cost
   totalEmployerCost Decimal @db.Decimal(12, 2)
+
+  // wFirma import: totals only (components stay null); null = not in the file
+  source           RecordSource @default(calculated)
+  /// wFirma payroll list ("1/12/2026"); empty for our calculated records
+  externalList     String    @default("")
+  zusEmployeeTotal Decimal?  @db.Decimal(12, 2)
+  zusEmployerTotal Decimal?  @db.Decimal(12, 2)
+  paidAmount       Decimal?  @db.Decimal(12, 2)
+  remainingAmount  Decimal?  @db.Decimal(12, 2)
 
   paidAt          DateTime?
   notes           String?
@@ -504,7 +563,7 @@ model PayrollRecord {
   employee        Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   contract        EmploymentContract @relation(fields: [contractId], references: [id])
 
-  @@unique([employeeId, contractId, period])
+  @@unique([employeeId, contractId, period, externalList])
   @@index([employeeId])
   @@index([period])
   @@map("payroll_records")
@@ -780,6 +839,7 @@ model EDoreczeniaDeadline {
   @@map("edoreczenia_deadlines")
 }
 
+
 // ============================================
 // HELP TOPICS (Multilingual Documentation)
 // ============================================
@@ -977,6 +1037,8 @@ model AiBudgetConnection {
   @@map("ai_budget_connections")
 }
 
+/// Raw-SQL partial unique index (migration 20261102000000): one company account per connection
+/// (WHERE label = 'company'). Prisma cannot express it: delete any DROP INDEX of it from a generated migration.
 model AiBudgetAccount {
   id             String              @id @default(uuid()) @db.Uuid
   connectionId   String              @db.Uuid
@@ -1107,6 +1169,24 @@ model ReminderHint {
   @@map("reminder_hints")
 }
 
+/// HR payroll checks: admin dismissals, reconciliation mutes (key mute:reconciliation:<employeeId>)
+/// and notification marks, keyed by the stable check key. Items themselves are computed, never stored.
+model HrCheckState {
+  id          String            @id @default(uuid()) @db.Uuid
+  scopeType   ReminderScopeType
+  scopeId     String            @db.Uuid
+  itemKey     String
+  dismissedAt DateTime?
+  dismissedBy String?           @db.Uuid
+  notifiedAt  DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@unique([scopeType, scopeId, itemKey])
+  @@index([scopeType, scopeId])
+  @@map("hr_check_states")
+}
+
 model CustomReminder {
   id        String         @id @default(uuid()) @db.Uuid
   userId    String         @db.Uuid
@@ -1121,4 +1201,151 @@ model CustomReminder {
 
   @@index([userId, deletedAt])
   @@map("custom_reminders")
+}
+
+enum FinancialStatementVariant {
+  inna
+  mala
+  mikro
+}
+
+enum RzisForm {
+  porownawczy
+  kalkulacyjny
+}
+
+enum FinancialStatementKind {
+  annual
+  interim
+}
+
+model FinancialStatement {
+  id              String                    @id @default(uuid()) @db.Uuid
+  scopeType       ReminderScopeType
+  scopeId         String                    @db.Uuid
+  fiscalYear      Int
+  periodFrom      DateTime                  @db.Date
+  periodTo        DateTime                  @db.Date
+  kind            FinancialStatementKind    @default(annual)
+  variant         FinancialStatementVariant
+  rzisForm        RzisForm?
+  unitMultiplier  Int
+  schemaVersion   String?
+  companyName     String?
+  nip             String?
+  nipKey          String
+  krs             String?
+  revenue         Decimal?                  @db.Decimal(18, 2)
+  operatingResult Decimal?                  @db.Decimal(18, 2)
+  grossResult     Decimal?                  @db.Decimal(18, 2)
+  netResult       Decimal?                  @db.Decimal(18, 2)
+  totalAssets     Decimal?                  @db.Decimal(18, 2)
+  equity          Decimal?                  @db.Decimal(18, 2)
+  parsed          Json
+  rawXml          String?                   @db.Text
+  rawFile         Bytes?
+  fileName        String?                   @db.VarChar(255)
+  uploadedById    String                    @db.Uuid
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
+
+  @@unique([scopeType, scopeId, nipKey, periodFrom, periodTo])
+  @@index([scopeType, scopeId, fiscalYear])
+  @@map("financial_statements")
+}
+
+model HrImport {
+  id             String         @id @default(uuid()) @db.Uuid
+  userId         String?        @db.Uuid
+  organizationId String?        @db.Uuid
+  kind           HrImportKind
+  fileName       String?
+  status         HrImportStatus
+  summary        Json
+  pendingRows    Json?
+  /// Re-import check: amounts of existing wFirma payroll rows this import overwrote (PayrollChange[])
+  changes        Json?
+  /// Payroll months covered by the applied rows of this import
+  periods        String[]       @default([])
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  user           User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  organization   Organization?  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([userId, createdAt])
+  @@map("hr_imports")
+}
+
+// ============================================
+// GOOGLE PLAY ALTERNATIVE BILLING (EEA) — docs/GOOGLE_PLAY_ALT_BILLING.md
+// ============================================
+
+/// One row per Play-app checkout attempt: the Play externalTransactionToken used for the first report.
+/// Deleted with the user (account deletion purges it explicitly; the User row is only anonymized).
+model PlayAltBillingToken {
+  id                       String    @id @default(uuid()) @db.Uuid
+  userId                   String    @db.Uuid
+  externalTransactionToken String    @db.Text
+  priceId                  String
+  stripeCheckoutSessionId  String?   @unique
+  stripeSubscriptionId     String?   @unique
+  createdAt                DateTime  @default(now())
+  usedAt                   DateTime?
+
+  user         User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions PlayExternalTransaction[]
+
+  @@index([userId])
+  @@map("play_alt_billing_tokens")
+}
+
+enum PlayExternalTransactionKind {
+  initial
+  renewal
+  refund
+}
+
+enum PlayExternalTransactionStatus {
+  pending
+  reported
+  failed
+}
+
+/// One row per transaction reported to Google (initial payment, renewal, refund). Financial record:
+/// kept when the user is deleted (userId / tokenId set null). Amounts in minor units (grosze).
+model PlayExternalTransaction {
+  id                            String                        @id @default(uuid()) @db.Uuid
+  userId                        String?                       @db.Uuid
+  tokenId                       String?                       @db.Uuid
+  kind                          PlayExternalTransactionKind
+  /// inv_<stripeInvoiceId> for payments, rf_<stripeRefundId> for refunds (webhook retries stay idempotent)
+  externalTransactionId         String                        @unique
+  initialExternalTransactionId  String?
+  refundedExternalTransactionId String?
+  stripeSubscriptionId          String?
+  stripeInvoiceId               String?
+  stripeRefundId                String?
+  /// refund rows only: true = Stripe refunded the whole charge (reported as fullRefund)
+  fullRefund                    Boolean?
+  preTaxMinor                   Int
+  taxMinor                      Int
+  currency                      String                        @db.VarChar(3)
+  regionCode                    String                        @db.VarChar(2)
+  transactionTime               DateTime
+  status                        PlayExternalTransactionStatus @default(pending)
+  attempts                      Int                           @default(0)
+  lastError                     String?
+  reportedAt                    DateTime?
+  createdAt                     DateTime                      @default(now())
+  updatedAt                     DateTime                      @updatedAt
+
+  user  User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  token PlayAltBillingToken? @relation(fields: [tokenId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([stripeSubscriptionId])
+  @@index([stripeInvoiceId])
+  @@map("play_external_transactions")
 }

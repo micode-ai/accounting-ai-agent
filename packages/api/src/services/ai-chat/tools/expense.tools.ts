@@ -202,7 +202,7 @@ export function createGetExpensesTool(
     {
       name: 'get_expenses',
       description:
-        'Get list of INCOMING expenses/bills (wydatki — purchases and bills received from vendors) from wFirma. For OUTGOING invoices issued to clients, use get_invoices instead. CRITICAL: whenever the user mentions any period (month, year, quarter, "last month", "April 2026", etc.) you MUST pass dateFrom and dateTo. Never call this tool without date filters if a period was mentioned — returning unfiltered results is a bug.',
+        'Get list of INCOMING expenses/bills (wydatki — purchases and bills received from vendors) from wFirma. For OUTGOING invoices issued to clients, use get_invoices instead. When the user mentions a period (month, quarter, year, "last month", "April 2026"), pass it as dateFrom and dateTo: without them the tool returns documents from every period.',
       schema: z.object({
         contractorName: z
           .string()

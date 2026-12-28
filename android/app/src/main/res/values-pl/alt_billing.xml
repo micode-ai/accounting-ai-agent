@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="altBillingInvalidLink">Ten link do płatności jest nieprawidłowy. Spróbuj ponownie z aplikacji.</string>
+    <string name="altBillingUnavailable">Płatności są teraz niedostępne na tym urządzeniu. Subskrypcję możesz wykupić na eksiegowyai.pl.</string>
+    <string name="altBillingExpired">Sesja płatności wygasła. Dotknij ponownie „Subskrybuj”.</string>
+    <string name="altBillingFailed">Nie udało się rozpocząć płatności. Sprawdź połączenie i spróbuj ponownie.</string>
+</resources>

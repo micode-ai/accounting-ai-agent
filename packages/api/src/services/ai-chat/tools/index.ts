@@ -87,6 +87,12 @@ import {
 import { createGetTaxDeadlinesTool } from './tax-calendar.tools';
 import { createReminderTools } from './reminder.tools';
 import { remindersService } from '../../reminders/reminders.instance';
+import { createFinancialStatementTools } from './financial-statement.tools';
+import { createEstimateYearResultTool } from './year-result.tool';
+import { yearResultService } from '../../year-result/year-result.instance';
+import { createGetSalaryCostsTool } from './salary-costs.tool';
+import { salaryCostsService } from '../../year-result/salary-costs.instance';
+import { financialStatementService } from '../../financial-statements/financial-statement.instance';
 import {
   createGetDocumentsTool,
   createGetDocumentDetailsTool,
@@ -115,6 +121,13 @@ import {
   createAddAbsenceTool,
   createGetAbsencesTool,
   createGetHRSummaryTool,
+  createUpdateHRContractTool,
+  createMarkPayrollPaidTool,
+  createUpdateAbsenceTool,
+  createGetVacationBalanceTool,
+  createListHrImportsTool,
+  createConfirmHrImportTool,
+  createListHrChecksTool,
 } from './hr.tools';
 import {
   createSendToKSeFTool,
@@ -206,6 +219,7 @@ export {
 } from './taxregister.tools';
 export { createGetTaxDeadlinesTool } from './tax-calendar.tools';
 export { createReminderTools } from './reminder.tools';
+export { createFinancialStatementTools, FINANCIAL_STATEMENT_TOOL_NAMES } from './financial-statement.tools';
 export {
   createGetDocumentsTool,
   createGetDocumentDetailsTool,
@@ -234,6 +248,13 @@ export {
   createAddAbsenceTool,
   createGetAbsencesTool,
   createGetHRSummaryTool,
+  createUpdateHRContractTool,
+  createMarkPayrollPaidTool,
+  createUpdateAbsenceTool,
+  createGetVacationBalanceTool,
+  createListHrImportsTool,
+  createConfirmHrImportTool,
+  createListHrChecksTool,
 } from './hr.tools';
 export {
   createSendToKSeFTool,
@@ -349,6 +370,15 @@ export function createAllTools(
     // Reminders tools (no wFirma dependency — always available)
     ...createReminderTools(remindersService, userId, locale),
 
+    // Financial statement tools (uploaded e-sprawozdanie; no wFirma dependency — always available)
+    ...createFinancialStatementTools(financialStatementService, userId, locale),
+
+    // Year result orchestrator (RZiS -> KPiR -> wFirma documents -> KSeF + AI Budget; always available)
+    createEstimateYearResultTool(yearResultService, userId, locale),
+
+    // Salary costs and board remuneration under uchwała (HR module -> RZiS B.III -> KPiR; always available)
+    createGetSalaryCostsTool(salaryCostsService, userId),
+
     // Biała Lista MF tool (no wFirma dependency — always available)
     createVerifyBankAccountTool(enrichmentService, userId, locale),
 
@@ -381,6 +411,13 @@ export function createAllTools(
       createAddAbsenceTool(hrService, userId, locale),
       createGetAbsencesTool(hrService, userId, locale),
       createGetHRSummaryTool(hrService, userId, locale),
+      createUpdateHRContractTool(hrService, userId, locale),
+      createMarkPayrollPaidTool(hrService, userId, locale),
+      createUpdateAbsenceTool(hrService, userId, locale),
+      createGetVacationBalanceTool(hrService, userId, locale),
+      createListHrImportsTool(hrService, userId, locale),
+      createConfirmHrImportTool(hrService, userId, locale),
+      createListHrChecksTool(hrService, userId, locale),
     ] : []),
 
     // KSeF tools (if ksefService is available)

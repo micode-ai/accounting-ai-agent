@@ -26,6 +26,7 @@ import webhookRoutes from './routes/webhook.routes';
 import ttsRoutes from './routes/tts.routes';
 import pushRoutes from './routes/push.routes';
 import ocrRoutes from './routes/ocr.routes';
+import financialStatementRoutes from './routes/financial-statement.routes';
 import hrRoutes from './routes/hr.routes';
 import ksefRoutes from './routes/ksef.routes';
 import dashboardRoutes from './routes/dashboard.routes';
@@ -39,13 +40,15 @@ import promptShortcutRoutes from './routes/prompt-shortcut.routes';
 import orgPromptShortcutRoutes from './routes/org-prompt-shortcut.routes';
 import edoreczeniaRoutes from './routes/edoreczenia.routes';
 import { mailboxPoller, edoreczeniaReminderService } from './services/edoreczenia';
-import aiBudgetRoutes from './routes/ai-budget.routes';
-import { aiBudget } from './services/ai-budget/ai-budget.instance';
-import { AiBudgetSyncJob } from './services/ai-budget/ai-budget-sync.job';
-import { reminderPaymentSync } from './services/reminders/reminder-payment-sync.instance';
-import { redis } from './lib/redis';
-import { telegramBotService } from './services/telegram-bot';
-import { taxDeadlineReminderService } from './services/notifications';
+import aiBudgetRoutes from './routes/ai-budget.routes';
+import playBillingRoutes from './routes/play-billing.routes';
+import { playAltBillingJob } from './services/play-billing/play-alt-billing.instance';
+import { aiBudget } from './services/ai-budget/ai-budget.instance';
+import { AiBudgetSyncJob } from './services/ai-budget/ai-budget-sync.job';
+import { reminderPaymentSync } from './services/reminders/reminder-payment-sync.instance';
+import { redis } from './lib/redis';
+import { telegramBotService } from './services/telegram-bot';
+import { taxDeadlineReminderService } from './services/notifications';
 import { globalRateLimiter } from './middleware/rate-limiter.middleware';
 import { auditLogMiddleware } from './middleware/audit-log.middleware';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.middleware';
@@ -133,6 +136,9 @@ app.use('/api/admin', adminRoutes);
 // Subscription routes
 app.use('/api/subscription', subscriptionRoutes);
 
+// Google Play alternative billing (EEA): Stripe checkout for the Play app
+app.use('/api/billing/play-alt', playBillingRoutes);
+
 // TTS routes (text-to-speech)
 app.use('/api/tts', ttsRoutes);
 
@@ -141,6 +147,7 @@ app.use('/api/push', pushRoutes);
 
 // Receipt photo -> expense (web chat)
 app.use('/api/ocr', ocrRoutes);
+app.use('/api/financial-statements', financialStatementRoutes);
 
 // HR routes (employees, contracts, payroll, absences)
 app.use('/api/hr', hrRoutes);
@@ -173,10 +180,11 @@ app.use('/api/ai/shortcuts', promptShortcutRoutes);
 // Org shared prompt shortcuts (org admin manages, all members read)
 app.use('/api/organization/shortcuts', orgPromptShortcutRoutes);
 
-// E-Doręczenia (government e-Delivery mailbox: letters, deadlines, onboarding)
-app.use('/api/edoreczenia', edoreczeniaRoutes);
-// AI Budget integration (OAuth connect/callback, status, labels, sync)
-app.use('/api/integrations/ai-budget', aiBudgetRoutes);
+// E-Doręczenia (government e-Delivery mailbox: letters, deadlines, onboarding)
+app.use('/api/edoreczenia', edoreczeniaRoutes);
+
+// AI Budget integration (OAuth connect/callback, status, labels, sync)
+app.use('/api/integrations/ai-budget', aiBudgetRoutes);
 
 // 404 handler
 app.use(notFoundHandler);
@@ -205,11 +213,15 @@ const server = app.listen(PORT, async () => {
   // Start tax deadline reminder service (proactive Telegram + Web Push notifications)
   taxDeadlineReminderService.start();
 
-  // Start e-Doręczenia mailbox poller + escalating deadline reminders
-  mailboxPoller.start();
-  edoreczeniaReminderService.start();
-  // AI Budget: 15-minute mirror sync + 30-day reconnect cleanup (only when the integration is configured)
-  aiBudgetSyncJob?.start();
+  // Start e-Doręczenia mailbox poller + escalating deadline reminders
+  mailboxPoller.start();
+  edoreczeniaReminderService.start();
+
+  // AI Budget: 15-minute mirror sync + 30-day reconnect cleanup (only when the integration is configured)
+  aiBudgetSyncJob?.start();
+
+  // Google Play alternative billing: 10-minute retry of external-transaction reports (only with Google credentials)
+  playAltBillingJob?.start();
 
   // Start Telegram chatbot
   if (telegramBotService.isInitialized()) {
@@ -238,9 +250,10 @@ const shutdown = () => {
   ksefStatusPoller.stop();
   healthMonitorService.stop();
   taxDeadlineReminderService.stop();
-  mailboxPoller.stop();
-  edoreczeniaReminderService.stop();
-  aiBudgetSyncJob?.stop();
+  mailboxPoller.stop();
+  edoreczeniaReminderService.stop();
+  aiBudgetSyncJob?.stop();
+  playAltBillingJob?.stop();
   telegramBotService.stop();
   server.close(() => {
     logger.info('Server closed');

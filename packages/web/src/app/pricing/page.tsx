@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLocale } from '@/contexts/LocaleContext';
 import Link from 'next/link';
 import { ArrowLeft, Loader2 } from 'lucide-react';
+import { QuestionAnswer } from '@/components/seo/QuestionAnswer';
 import enTranslations from '@/i18n/locales/en.json';
 import plTranslations from '@/i18n/locales/pl.json';
 import ruTranslations from '@/i18n/locales/ru.json';
@@ -51,6 +52,9 @@ export default function PricingPage() {
         >
           <PricingPlans isPublic={!isAuthenticated && !isLoading} />
         </Suspense>
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 pb-12">
+          <QuestionAnswer {...t.question} />
+        </div>
       </main>
     </div>
   );

@@ -5,12 +5,18 @@
 
 import { buildSystemPrompt } from './prompt-fragments';
 import { Locale } from '../../i18n';
+import { warsawToday } from './formatters/financial-statement.formatter';
 
 /**
  * Main system prompt for AI Chat Service
  * Dynamically built using shared prompt fragments for consistency
  */
-export const getSystemPrompt = (locale: Locale = 'pl', memoryContext?: string, extraFragments?: string[]): string => {
+export const getSystemPrompt = (
+  locale: Locale = 'pl',
+  memoryContext?: string,
+  extraFragments?: string[],
+  now: Date = new Date()
+): string => {
   const basePrompt = `You are an expert accountant specializing in Polish tax law and accounting for IT companies.
 
 ## Areas of Expertise
@@ -37,7 +43,7 @@ You have deep knowledge in the following areas:
 ### Compliance & Deadlines
 - **VAT-7/JPK_V7:** Monthly filing by 25th
 - **PIT advances:** Monthly by 20th, annual return by April 30th
-- **ZUS contributions:** Monthly by 15th for previous month
+- **ZUS contributions:** Monthly for the previous month, by the 20th (JDG) or the 15th (companies with legal personality)
 - **CIT returns:** Quarterly and annual
 - **Key regulatory dates:** Be aware of changing regulations and thresholds`;
 
@@ -47,6 +53,7 @@ You have deep knowledge in the following areas:
     includeSecurityGuidelines: false, // Security handled at tool level
     memoryContext,
     extraFragments,
+    today: warsawToday(now),
   });
 };
 

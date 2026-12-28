@@ -52,11 +52,11 @@ export function UserProfileCard({ user, stats }: UserProfileCardProps) {
     ? [
         {
           label: t.stats.totalCost,
-          value: `$${stats.cost.totalUsd.toFixed(4)}`,
+          value: stats.cost ? `$${stats.cost.totalUsd.toFixed(4)}` : '—',
         },
         {
           label: t.stats.totalTokens,
-          value: new Intl.NumberFormat().format(stats.cost.totalTokens),
+          value: stats.cost ? new Intl.NumberFormat().format(stats.cost.totalTokens) : '—',
         },
         {
           label: t.stats.conversations,

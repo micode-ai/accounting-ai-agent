@@ -1,6 +1,6 @@
 import { AiBudgetAccountsService } from '../ai-budget-accounts.service';
 import { AiBudgetApiError } from '../ai-budget-errors';
-import { AiBudgetExpensesService, AiBudgetWriteRefused } from '../ai-budget-expenses.service';
+import { AiBudgetExpensesService, AiBudgetWriteRefused, matchesText } from '../ai-budget-expenses.service';
 import { InMemoryAiBudgetRepository } from './fakes';
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -331,4 +331,14 @@ test('a category name missing from the loaded accounts while another account fai
   const r = await svc.query('u1', { accounts: await rows(), dateFrom: '2026-11-01', dateTo: '2026-11-30', categoryName: 'Travel' });
   expect(r.unknownCategory).toBeUndefined();
   expect(r.failed).toEqual([{ accountExternalId: 'p', code: 'http_503' }]);
+});
+
+describe('matchesText', () => {
+  const e = { merchant: 'ELPETROL Sp. z o.o.', description: 'Benzyna 95' };
+  it('matches any "|" alternative in merchant or description, case-insensitively', () => {
+    expect(matchesText(e, 'бензин|benzyna|paliwo')).toBe(true);
+    expect(matchesText(e, ' elpetrol ')).toBe(true);
+    expect(matchesText(e, 'бензин')).toBe(false);
+    expect(matchesText({ merchant: null, description: null }, 'benzyna')).toBe(false);
+  });
 });

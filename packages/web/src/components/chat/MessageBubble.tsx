@@ -8,6 +8,7 @@ import { TTSButton } from './TTSButton';
 import { ReceiptActions, type ReceiptTranslations } from './ReceiptActions';
 import type { OcrLocale } from '@/lib/api/ocr';
 import { ReminderList } from '@/components/reminders/ReminderList';
+import { ChatPayslips } from './ChatPayslips';
 
 interface ToolsTranslations {
   companyInfo: string;
@@ -122,6 +123,10 @@ export function MessageBubble({ message, translations, toolsTranslations, ttsTra
               <ReminderList locale={receiptContext.locale} compact />
             </div>
           )}
+
+          {!isUser && message.metadata?.payslips?.length ? (
+            <ChatPayslips attachments={message.metadata.payslips} locale={receiptContext?.locale ?? 'pl'} />
+          ) : null}
 
           {receipt?.status === 'pending' &&
             receiptContext?.conversationId &&

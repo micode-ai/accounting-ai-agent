@@ -366,46 +366,44 @@ describe('WFirmaIntegrationService', () => {
   });
 
   describe('getFinancialData', () => {
-    it('should fetch financial data for a year', async () => {
-      mockAxiosInstance.request.mockResolvedValue({
-        status: 200,
-        data: {
-          status: { code: 'OK' },
-          invoices: {
-            '0': {
-              invoice: {
-                id: 'inv-1',
-                type: 'normal',
-                total: '600000',
-                brutto: '600000',
+    it('sums net sales and net booked expenses, skipping non-sales documents', async () => {
+      mockAxiosInstance.request.mockImplementation(async (req: { url: string }) => {
+        if (req.url === '/invoices/find') {
+          return {
+            status: 200,
+            data: {
+              status: { code: 'OK' },
+              invoices: {
+                '0': { invoice: { id: 'inv-1', type: 'normal', netto: '1000.00', brutto: '1230.00' } },
+                '1': { invoice: { id: 'inv-2', type: 'normal', netto: '500.00', brutto: '615.00' } },
+                '2': { invoice: { id: 'pk-1', type: 'ledger_accounting_command', netto: '9999.00' } },
+                '3': { invoice: { id: 'pro-1', type: 'proforma', netto: '700.00' } },
               },
             },
-            '1': {
-              invoice: {
-                id: 'inv-2',
-                type: 'normal',
-                total: '400000',
-                brutto: '400000',
-              },
-            },
-            '2': {
-              invoice: {
-                id: 'inv-3',
-                type: 'purchase',
-                total: '600000',
-                brutto: '600000',
-              },
+          };
+        }
+        return {
+          status: 200,
+          data: {
+            status: { code: 'OK' },
+            expenses: {
+              '0': { expense: { id: 'exp-1', netto: '300.00', brutto: '369.00', accounting_effect: 'kpir_and_vat' } },
             },
           },
-        },
+        };
       });
 
-      const result = await service.getFinancialData(2024);
+      const result = await service.getFinancialData(2026);
 
-      expect(result.year).toBe(2024);
-      expect(result.revenue).toBe(1000000);
-      expect(result.expenses).toBe(600000);
-      expect(result.profit).toBe(400000);
+      expect(result).toEqual({
+        year: 2026,
+        revenue: 1500,
+        expenses: 300,
+        profit: 1200,
+        salesDocuments: 2,
+        expenseDocuments: 1,
+        skippedDocuments: 2,
+      });
     });
   });
 
@@ -453,6 +451,14 @@ describe('WFirmaIntegrationService', () => {
             status: { code: 'OK' },
             invoices: {},
           },
+        })
+        // Mock financial data (expenses)
+        .mockResolvedValueOnce({
+          status: 200,
+          data: {
+            status: { code: 'OK' },
+            expenses: {},
+          },
         });
 
       const result = await service.syncDataFromWFirma();
@@ -496,6 +502,14 @@ describe('WFirmaIntegrationService', () => {
           data: {
             status: { code: 'OK' },
             invoices: {},
+          },
+        })
+        // Mock financial data (expenses)
+        .mockResolvedValueOnce({
+          status: 200,
+          data: {
+            status: { code: 'OK' },
+            expenses: {},
           },
         });
 

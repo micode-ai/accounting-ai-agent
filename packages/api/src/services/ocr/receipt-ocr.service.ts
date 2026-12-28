@@ -2,7 +2,7 @@
  * ReceiptOCRService
  *
  * Extracts structured receipt / faktura data from an image using a
- * vision-capable LLM (OpenAI GPT-4o). Designed for the Telegram bot
+ * vision-capable LLM (OpenAI GPT-6). Designed for the Telegram bot
  * photo flow: user sends a photo → bot calls this → bot replies with the
  * formatted markdown so the user can copy it into wFirma (or the future
  * `create_expense_from_receipt` AI tool).
@@ -16,9 +16,10 @@ import { ChatOpenAI } from '@langchain/openai';
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { logger } from '../../utils/logger';
 import { Locale } from '../../i18n';
+import { gpt6Params } from '../../types/ai-chat.types';
 import { ParsedReceiptSchema, ParsedReceipt } from './types';
 
-const VISION_MODEL = 'gpt-4o';
+const VISION_MODEL = 'gpt-6-luna';
 const MAX_TOKENS = 1024;
 const TEMPERATURE = 0; // deterministic — we want the same answer twice for the same receipt
 
@@ -77,7 +78,7 @@ export class ReceiptOCRService {
     }
     return new ChatOpenAI({
       modelName: VISION_MODEL,
-      maxTokens: MAX_TOKENS,
+      modelKwargs: gpt6Params(MAX_TOKENS),
       temperature: TEMPERATURE,
       openAIApiKey: apiKey,
     });

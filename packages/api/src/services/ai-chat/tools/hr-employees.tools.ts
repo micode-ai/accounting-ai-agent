@@ -7,6 +7,7 @@ import { tool, StructuredToolInterface } from '@langchain/core/tools';
 import { z } from 'zod';
 import { logger } from '../../../utils/logger';
 import { getHRTranslations, Locale } from '../../../i18n';
+import { hrAccessErrorText } from './hr-access-text';
 import { HRService } from '../../hr';
 import {
   formatEmployeesList,
@@ -36,6 +37,8 @@ export function createGetEmployeesTool(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         return formatEmployeesList(result.data as any, locale);
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to get employees', { error });
         const t = getHRTranslations(locale);
         return `Error: ${t.errorFetch}`;
@@ -73,6 +76,8 @@ export function createGetEmployeeDetailsTool(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         return formatEmployeeDetails(employee as any, locale);
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to get employee details', { error, id });
         const t = getHRTranslations(locale);
         return `Error: ${t.errorFetch}`;
@@ -149,6 +154,8 @@ export function createAddEmployeeTool(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         return formatEmployeeCreated(employee as any, locale);
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to create employee', { error });
         const t = getHRTranslations(locale);
         if (error instanceof Error) {
@@ -211,6 +218,8 @@ export function createUpdateEmployeeTool(
       position: _position,
       hiredAt,
       isActive,
+      linkedUserEmail,
+      vacationEntitlementDays,
     }: {
       id: string;
       firstName?: string;
@@ -227,9 +236,24 @@ export function createUpdateEmployeeTool(
       position?: string;
       hiredAt?: string;
       isActive?: boolean;
+      linkedUserEmail?: string | null;
+      vacationEntitlementDays?: 20 | 26 | null;
     }) => {
       try {
         const updateData: Record<string, unknown> = {};
+        let linkedEmail: string | null | undefined;
+
+        if (linkedUserEmail !== undefined && linkedUserEmail !== null) {
+          if (linkedUserEmail.trim() === '') {
+            updateData.linkedUserId = null;
+            linkedEmail = null;
+          } else {
+            const memberMatch = await hrService.findOrgMemberByEmail(userId, linkedUserEmail);
+            if (!memberMatch) return getHRTranslations(locale).memberNotFound;
+            updateData.linkedUserId = memberMatch.userId;
+            linkedEmail = memberMatch.email;
+          }
+        }
 
         if (firstName !== undefined) updateData.firstName = firstName;
         if (lastName !== undefined) updateData.lastName = lastName;
@@ -244,6 +268,7 @@ export function createUpdateEmployeeTool(
         if (taxOffice !== undefined) updateData.taxOffice = taxOffice;
         if (hiredAt !== undefined) updateData.hiredAt = new Date(hiredAt);
         if (isActive !== undefined && isActive !== null) updateData.isActive = isActive;
+        if (vacationEntitlementDays !== undefined) updateData.vacationEntitlementDays = vacationEntitlementDays;
 
         if (Object.keys(updateData).length === 0) {
           const t = getHRTranslations(locale);
@@ -260,8 +285,13 @@ export function createUpdateEmployeeTool(
 
         logger.info('Updated employee for AI tool', { employeeId: id });
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return formatEmployeeUpdated(employee as any, locale);
+        const text = formatEmployeeUpdated(employee as any, locale);
+        if (linkedEmail === undefined) return text;
+        const t = getHRTranslations(locale);
+        return `${text}\n\n${linkedEmail === null ? t.unlinked : t.linked.replace('{email}', linkedEmail)}`;
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to update employee', { error, id });
         const t = getHRTranslations(locale);
         if (error instanceof Error) {
@@ -289,6 +319,8 @@ export function createUpdateEmployeeTool(
         position: z.string().nullable().optional().describe('New job position/title'),
         hiredAt: z.string().nullable().optional().describe('New hire date (YYYY-MM-DD format)'),
         isActive: z.boolean().nullable().optional().describe('Set active/inactive status'),
+        vacationEntitlementDays: z.union([z.literal(20), z.literal(26)]).nullable().optional().describe('Annual vacation entitlement: 20 days below 10 years of service (incl. schooling), 26 from 10 years; null resets to the default 26'),
+        linkedUserEmail: z.string().nullable().optional().describe('Organization admins: email of the organization member this employee card belongs to (they will see their own card and payrolls). Empty string unlinks; omit (or null) to leave the link unchanged.'),
       }),
     }
   );
@@ -313,6 +345,8 @@ export function createDeleteEmployeeTool(
         logger.info('Deleted employee for AI tool', { employeeId: id });
         return formatEmployeeDeleted(id, locale);
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to delete employee', { error, id });
         const t = getHRTranslations(locale);
         if (error instanceof Error) {

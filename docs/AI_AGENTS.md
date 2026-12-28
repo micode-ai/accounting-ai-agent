@@ -4,13 +4,13 @@ This document describes the LangGraph-based single-agent architecture powering t
 
 ## Overview
 
-The system uses a **single LangGraph agent** with 58 tools (up to 82 when all optional services are available). There is no multi-agent routing -- a single `StateGraph` with `agent` and `tools` nodes handles all user requests. The LLM decides which tools to call based on the user's message and the conversation history.
+The system uses a **single LangGraph agent** with 62 tools (up to 86 when all optional services are available). There is no multi-agent routing -- a single `StateGraph` with `agent` and `tools` nodes handles all user requests. The LLM decides which tools to call based on the user's message and the conversation history.
 
 **Recent additions (April 2026):**
 
 - `verify_bank_account_white_list` — verifies a contractor's bank account against the Polish Ministry of Finance White List (Biała Lista). Mandatory before any payment ≥ 15 000 PLN per Art. 117ba Ordynacji podatkowej. The system prompt instructs the agent to invoke this tool automatically when a user records such a payment.
 - `create_contractor` autofill — when only a NIP is provided, missing name / REGON / address fields are populated from the public registry (Biała Lista MF + KRS) before the contractor is created in wFirma. The confirmation card lists which fields were auto-filled.
-- **Telegram receipt OCR** — `bot.on('photo')` runs the image through `ReceiptOCRService` (OpenAI GPT-4o vision) and replies with a structured markdown card. This is *not* an AI tool — the OCR runs in the photo handler before any AI invocation. Locale is resolved from the user's Telegram `language_code`.
+- **Telegram receipt OCR** — `bot.on('photo')` runs the image through `ReceiptOCRService` (OpenAI GPT-6 vision) and replies with a structured markdown card. This is *not* an AI tool — the OCR runs in the photo handler before any AI invocation. Locale is resolved from the user's Telegram `language_code`.
 - **Anthropic removed** — the platform is now OpenAI-only (plus Google Gemini for the user-facing chat). Anthropic was wired in only as legacy multi-agent code and confusing UI copy that the registration form did not actually accept; keeping it cost an extra paid API key. The legacy `packages/api/src/agents/` directory was deleted and `@langchain/anthropic` removed from dependencies.
 
 **Key characteristics:**
@@ -29,9 +29,9 @@ The system uses a **single LangGraph agent** with 58 tools (up to 82 when all op
 | File | Purpose |
 |------|---------|
 | `packages/api/src/services/ai-chat/ai-chat.service.ts` | Main service: conversation CRUD, `sendMessage`, `runAgent` |
-| `packages/api/src/services/ai-chat/tools/index.ts` | `createAllTools()` factory -- registers up to 82 tools |
+| `packages/api/src/services/ai-chat/tools/index.ts` | `createAllTools()` factory -- registers up to 86 tools |
 | `packages/api/src/services/ai-chat/tools/biala-lista.tools.ts` | Biała Lista MF White List bank-account verification tool |
-| `packages/api/src/services/ocr/receipt-ocr.service.ts` | Receipt OCR (OpenAI GPT-4o vision) — invoked from the Telegram photo handler |
+| `packages/api/src/services/ocr/receipt-ocr.service.ts` | Receipt OCR (OpenAI GPT-6 vision) — invoked from the Telegram photo handler |
 | `packages/api/src/services/ai-chat/constants.ts` | `getSystemPrompt()` builder |
 | `packages/api/src/services/ai-chat/prompt-fragments.ts` | Shared prompt fragments (language, tools, formatting, tax data) |
 | `packages/api/src/services/ai-chat/utils.ts` | `detectLocale()`, title generation |
@@ -108,7 +108,7 @@ flowchart TD
         G --> H[detectLocale from message text]
         H --> I[Load AI Context Memory<br/>buildMemoryPromptFragment]
         I --> J[Build system prompt<br/>base + language + tools + formatting<br/>+ professional + data accuracy<br/>+ error handling + tax data + memory]
-        J --> K[createAllTools<br/>58 base + 15 HR + 9 KSeF]
+        J --> K[createAllTools<br/>62 base + 15 HR + 9 KSeF]
         K --> L[Bind tools to LLM]
         L --> M[Build LangChain messages<br/>SystemMessage + history + HumanMessage]
         M --> N[graph.invoke<br/>recursionLimit: 25]
@@ -214,7 +214,7 @@ All tools are created by `createAllTools()` in `packages/api/src/services/ai-cha
 
 | Tool | Description | File |
 |------|-------------|------|
-| `get_financial_summary` | Financial data for a year | `financial.tool.ts` |
+| `get_financial_summary` | Net sales minus booked expenses from wFirma documents for a year (an estimate, not the accounting profit) | `financial.tool.ts` |
 
 ### Contractors (4 tools)
 
@@ -317,6 +317,26 @@ No wFirma dependency — always available to all users.
 |------|-------------|------|
 | `get_tax_deadlines` | Get Polish statutory tax payment deadlines (VAT-7, CIT, PIT-4R, ZUS, VAT-UE, PCC, dividends) for a given period. Shifts to next business day on weekends/holidays. | `tax-calendar.tools.ts` |
 
+### Year result & salary costs (2 tools)
+
+No wFirma dependency required — always available. Each picks the best source itself and labels it (source, confidence, caveats). Code in `services/year-result/`.
+
+| Tool | Description | File |
+|------|-------------|------|
+| `estimate_year_result` | "How much did I earn this year": interim RZiS → wFirma KPiR → wFirma documents → own data (KSeF invoices + AI Budget company expenses) → ask the user | `year-result.tool.ts` |
+| `get_salary_costs` | Salaries and board remuneration under uchwała (`kind: board_resolution`): interim RZiS line B.III → HR module payroll → wFirma KPiR salaries; for board remuneration the HR module comes first | `salary-costs.tool.ts` |
+
+### Financial Statements (4 tools)
+
+No wFirma dependency — always available. Read-only; data comes from the e-sprawozdanie XML and the wFirma interim RZiS XLSX the user uploaded (the wFirma API has no RZiS/bilans endpoint).
+
+| Tool | Description | File |
+|------|-------------|------|
+| `list_financial_statements` | List uploaded statements (year, company, revenue, net result, warnings) | `financial-statement.tools.ts` |
+| `get_financial_statement` | RZiS and/or bilans for one year with previous-year column and change %; optional `nip` when several companies | `financial-statement.tools.ts` |
+| `compare_financial_statements` | Key figures across 2-5 years | `financial-statement.tools.ts` |
+| `get_current_result` | Year-to-date result from the newest uploaded wFirma interim RZiS (XLSX): as-of date, unposted-documents caveat, payroll estimate | `financial-statement.tools.ts` |
+
 ### Biała Lista / White List (1 tool)
 
 No wFirma dependency — always available to all users.
@@ -343,7 +363,7 @@ No wFirma dependency — always available to all users.
 | `get_accounting_schemas` | List accounting schemas | `ledger.tools.ts` |
 | `get_accounting_schema_details` | Get accounting schema details | `ledger.tools.ts` |
 
-### HR (15 tools, conditional)
+### HR (19 tools, conditional)
 
 Loaded when `hrService` is available.
 
@@ -352,17 +372,24 @@ Loaded when `hrService` is available.
 | `get_employees` | List employees | `hr.tools.ts` |
 | `get_employee_details` | Get employee details | `hr.tools.ts` |
 | `add_employee` | Add employee | `hr.tools.ts` |
-| `update_employee` | Update employee | `hr.tools.ts` |
+| `update_employee` | Update employee; admins link the card to an organization member via `linkedUserEmail` (null unlinks) | `hr.tools.ts` |
 | `delete_employee` | Delete employee | `hr.tools.ts` |
 | `get_hr_contracts` | List employment contracts | `hr.tools.ts` |
-| `add_hr_contract` | Add employment contract | `hr.tools.ts` |
+| `add_hr_contract` | Add employment contract (incl. `pit2Filed`) | `hr.tools.ts` |
+| `update_hr_contract` | Update salary, hours, cost rate, PIT-2, end date or status | `hr-contracts.tools.ts` |
 | `terminate_hr_contract` | Terminate contract | `hr.tools.ts` |
 | `calculate_payroll` | Preview payroll calculation (does NOT save) | `hr.tools.ts` |
 | `save_payroll_record` | Calculate and save payroll record | `hr.tools.ts` |
 | `delete_payroll_record` | Delete payroll record | `hr.tools.ts` |
-| `get_payroll_records` | List payroll records | `hr.tools.ts` |
+| `mark_payroll_paid` | Mark a payroll record paid (date) or unpaid | `hr-payroll.tools.ts` |
+| `get_payroll_records` | List payroll records saved in this app (an empty list does not mean nothing was paid; totals via `get_salary_costs`) | `hr.tools.ts` |
 | `add_absence` | Record absence | `hr.tools.ts` |
 | `get_absences` | List absences | `hr.tools.ts` |
+| `update_absence` | Update an absence (dates, days, approval) | `hr-absences.tools.ts` |
+| `get_vacation_balance` | Vacation entitlement, used and remaining days | `hr-absences.tools.ts` |
+| `list_hr_imports` | Recent wFirma HR imports with counts and rows held for confirmation | `hr-import.tools.ts` |
+| `list_hr_checks` | Payroll checks that need the admin (reconciliation, missing month, unknown person, gross jump, unpaid after the 10th, re-import changes); no amounts in the text (admin) | `hr-checks.tools.ts` |
+| `confirm_hr_import` | Assign, create or skip held rows of a wFirma import (admin) | `hr-import.tools.ts` |
 | `get_hr_summary` | HR overview summary | `hr.tools.ts` |
 
 ### KSeF (9 tools, conditional)
@@ -398,12 +425,14 @@ Loaded when `ksefService` is available.
 | Declarations | 2 | No |
 | Tax Register / KPiR | 1 | No |
 | Tax Calendar | 1 | No |
+| Year result & salary costs | 2 | No |
+| Financial Statements | 4 | No |
 | Biała Lista (White List) | 1 | No |
 | Documents | 4 | No |
 | Ledger | 4 | No |
-| HR | 15 | Yes (hrService) |
+| HR | 19 | Yes (hrService) |
 | KSeF | 9 | Yes (ksefService) |
-| **Total** | **82** | |
+| **Total** | **92** | |
 
 ---
 
@@ -561,7 +590,7 @@ buildMemoryPromptFragment(userId, 'en') -> memory context (or undefined)
 getSystemPrompt('en', memoryContext) -> full system prompt
         |
         v
-createAllTools(...) -> up to 82 tools bound to LLM (58 base + 15 HR + 9 KSeF)
+createAllTools(...) -> up to 86 tools bound to LLM (62 base + 15 HR + 9 KSeF)
         |
         v
 graph.invoke({ messages: [SystemMessage, HumanMessage] })

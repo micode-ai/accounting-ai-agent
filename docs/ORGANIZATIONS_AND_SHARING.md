@@ -128,6 +128,15 @@ All endpoints are under `/api/organization` and require authentication.
 }
 ```
 
+### HR Data in an Organization
+
+| Role | Employees, contracts, payrolls, absences |
+|------|------------------------------------------|
+| `admin` | Sees and manages all HR records of the organization |
+| `member` | Sees only the employee card the admin linked to them (`Employee.linkedUserId`), read-only |
+
+Linking: `PUT /api/hr/employees/:id` with `linkedUserId`, or in chat "link employee Jan Nowak to jan@firma.pl". Shared conversations are not filtered: a shared chat with payroll answers is visible to every member who can open it. Details: `docs/wiki/hr.md`.
+
 ## Shared Conversations
 
 ### Overview

@@ -84,7 +84,7 @@ describe('startConnect', () => {
     expect(u.origin + u.pathname).toBe('https://app.ai-budget.pl/authorize');
     expect(p.get('response_type')).toBe('code');
     expect(p.get('client_id')).toBe('cid');
-    expect(p.get('scope')).toBe('expenses:read expenses:write categories:read receipts:read');
+    expect(p.get('scope')).toBe('expenses:read expenses:write categories:read receipts:read incomes:read incomes:write debts:read shopping:read shopping:write goals:read');
     expect(p.get('code_challenge_method')).toBe('S256');
     expect(p.get('code_challenge')).toHaveLength(43);
     expect(p.get('redirect_uri')).toBe('https://api.eksiegowyai.pl/api/integrations/ai-budget/callback');
@@ -524,6 +524,8 @@ describe('getStatus', () => {
       available: true,
       connection: {
         status: 'active', lastSyncedAt: synced.toISOString(), lastSyncError: 'rate_limited', needsCompanyChoice: false,
+        // The stored grant carries only expenses:read (the fixture token): every other requested scope is missing.
+        missingScopes: ['expenses:write', 'categories:read', 'receipts:read', 'incomes:read', 'incomes:write', 'debts:read', 'shopping:read', 'shopping:write', 'goals:read'],
         accounts: [
           { id: 'b1-row', externalId: 'b1', name: 'b1', type: 'business', currency: 'PLN', access: 'read', active: true, inactiveReason: null, label: 'company', labelSource: 'auto' },
           { id: 'p-row', externalId: 'p', name: 'p', type: 'personal', currency: 'PLN', access: 'read', active: false, inactiveReason: 'archived', label: 'private', labelSource: 'auto' },

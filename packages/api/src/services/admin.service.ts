@@ -1,5 +1,6 @@
 import { PrismaClient, UserRole } from '@prisma/client';
 import { langsmithService } from './langsmith.instance';
+import { LangSmithUnavailableError } from './langsmith/langsmith-runs.client';
 import { logger } from '../utils/logger';
 import { AuditLogService } from './audit-log.service';
 import { assertNotSelf, assertNotSoftDeleted, categorizeToolName, ToolCategory } from './admin.helpers';
@@ -22,11 +23,12 @@ export interface UserWithCosts {
   role: UserRole;
   createdAt: Date;
   updatedAt: Date;
+  /** LLM figures are null when LangSmith cannot be read (unknown, not zero). */
   costs: {
-    totalCost: number;
-    totalTokens: number;
-    conversationCount: number;
-    runCount: number;
+    totalCost: number | null;
+    totalTokens: number | null;
+    conversationCount: number | null;
+    runCount: number | null;
     ttsCost: number;
     ttsCharacters: number;
     ttsCalls: number;
@@ -36,9 +38,10 @@ export interface UserWithCosts {
 export interface AdminDashboardStats {
   totalUsers: number;
   totalAdmins: number;
-  totalCost: number;
-  totalTokens: number;
-  totalConversations: number;
+  /** Null when LangSmith cannot be read (unknown, not zero). */
+  totalCost: number | null;
+  totalTokens: number | null;
+  totalConversations: number | null;
   ttsCost: number;
   ttsCharacters: number;
   ttsCalls: number;
@@ -75,7 +78,7 @@ export class AdminService {
     }
 
     // Fetch users and all costs in parallel (single API call for costs)
-    const [users, total, allUserStats] = await Promise.all([
+    const [users, total, { stats: allUserStats, llmAvailable }] = await Promise.all([
       this.prisma.user.findMany({
         where,
         skip,
@@ -98,27 +101,18 @@ export class AdminService {
     // Map costs to users
     const usersWithCosts: UserWithCosts[] = users.map((user) => {
       const stats = allUserStats.get(user.id);
+      const llm = (value: number | undefined) => (llmAvailable ? value ?? 0 : null);
       return {
         ...user,
-        costs: stats
-          ? {
-              totalCost: stats.totalCost,
-              totalTokens: stats.totalTokens,
-              conversationCount: stats.conversationCount,
-              runCount: stats.runCount,
-              ttsCost: stats.ttsCost,
-              ttsCharacters: stats.ttsCharacters,
-              ttsCalls: stats.ttsCalls,
-            }
-          : {
-              totalCost: 0,
-              totalTokens: 0,
-              conversationCount: 0,
-              runCount: 0,
-              ttsCost: 0,
-              ttsCharacters: 0,
-              ttsCalls: 0,
-            },
+        costs: {
+          totalCost: llm(stats?.totalCost),
+          totalTokens: llm(stats?.totalTokens),
+          conversationCount: llm(stats?.conversationCount),
+          runCount: llm(stats?.runCount),
+          ttsCost: stats?.ttsCost ?? 0,
+          ttsCharacters: stats?.ttsCharacters ?? 0,
+          ttsCalls: stats?.ttsCalls ?? 0,
+        },
       };
     });
 
@@ -252,7 +246,7 @@ export class AdminService {
       where: { id: params.targetUserId },
       select: {
         id: true, email: true, firstName: true, lastName: true,
-        role: true, subscriptionPlan: true, deletedAt: true, createdAt: true,
+        role: true, subscriptionPlan: true, deletedAt: true, createdAt: true, organizationId: true,
       },
     });
     if (!user) {
@@ -260,7 +254,27 @@ export class AdminService {
       (err as any).statusCode = 404;
       throw err;
     }
-    await this.prisma.user.delete({ where: { id: params.targetUserId } });
+    // One transaction: a failure part-way never leaves HR data deleted while the user remains.
+    await this.prisma.$transaction(async (tx) => {
+      // Statements uploaded into the user's personal scope have no FK to the user, so they would be orphaned.
+      await tx.financialStatement.deleteMany({ where: { scopeType: 'user', scopeId: params.targetUserId } });
+      // Personal HR records go with the user; organization HR records stay (creator FK is SET NULL).
+      await tx.employee.deleteMany({ where: { userId: params.targetUserId, organizationId: null } });
+      // Organization HR records go too when nobody active is left to own them (else the orphaned
+      // organization could be claimed by name together with its salary data).
+      if (user.organizationId) {
+        const othersActive = await tx.user.count({
+          where: { organizationId: user.organizationId, orgMembershipStatus: 'active', deletedAt: null, id: { not: params.targetUserId } },
+        });
+        if (othersActive === 0) {
+          await tx.employee.deleteMany({ where: { organizationId: user.organizationId } });
+          await tx.hrImport.deleteMany({ where: { organizationId: user.organizationId } });
+          await tx.hrCheckState.deleteMany({ where: { scopeType: 'organization', scopeId: user.organizationId } });
+        }
+      }
+      await tx.user.delete({ where: { id: params.targetUserId } });
+      // Deleting a user cascades into many tables: more than the 5 s default for a large account.
+    }, { timeout: 30000 });
     await this.auditLog.create({
       userId: params.actorId,
       action: 'admin.user.hardDelete',
@@ -433,7 +447,11 @@ export class AdminService {
       memByCat,
       telegram,
     ] = await Promise.all([
-      langsmithService.getDashboardData({ userId, timeRange: range }),
+      langsmithService.getDashboardData({ userId, timeRange: range }).catch((error: unknown) => {
+        // The rest of the page comes from the database and stays readable.
+        if (error instanceof LangSmithUnavailableError) return null;
+        throw error;
+      }),
       this.prisma.aIConversation.count({ where: { userId, createdAt: { gte: since } } }),
       this.prisma.aIConversation.aggregate({ where: { userId }, _max: { updatedAt: true } }),
       this.prisma.aIToolUsage.findFirst({ where: { userId }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } }),
@@ -456,7 +474,7 @@ export class AdminService {
       this.prisma.telegramLink.findUnique({ where: { userId }, select: { linkedAt: true } }),
     ]);
 
-    const summary = (cost as any).userSummary;
+    const summary = cost?.userSummary;
 
     const topTools = [...(toolsGrouped as any[])]
       .sort((a, b) => (b._count?._all ?? 0) - (a._count?._all ?? 0))
@@ -485,7 +503,7 @@ export class AdminService {
 
     return {
       range,
-      cost: {
+      cost: summary ? {
         totalUsd: summary.totalCost,
         totalTokens: summary.totalTokens,
         promptTokens: summary.promptTokens,
@@ -493,7 +511,7 @@ export class AdminService {
         runCount: summary.runCount,
         langsmithConversationCount: summary.conversationCount,
         avgCostPerLangsmithConversation: summary.avgCostPerConversation,
-      },
+      } : null,
       activityByDay: [...dayMap.entries()]
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([date, v]) => ({ date, ...v })),

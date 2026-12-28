@@ -15,7 +15,7 @@ jest.mock('langsmith/traceable', () => ({
 jest.mock('../../services/ai-chat/trace-redaction', () => ({
   getTraceClient: (o: { private?: boolean } = {}) => (o.private ? mockPrivateClient : mockRedactingClient),
 }));
-jest.mock('../../services/tts.instance', () => ({ ttsService: { synthesize: jest.fn().mockResolvedValue(Buffer.from('audio')) } }));
+jest.mock('../../services/tts.instance', () => ({ ttsService: { synthesize: jest.fn().mockResolvedValue({ audio: Buffer.from('audio'), costUsd: 0.01 }) } }));
 jest.mock('../../lib/prisma', () => ({
   prisma: { user: { update: jest.fn().mockResolvedValue({}) }, aiBudgetConnection: { findUnique: (...a: unknown[]) => mockFindConnection(...a) } },
 }));

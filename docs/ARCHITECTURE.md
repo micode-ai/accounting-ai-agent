@@ -17,7 +17,7 @@ graph TD
     subgraph AI["AI Layer"]
         LANGGRAPH["LangGraph Single Agent<br/>58 Domain Tools (up to 82)"]
         MEMORY["AI Context Memory<br/>AIMemoryService<br/>AIMemoryExtractionService"]
-        OCR["Receipt OCR<br/>GPT-4o Vision<br/>Telegram photo handler"]
+        OCR["Receipt OCR<br/>GPT-6 Vision<br/>Telegram photo handler"]
         LANGGRAPH <--> MEMORY
     end
 

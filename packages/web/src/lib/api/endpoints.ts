@@ -26,6 +26,7 @@ export const API_ENDPOINTS = {
     PROFILE: '/api/users/profile',
     UPDATE: '/api/users/update',
     ANALYTICS: '/api/users/me/analytics',
+    ME: '/api/users/me',
   },
 
   // Invoices
@@ -90,6 +91,32 @@ export const API_ENDPOINTS = {
   },
 
   // Reminders
+  HR: {
+    ACCESS: '/api/hr/access',
+    EMPLOYEES: '/api/hr/employees',
+    EMPLOYEE: (id: string) => `/api/hr/employees/${id}`,
+    LINK_SUGGESTION: (id: string) => `/api/hr/employees/${id}/link-suggestion`,
+    EXPORT_WFIRMA: '/api/hr/employees/export/wfirma',
+    CONTRACTS: '/api/hr/contracts',
+    CONTRACT: (id: string) => `/api/hr/contracts/${id}`,
+    CONTRACT_TERMINATE: (id: string) => `/api/hr/contracts/${id}/terminate`,
+    PAYROLL: '/api/hr/payroll',
+    PAYROLL_ITEM: (id: string) => `/api/hr/payroll/${id}`,
+    PAYROLL_PAID: (id: string) => `/api/hr/payroll/${id}/paid`,
+    PAYROLL_MONTH: '/api/hr/payroll/calculate-month',
+    PAYROLL_BATCH: '/api/hr/payroll/batch',
+    PAYSLIP: (id: string) => `/api/hr/payroll/${id}/payslip.pdf`,
+    PAYSLIPS_MONTH: (period: string) => `/api/hr/payroll/payslips.pdf?period=${encodeURIComponent(period)}`,
+    EMPLOYER: '/api/hr/employer',
+    ABSENCES: '/api/hr/absences',
+    ABSENCE: (id: string) => `/api/hr/absences/${id}`,
+    VACATION: '/api/hr/vacation-balance',
+    IMPORTS: '/api/hr/imports',
+    IMPORT_CONFIRM: (id: string) => `/api/hr/imports/${id}/confirm`,
+    CHECKS: '/api/hr/checks',
+    CHECK_DISMISS: (key: string) => `/api/hr/checks/${encodeURIComponent(key)}/dismiss`,
+    CHECK_MUTE: (employeeId: string) => `/api/hr/checks/mute/${employeeId}`,
+  },
   REMINDERS: {
     LIST: '/api/reminders',
     ITEM_STATUS: (key: string) => `/api/reminders/items/${encodeURIComponent(key)}/status`,

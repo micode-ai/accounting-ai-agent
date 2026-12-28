@@ -21,6 +21,7 @@ import { QueryProvider } from '@/components/providers/QueryProvider';
 import { CookieConsentBanner, CookiePreferencesModal } from '@/components/cookies';
 import { GoogleAnalytics, MarketingAITracking } from '@/components/analytics';
 import { ServiceWorkerRegistrar } from '@/components/pwa/ServiceWorkerRegistrar';
+import { PlayAppDetector } from '@/lib/play-app';
 
 /** Localized homepage metadata (title + descriptions) keyed by locale. */
 const HOME_META: Record<Locale, { title: string; description: string; ogDescription: string }> = {
@@ -148,6 +149,7 @@ export default async function RootLayout({
       </head>
       <body>
         <ServiceWorkerRegistrar />
+        <PlayAppDetector />
         <QueryProvider>
           <ThemeProvider>
             <CookieConsentProvider>

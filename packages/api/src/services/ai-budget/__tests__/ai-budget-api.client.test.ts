@@ -134,3 +134,69 @@ test('an Idempotency-Key that is not a UUID v4 is refused before any call', asyn
   }
   expect(transport.requests).toHaveLength(0);
 });
+
+describe('extended endpoints', () => {
+  test('reads hit their /public/v1 routes with X-Account-Id and string booleans', async () => {
+    transport.queue('GET /public/v1/receipt-items', 200, { data: [], next_cursor: null, has_more: false, totals: [], totals_truncated: false });
+    transport.queue('GET /public/v1/products', 200, { data: [], total: 0 });
+    transport.queue('GET /public/v1/products/price-history', 200, { product: 'Masło', currency: 'PLN', purchase_count: 0, stores: [], price_points: [], price_points_truncated: false });
+    transport.queue('GET /public/v1/tags', 200, { data: [], encrypted_fields: [] });
+    transport.queue('GET /public/v1/projects', 200, { data: [], encrypted_fields: [] });
+    transport.queue('GET /public/v1/incomes', 200, { data: [], next_cursor: null, has_more: false });
+    transport.queue('GET /public/v1/debts', 200, { data: [], totals: [], encrypted_fields: [], total: 0 });
+    transport.queue('GET /public/v1/shopping-lists', 200, { data: [{ id: 'l1' }] });
+    transport.queue('GET /public/v1/shopping-lists/default', 200, { id: 'l1', items: [] });
+    transport.queue('GET /public/v1/shopping-lists/l1', 200, { id: 'l1', items: [] });
+    transport.queue('GET /public/v1/savings-goals', 200, { data: [{ id: 'g1' }] });
+
+    await api.searchReceiptItems('u1', 'acc-1', { search: 'masło', limit: 30 });
+    await api.listProducts('u1', 'acc-1', 'mas');
+    await api.getProductPriceHistory('u1', 'acc-1', 'Masło 82%/200g');
+    await api.listTags('u1', 'acc-1');
+    await api.listProjects('u1', 'acc-1', false);
+    await api.listIncomes('u1', 'acc-1', { date_from: '2026-12-01', limit: 200 });
+    await api.getDebts('u1', 'acc-1', true);
+    expect(await api.listShoppingLists('u1', 'acc-1', false)).toEqual([{ id: 'l1' }]);
+    await api.getShoppingList('u1', 'acc-1');
+    await api.getShoppingList('u1', 'acc-1', 'l1');
+    expect(await api.listSavingsGoals('u1', 'acc-1', true)).toEqual([{ id: 'g1' }]);
+
+    const q = transport.requests.map((r) => r.query);
+    expect(q[0]).toEqual({ search: 'masło', limit: 30 });
+    expect(q[1]).toEqual({ search: 'mas' });
+    // A product name with a slash travels as a query value, never in the path.
+    expect(q[2]).toEqual({ product: 'Masło 82%/200g' });
+    expect(q[4]).toEqual({ include_archived: 'false' });
+    expect(q[6]).toEqual({ include_paid: 'true' });
+    expect(q[10]).toEqual({ include_closed: 'true' });
+    for (const r of transport.requests) expect(r.headers).toMatchObject({ 'X-Account-Id': 'acc-1', Authorization: 'Bearer aba_at_1' });
+  });
+
+  test('income and shopping writes: amounts checked, Idempotency-Key on creates, ids encoded in the path', async () => {
+    const income = { id: 'i1', amount: '100.00', currency: 'PLN', date: '2026-12-01', category_id: null, description: null };
+    transport.queue('POST /public/v1/incomes', 201, income);
+    transport.queue('PATCH /public/v1/incomes/i1', 200, income);
+    transport.queue('DELETE /public/v1/incomes/i1', 204, '');
+    transport.queue('POST /public/v1/shopping-lists/items', 200, { id: 'l1', items: [] });
+    transport.queue('PATCH /public/v1/shopping-list-items/it1', 200, { id: 'it1', label: 'Mleko', quantity: '1.000', unit_price: null, note: null, checked: true });
+    transport.queue('DELETE /public/v1/shopping-list-items/it1', 204, '');
+
+    const key = '0b6f4a8e-2f7c-4d1a-9b3e-5c6d7e8f9a0b';
+    await api.createIncome('u1', 'acc-1', { amount: '100.00', date: '2026-12-01' }, key);
+    await api.updateIncome('u1', 'acc-1', 'i1', { description: null });
+    await api.deleteIncome('u1', 'acc-1', 'i1');
+    await api.addShoppingItems('u1', 'acc-1', { items: [{ label: 'Mleko' }] }, key);
+    await api.updateShoppingItem('u1', 'acc-1', 'it1', { checked: true });
+    await api.removeShoppingItem('u1', 'acc-1', 'it1');
+
+    expect(transport.requests[0].headers).toMatchObject({ 'Idempotency-Key': key });
+    expect(transport.requests[3].headers).toMatchObject({ 'Idempotency-Key': key });
+    expect(transport.requests[3].json).toEqual({ items: [{ label: 'Mleko' }] });
+    expect(transport.requests[4].json).toEqual({ checked: true });
+
+    await expect(api.createIncome('u1', 'acc-1', { amount: '1.234', date: '2026-12-01' }, key)).rejects.toThrow(/decimal string/);
+    await expect(api.createIncome('u1', 'acc-1', { amount: '1.00', date: '2026-12-01' }, 'not-a-uuid')).rejects.toThrow(/UUID v4/);
+    await expect(api.addShoppingItems('u1', 'acc-1', { items: [{ label: 'x' }] }, 'nope')).rejects.toThrow(/UUID v4/);
+    await expect(api.updateIncome('u1', 'acc-1', 'i1', { amount: '-5' })).rejects.toThrow(/decimal string/);
+  });
+});

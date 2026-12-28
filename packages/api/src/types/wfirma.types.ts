@@ -248,15 +248,22 @@ export interface DeleteResult {
 // FINANCIAL DATA TYPES
 // ============================================
 
+/**
+ * Document-based yearly totals from wFirma (net, PLN). Not the accounting
+ * result: payroll, depreciation, ZUS and manual postings are not included.
+ */
 export interface FinancialData {
   year: number;
+  /** Net sales from sales documents (invoices, bills, receipts, corrections). */
   revenue: number;
+  /** Net booked costs from the expenses module. */
   expenses: number;
+  /** revenue - expenses */
   profit: number;
-  taxPaid: number;
-  vatPaid?: number;
-  pitPaid?: number;
-  zusPaid?: number;
+  salesDocuments: number;
+  expenseDocuments: number;
+  /** Proforma, offers, PK ledger entries, drafts and no-effect expenses. */
+  skippedDocuments: number;
 }
 
 // ============================================

@@ -6,12 +6,6 @@ const mockPrisma = {
   aIConversation: { findFirst: jest.fn(), findMany: jest.fn() },
 } as unknown as PrismaClient;
 
-jest.mock('langsmith', () => ({
-  Client: jest.fn().mockImplementation(() => ({
-    listRuns: jest.fn().mockReturnValue((async function* () {})()),
-  })),
-}));
-
 // Access private members through a typed helper to keep tests readable.
 function cacheOf(svc: LangSmithService) {
   return (svc as any).runsCache as Map<string, { data: unknown; expiresAt: number }>;

@@ -8,6 +8,7 @@
  */
 
 import { MICODE_SAME_AS, micodeLink } from './external-links';
+import { PLAY_STORE_LISTING_TITLE, PLAY_STORE_PUBLISHER, PLAY_STORE_URL } from './app-links';
 
 export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || 'https://eksiegowyai.pl'
@@ -144,13 +145,57 @@ export interface PageMeta {
   ogDescription?: string;
 }
 
+// ============================================
+// Open Graph images
+// ============================================
+
+/**
+ * The site-wide social card (app/opengraph-image.tsx), as an absolute URL.
+ *
+ * Next.js replaces a parent's `openGraph` object wholesale when a child segment
+ * sets its own, and the file-based image is only re-applied on the segment that
+ * holds the file. Any page that overrides `openGraph` must therefore carry an
+ * image itself, or it ships with no og:image (no picture in Facebook previews).
+ * Alt mirrors the `alt` export of app/opengraph-image.tsx.
+ */
+export const DEFAULT_OG_IMAGE = {
+  url: `${SITE_URL}/opengraph-image`,
+  width: 1200,
+  height: 630,
+  alt: 'eKsięgowy AI — AI Accounting for Polish Businesses',
+};
+
+/** og:image list for a page: its own image (made absolute) or the site default. */
+export function ogImagesFor(
+  image?: string | null,
+  alt?: string,
+): { url: string; width?: number; height?: number; alt?: string }[] {
+  if (!image) return [DEFAULT_OG_IMAGE];
+  const url = /^https?:\/\//i.test(image)
+    ? image
+    : absoluteUrl(image.startsWith('/') ? image : `/${image}`);
+  return [{ url, ...(alt ? { alt } : {}) }];
+}
+
+/**
+ * Twitter card for a page that overrides `openGraph`. Setting only the card
+ * type replaces the root layout's twitter block (which carries the home title)
+ * and lets Next fill title, description and image from the page's openGraph,
+ * including a segment's own file-based image, so both stay consistent.
+ */
+const PAGE_TWITTER = { card: 'summary_large_image' as const };
+
 /**
  * Build a locale-correct Metadata fragment for a public subpage.
  *
  * Given the page's per-locale copy and the canonical (unprefixed) path, this
  * sets the right title/description for the active locale, a self-referencing
  * canonical plus the full hreflang trio (+ x-default), and a localized
- * openGraph block whose `url` points at the locale-prefixed page.
+ * openGraph block whose `url` points at the locale-prefixed page, with the
+ * site default og:image. A segment that has its own `opengraph-image` file
+ * passes `ownOgImage: true`: `images` is then left out entirely, because Next
+ * applies the file-based image only when the segment's openGraph has no
+ * `images` key.
  *
  *   export async function generateMetadata(): Promise<Metadata> {
  *     const locale = await getRequestLocale();
@@ -161,6 +206,7 @@ export function buildPageMetadata(
   meta: Record<Locale, PageMeta>,
   path: string,
   locale: Locale,
+  options: { ownOgImage?: boolean } = {},
 ) {
   const m = meta[locale];
   const ogTitle = m.ogTitle ?? `${m.title} | ${SITE_NAME}`;
@@ -173,7 +219,9 @@ export function buildPageMetadata(
       title: ogTitle,
       description: ogDescription,
       url: localizedPath(path, locale),
+      ...(options.ownOgImage ? {} : { images: ogImagesFor(null) }),
     },
+    twitter: PAGE_TWITTER,
   };
 }
 
@@ -260,6 +308,36 @@ export const SOFTWARE_APPLICATION_JSONLD = {
   publisher: { '@type': 'Organization', name: 'MICODE sp. z o.o.' },
 };
 
+// ============================================
+// MobileApplication (the Android app on Google Play)
+// ============================================
+
+/**
+ * The Google Play build of the product. Free to install; Pro is an in-app
+ * purchase, so the offer is the free install only. No rating is emitted: we
+ * publish only what we can back with the listing itself.
+ */
+export const MOBILE_APPLICATION_JSONLD = {
+  '@context': 'https://schema.org',
+  '@type': 'MobileApplication',
+  name: PLAY_STORE_LISTING_TITLE,
+  alternateName: SITE_NAME,
+  applicationCategory: 'BusinessApplication',
+  operatingSystem: 'ANDROID',
+  url: PLAY_STORE_URL,
+  installUrl: PLAY_STORE_URL,
+  downloadUrl: PLAY_STORE_URL,
+  description:
+    'Aplikacja eKsięgowy AI na Androida: asystent księgowy AI dla polskich firm z integracją wFirma i obsługą e-faktur KSeF.',
+  inLanguage: ['pl-PL', 'en-US', 'ru-RU'],
+  offers: {
+    '@type': 'Offer',
+    price: '0',
+    priceCurrency: 'PLN',
+  },
+  publisher: { '@type': 'Organization', name: PLAY_STORE_PUBLISHER },
+};
+
 /**
  * HowTo structured data for a step-by-step guide. Generative engines and rich
  * results surface procedural content from this — each step becomes a HowToStep.
@@ -339,10 +417,58 @@ export function blogAlternatesFor(
   for (const t of translations) {
     languages[LOCALE_BCP47[t.locale]] = localizedPath(`/blog/${t.slug}`, t.locale);
   }
-  const defaultSlug = slugFor(DEFAULT_LOCALE);
-  if (defaultSlug) languages['x-default'] = localizedPath(`/blog/${defaultSlug}`, DEFAULT_LOCALE);
+  // x-default points at the default-locale version, or — for an article that
+  // exists in a single non-default locale only — at the first available one, so
+  // every hreflang set has an x-default (mirrors the sitemap's primary choice).
+  const fallback = translations.find((t) => t.locale === DEFAULT_LOCALE) ?? translations[0];
+  if (fallback) languages['x-default'] = localizedPath(`/blog/${fallback.slug}`, fallback.locale);
   const activeSlug = slugFor(activeLocale) ?? translations[0]?.slug ?? '';
   return { canonical: localizedPath(`/blog/${activeSlug}`, activeLocale), languages };
+}
+
+/** The article fields the page metadata needs. */
+export interface BlogPostMetaInput {
+  slug: string;
+  title: string;
+  description: string;
+  status: 'draft' | 'published';
+  publishedAt: string | null;
+  updatedAt: string | null;
+  ogImage?: string;
+  coverImage?: string;
+}
+
+/**
+ * Metadata for a blog article page. The article's own `ogImage` (or
+ * `coverImage`) frontmatter wins; otherwise the site default card, so every
+ * article has an og:image. Only published articles get hreflang alternates;
+ * drafts are noindex.
+ */
+export function buildBlogPostMetadata(
+  post: BlogPostMetaInput,
+  translations: { locale: Locale; slug: string }[],
+  locale: Locale,
+) {
+  const image = post.ogImage || post.coverImage;
+  return {
+    title: post.title,
+    description: post.description,
+    ...(post.status === 'published'
+      ? { alternates: blogAlternatesFor(translations, locale) }
+      : { robots: { index: false, follow: false } }),
+    openGraph: {
+      type: 'article' as const,
+      title: `${post.title} | ${SITE_NAME}`,
+      description: post.description,
+      url: localizedPath(`/blog/${post.slug}`, locale),
+      siteName: SITE_NAME,
+      locale: LOCALE_BCP47[locale].replace('-', '_'),
+      ...(post.publishedAt ? { publishedTime: post.publishedAt } : {}),
+      ...(post.updatedAt ? { modifiedTime: post.updatedAt } : {}),
+      images: ogImagesFor(image, post.title),
+    },
+    twitter: PAGE_TWITTER,
+  };
 }
 
 /** BlogPosting structured data for an article page. */

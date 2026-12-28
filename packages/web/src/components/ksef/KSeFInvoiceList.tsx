@@ -94,13 +94,13 @@ export function KSeFInvoiceList({ onCopy, copyingRef }: KSeFInvoiceListProps = {
   return (
     <div className="space-y-4">
       {/* Filters */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 flex flex-wrap gap-4 items-end">
+      <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:gap-4 sm:items-end">
         <div>
           <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t.direction}</label>
           <select
             value={query.direction || ''}
             onChange={(e) => setQuery({ ...query, direction: (e.target.value as 'sent' | 'received') || undefined })}
-            className="rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 px-3 py-1.5 text-sm"
+            className="w-full sm:w-auto min-w-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 px-3 py-1.5 text-sm"
           >
             <option value="">{t.all}</option>
             <option value="sent">{t.sent}</option>
@@ -112,7 +112,7 @@ export function KSeFInvoiceList({ onCopy, copyingRef }: KSeFInvoiceListProps = {
           <select
             value={query.status || ''}
             onChange={(e) => setQuery({ ...query, status: (e.target.value as any) || undefined })}
-            className="rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 px-3 py-1.5 text-sm"
+            className="w-full sm:w-auto min-w-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 px-3 py-1.5 text-sm"
           >
             <option value="">{t.all}</option>
             <option value="pending">{t.pending}</option>
@@ -129,7 +129,7 @@ export function KSeFInvoiceList({ onCopy, copyingRef }: KSeFInvoiceListProps = {
             type="date"
             value={query.dateFrom || ''}
             onChange={(e) => setQuery({ ...query, dateFrom: e.target.value || undefined })}
-            className="rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 px-3 py-1.5 text-sm"
+            className="w-full sm:w-auto min-w-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 px-3 py-1.5 text-sm"
           />
         </div>
         <div>
@@ -138,10 +138,10 @@ export function KSeFInvoiceList({ onCopy, copyingRef }: KSeFInvoiceListProps = {
             type="date"
             value={query.dateTo || ''}
             onChange={(e) => setQuery({ ...query, dateTo: e.target.value || undefined })}
-            className="rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 px-3 py-1.5 text-sm"
+            className="w-full sm:w-auto min-w-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 px-3 py-1.5 text-sm"
           />
         </div>
-        <Button variant="outline" size="sm" onClick={() => refetchInvoices()}>
+        <Button variant="outline" size="sm" className="col-span-2 sm:col-span-1" onClick={() => refetchInvoices()} aria-label="Refresh">
           {isLoadingInvoices ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
         </Button>
       </div>
@@ -157,7 +157,7 @@ export function KSeFInvoiceList({ onCopy, copyingRef }: KSeFInvoiceListProps = {
       )}
 
       {/* Table */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-hidden">
+      <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-x-auto">
         {isLoadingInvoices ? (
           <div className="p-6 space-y-3">
             {Array.from({ length: 5 }).map((_, i) => (

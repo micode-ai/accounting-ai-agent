@@ -3,6 +3,7 @@
 import { LocaleLink as Link } from '@/components/LocaleLink';
 import { useLocale } from '@/contexts/LocaleContext';
 import { Button } from '@/components/ui/button';
+import { GooglePlayBadge } from './GooglePlayBadge';
 import enTranslations from '@/i18n/locales/en.json';
 import plTranslations from '@/i18n/locales/pl.json';
 import ruTranslations from '@/i18n/locales/ru.json';
@@ -36,6 +37,13 @@ export function HeroSection() {
             </Button>
           </Link>
         </div>
+
+        <GooglePlayBadge
+          eager
+          className="mt-8"
+          caption={t.appCaption}
+          captionClassName="text-sm text-gray-600 dark:text-gray-400"
+        />
       </div>
     </section>
   );

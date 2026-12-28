@@ -7,10 +7,13 @@ import { tool, StructuredToolInterface } from '@langchain/core/tools';
 import { z } from 'zod';
 import { logger } from '../../../utils/logger';
 import { getHRTranslations, Locale } from '../../../i18n';
+import { hrAccessErrorText } from './hr-access-text';
 import { HRService } from '../../hr';
 import { PaymentType } from '../../../types/hr.types';
 import { formatContractsList } from '../formatters';
 import { sanitizeForPrompt } from '../utils';
+
+const PIT2_SCHEMA = z.boolean().nullable().optional().describe('Whether the person filed PIT-2, so the monthly 300 PLN tax reduction is applied (default true). Ask if unsure.');
 
 export function createGetHRContractsTool(
   hrService: HRService,
@@ -44,6 +47,8 @@ export function createGetHRContractsTool(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         return formatContractsList(result.data as any, locale);
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to get HR contracts', { error });
         const t = getHRTranslations(locale);
         return `Error: ${t.errorFetch}`;
@@ -78,6 +83,7 @@ export function createAddHRContractTool(
       workHoursPerWeek,
       costDeductionRate,
       endDate,
+      pit2Filed,
     }: {
       employeeId: string;
       type: string;
@@ -87,6 +93,7 @@ export function createAddHRContractTool(
       workHoursPerWeek?: number;
       costDeductionRate?: number;
       endDate?: string;
+      pit2Filed?: boolean | null;
     }) => {
       try {
         const contractData = {
@@ -99,6 +106,7 @@ export function createAddHRContractTool(
           workHoursPerWeek: workHoursPerWeek || undefined,
           costDeductionRate: costDeductionRate || undefined,
           endDate: endDate ? new Date(endDate) : undefined,
+          pit2Filed: pit2Filed ?? undefined,
         };
 
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -114,6 +122,8 @@ ${contractsList}
 
 > ${t.createdHint}`;
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to create HR contract', { error, employeeId });
         const t = getHRTranslations(locale);
         if (error instanceof Error) {
@@ -144,6 +154,7 @@ ${t.tryAgain}`;
         workHoursPerWeek: z.number().nullable().optional().describe('Work hours per week (e.g., 40)'),
         costDeductionRate: z.number().nullable().optional().describe('Cost deduction rate as percentage (e.g., 20 or 50 for copyright)'),
         endDate: z.string().nullable().optional().describe('Contract end date (YYYY-MM-DD format), if fixed-term'),
+        pit2Filed: PIT2_SCHEMA,
       }),
     }
   );
@@ -175,6 +186,8 @@ ${contractsList}
 
 > ${t.deletedWarning}`;
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to terminate HR contract', { error, id });
         const t = getHRTranslations(locale);
         if (error instanceof Error) {
@@ -189,6 +202,63 @@ ${contractsList}
       schema: z.object({
         id: z.string().describe('Contract ID (UUID) to terminate'),
         endDate: z.string().describe('Contract termination/end date (YYYY-MM-DD format)'),
+      }),
+    }
+  );
+}
+
+export function createUpdateHRContractTool(
+  hrService: HRService,
+  userId: string,
+  locale: Locale,
+): StructuredToolInterface {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (tool as any)(
+    async ({ id, ...fields }: {
+      id: string;
+      position?: string | null;
+      baseSalaryGross?: number | null;
+      workHoursPerWeek?: number | null;
+      costDeductionRate?: number | null;
+      pit2Filed?: boolean | null;
+      endDate?: string | null;
+      status?: string | null;
+    }) => {
+      const t = getHRTranslations(locale);
+      try {
+        const data: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(fields)) {
+          if (value === null || value === undefined) continue;
+          data[key] = key === 'endDate' ? new Date(value as string) : value;
+        }
+
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const contract = await hrService.updateContract(userId, id, data as any);
+        if (!contract) return t.recordNotFound;
+
+        logger.info('Updated HR contract for AI tool', { contractId: id, fields: Object.keys(data) });
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        return `## ${t.contractUpdated}\n\n${formatContractsList([contract] as any, locale)}`;
+      } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
+        logger.error('Failed to update HR contract', { error, id });
+        if (error instanceof Error) return `Error: ${t.errorUpdate} - ${sanitizeForPrompt(error.message)}`;
+        return `Error: ${t.errorUpdate}`;
+      }
+    },
+    {
+      name: 'update_hr_contract',
+      description: 'Update an existing HR contract: salary, position, hours, cost deduction rate, PIT-2 (monthly tax reduction), end date or status. Only the given fields change. To end a contract use terminate_hr_contract.',
+      schema: z.object({
+        id: z.string().describe('Contract ID (UUID)'),
+        position: z.string().nullable().optional().describe('Job position/title'),
+        baseSalaryGross: z.number().positive().nullable().optional().describe('New base gross salary in PLN'),
+        workHoursPerWeek: z.number().positive().nullable().optional().describe('Work hours per week'),
+        costDeductionRate: z.number().min(0).max(100).nullable().optional().describe('Cost deduction rate as percentage (20, or 50 for copyright)'),
+        pit2Filed: PIT2_SCHEMA,
+        endDate: z.string().nullable().optional().describe('End date (YYYY-MM-DD)'),
+        status: z.enum(['draft', 'active']).nullable().optional().describe('Status (draft or active)'),
       }),
     }
   );

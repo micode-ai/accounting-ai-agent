@@ -1,0 +1,40 @@
+name: Search Console Weekly
+
+# How often Google showed this site in search, week by week. The numbers are kept
+# as the artifact `gsc-snapshot`, which AI Dreaming Center reads. No model call.
+# Needs the secret GSC_SERVICE_ACCOUNT_JSON: the key of a service account that is
+# a Restricted user of the site in Search Console.
+
+on:
+  schedule:
+    - cron: '0 6 * * 3' # Wednesday 06:00 UTC: by then the numbers of last week are settled
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the snapshot lists the site commits of each week
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Take the snapshot
+        env:
+          GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+        run: |
+          pip install --quiet google-auth requests
+          python scripts/gsc-snapshot.py --json snapshot.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gsc-snapshot
+          path: snapshot.json
+          retention-days: 90

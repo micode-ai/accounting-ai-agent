@@ -1,0 +1,18 @@
+# Gradle / Android Studio
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Signing: the upload key and its passwords never go into git
+*.jks
+*.keystore
+keystore.properties
+*.apk
+*.aab
+*.idsig

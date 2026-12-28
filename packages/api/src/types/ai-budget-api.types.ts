@@ -24,6 +24,8 @@ export interface AiBudgetStatusDto {
     lastSyncedAt: string | null;
     lastSyncError: string | null;
     needsCompanyChoice: boolean;
+    /** Permissions this app asks for that the stored grant lacks (connected before they were added): reconnect to give them. */
+    missingScopes: string[];
     accounts: AiBudgetAccountDto[];
   };
 }

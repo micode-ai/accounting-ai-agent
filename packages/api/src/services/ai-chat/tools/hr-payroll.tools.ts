@@ -7,6 +7,7 @@ import { tool, StructuredToolInterface } from '@langchain/core/tools';
 import { z } from 'zod';
 import { logger } from '../../../utils/logger';
 import { getHRTranslations, Locale } from '../../../i18n';
+import { hrAccessErrorText } from './hr-access-text';
 import { HRService } from '../../hr';
 import {
   formatPayrollCalculation,
@@ -89,6 +90,8 @@ export function createCalculatePayrollTool(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         return formatPayrollCalculation(formatterData as any, employeeName, period, contractTypeName, locale);
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to calculate payroll', { error, contractId, period });
         const t = getHRTranslations(locale);
         if (error instanceof Error) {
@@ -182,6 +185,8 @@ export function createSavePayrollRecordTool(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         return formatPayrollRecordCreated(formatterData as any, employeeName, period, contractTypeName, locale);
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to save payroll record', { error, contractId, period });
         const t = getHRTranslations(locale);
         if (error instanceof Error) {
@@ -227,6 +232,8 @@ export function createDeletePayrollRecordTool(
 
 > ${t.payrollDeletedWarning}`;
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to delete payroll record', { error, id });
         const t = getHRTranslations(locale);
         if (error instanceof Error) {
@@ -244,6 +251,10 @@ export function createDeletePayrollRecordTool(
     }
   );
 }
+
+/** Appended to an empty payroll list so the model does not read it as "nothing was paid". */
+const EMPTY_PAYROLL_NOTE =
+  'Note: this tool shows only payroll saved in this app (HR module). An empty list does not mean that no salaries were paid; for salary totals call get_salary_costs.';
 
 export function createGetPayrollRecordsTool(
   hrService: HRService,
@@ -278,8 +289,11 @@ export function createGetPayrollRecordsTool(
 
         logger.info('Fetched payroll records for AI tool', { count: result.data.length, total: result.total });
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return formatPayrollRecords(result.data as any, locale);
+        const text = formatPayrollRecords(result.data as any, locale);
+        return result.data.length ? text : `${text}\n\n${EMPTY_PAYROLL_NOTE}`;
       } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
         logger.error('Failed to get payroll records', { error });
         const t = getHRTranslations(locale);
         return `Error: ${t.errorFetch}`;
@@ -287,13 +301,49 @@ export function createGetPayrollRecordsTool(
     },
     {
       name: 'get_payroll_records',
-      description: 'Get list of saved payroll records. Can filter by employee, specific period, or period range. Shows gross, net amounts and payment status.',
+      description: 'Get list of payroll records saved in this app (HR module): only payroll saved in this app, not salaries booked in wFirma or the accounts. Can filter by employee, specific period, or period range. Shows gross, net amounts and payment status. For "how much did I pay in salaries" or board remuneration under uchwała use get_salary_costs.',
       schema: z.object({
         employeeId: z.string().nullable().optional().describe('Filter by employee ID (UUID)'),
         period: z.string().nullable().optional().describe('Filter by exact period (YYYY-MM format)'),
         periodFrom: z.string().nullable().optional().describe('Period range start (YYYY-MM format, inclusive)'),
         periodTo: z.string().nullable().optional().describe('Period range end (YYYY-MM format, inclusive)'),
         limit: z.number().nullable().optional().describe('Maximum number of results (default 20)'),
+      }),
+    }
+  );
+}
+
+export function createMarkPayrollPaidTool(
+  hrService: HRService,
+  userId: string,
+  locale: Locale,
+): StructuredToolInterface {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (tool as any)(
+    async ({ id, paid, paidAt }: { id: string; paid?: boolean | null; paidAt?: string | null }) => {
+      const t = getHRTranslations(locale);
+      try {
+        const isPaid = paid ?? true;
+        const record = await hrService.markPayrollPaid(userId, id, isPaid, isPaid && paidAt ? new Date(paidAt) : undefined);
+        if (!record) return t.recordNotFound;
+
+        logger.info('Marked payroll paid for AI tool', { id, paid: isPaid });
+        if (!record.paidAt) return `${t.payrollMarkedUnpaid}: ${record.period}`;
+        return `${t.payrollMarkedPaid}: ${record.period}\n${t.paidAt}: ${record.paidAt.toISOString().slice(0, 10)}`;
+      } catch (error) {
+        const accessText = hrAccessErrorText(error, locale);
+        if (accessText) return accessText;
+        logger.error('Failed to mark payroll paid', { error, id });
+        return `Error: ${t.errorUpdate}`;
+      }
+    },
+    {
+      name: 'mark_payroll_paid',
+      description: 'Mark a saved payroll record as paid (with the payment date, default today) or, with paid=false, as unpaid. Use after the salary was transferred.',
+      schema: z.object({
+        id: z.string().describe('Payroll record ID (UUID)'),
+        paid: z.boolean().nullable().optional().describe('true = paid (default), false = unpaid'),
+        paidAt: z.string().nullable().optional().describe('Payment date (YYYY-MM-DD), default today'),
       }),
     }
   );

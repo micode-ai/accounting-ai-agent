@@ -442,3 +442,12 @@ test('a write tool\'s unknown-category message never carries a category name ver
   expect(upd).not.toContain(evil);
   expect(upd).not.toContain('https://');
 });
+
+test('an expense write that never got an answer asks to check before repeating; a read does not', async () => {
+  expenses.create.mockRejectedValue(new AiBudgetApiError(0, 'timeout'));
+  expect(await run(tools().ai_budget_create_expense, { accountId: 'b1', amount: '1.00', date: '2026-11-01' })).toContain('unknown whether the change was saved');
+  expenses.remove.mockRejectedValue(new AiBudgetApiError(0, 'timeout'));
+  expect(await run(tools().ai_budget_delete_expense, { accountId: 'b1', expenseId: 'e1' })).toContain('unknown whether');
+  expenses.query.mockRejectedValue(new AiBudgetApiError(0, 'timeout'));
+  expect(await run(tools().ai_budget_get_expenses, {})).not.toContain('unknown whether');
+});

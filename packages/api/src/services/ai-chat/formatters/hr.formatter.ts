@@ -242,15 +242,24 @@ export function formatPayrollRecords(records: PayrollRecordWithEmployee[], local
   }
 
   let result = `## ${t.payrollTitle} (${records.length})\n\n`;
-  result += `| # | ${t.id} | ${t.firstName} ${t.lastName} | ${t.period} | ${t.grossAmount} | ${t.netAmount} | Status |\n`;
-  result += '|---|------|----------|----------|----------|----------|--------|\n';
+  result += `| # | ${t.id} | ${t.firstName} ${t.lastName} | ${t.period} | ${t.grossAmount} | ${t.taxShort} | ${t.zusShort} | ${t.netAmount} | Status |\n`;
+  result += '|---|------|----------|----------|----------|----------|----------|----------|--------|\n';
 
   records.forEach((r, i) => {
     const empName = r.employee
       ? `${r.employee.firstName} ${r.employee.lastName}`
       : '-';
     const paidStatus = r.paidAt ? formatDate(r.paidAt) : t.unpaid;
-    result += `| ${i + 1} | \`${r.id}\` | ${empName} | ${r.period} | ${formatMoney(r.grossAmount)} | ${formatMoney(r.netAmount)} | ${paidStatus} |\n`;
+    const imported = r.source === 'wfirma';
+    const money = (v: unknown) => (v == null ? t.notInFile : formatMoney(Number(v)));
+    const tax = imported ? money(r.incomeTax) : formatMoney(Number(r.incomeTax ?? 0));
+    const zus = imported
+      ? money(r.zusEmployeeTotal)
+      : formatMoney(
+          Number(r.zusEmerytalne ?? 0) + Number(r.zusRentowe ?? 0) + Number(r.zusChorobowe ?? 0) + Number(r.zusZdrowotne ?? 0),
+        );
+    const period = imported ? `${r.period} (${t.sourceWfirma})` : r.period;
+    result += `| ${i + 1} | \`${r.id}\` | ${empName} | ${period} | ${formatMoney(Number(r.grossAmount))} | ${tax} | ${zus} | ${formatMoney(Number(r.netAmount))} | ${paidStatus} |\n`;
   });
 
   return result;
@@ -295,7 +304,8 @@ export function formatAbsencesList(absences: AbsenceWithEmployee[], locale: Loca
 interface HRSummaryData {
   totalEmployees: number;
   activeContractsByType: Record<string, number>;
-  totalPayrollFund: number;
+  /** Null for an organization member: employer cost is not shown to them. */
+  totalPayrollFund: number | null;
 }
 
 export function formatHRSummary(summary: HRSummaryData, locale: Locale = 'pl'): string {
@@ -317,7 +327,9 @@ export function formatHRSummary(summary: HRSummaryData, locale: Locale = 'pl'): 
   }
 
   result += `| | |\n`;
-  result += `| **${t.totalPayrollFund}** | ${formatMoney(summary.totalPayrollFund)} |\n`;
+  if (summary.totalPayrollFund != null) {
+    result += `| **${t.totalPayrollFund}** | ${formatMoney(summary.totalPayrollFund)} |\n`;
+  }
 
   return result;
 }

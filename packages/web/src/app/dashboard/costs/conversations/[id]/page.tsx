@@ -33,7 +33,7 @@ function ConversationCostDetailContent() {
   const params = useParams();
   const conversationId = params.id as string;
 
-  const { conversation, dailyData, byModel, runs, isLoading, refetch } =
+  const { conversation, dailyData, byModel, runs, isLoading, isError, refetch } =
     useConversationCosts(conversationId);
 
   // Convert conversation cost to UserCostSummary format for the summary card
@@ -102,6 +102,15 @@ function ConversationCostDetailContent() {
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="space-y-6">
+          {isError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 p-4 text-sm text-amber-900 dark:text-amber-200"
+            >
+              {t.unavailable}
+            </div>
+          )}
+
           {/* Summary Cards */}
           <div>
             <h2 className="text-lg font-semibold text-gray-900 mb-4">{t.conversationDetail.summary}</h2>

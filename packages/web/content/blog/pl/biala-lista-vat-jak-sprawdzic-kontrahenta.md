@@ -7,7 +7,7 @@ description: "Biała lista podatników VAT: jak sprawdzić kontrahenta i jego ra
 category: VAT
 tags: [biala lista, vat, kontrahent, koszty uzyskania przychodu, zaw-nr, split payment]
 publishedAt: 2026-07-13
-updatedAt: 2026-07-13
+updatedAt: 2026-12-23
 author: Zespół eKsięgowy AI
 status: published
 ---
@@ -32,13 +32,13 @@ Biała lista brzmi jak formalność, dopóki nie okaże się, że ładny, opłac
 10. Najczęstsze błędy
 11. FAQ
 
-## 1. Co to jest biała lista podatników VAT
+## 1. Co to jest biała lista podatników VAT?
 
 **Biała lista** to publiczny, bezpłatny wykaz podatników VAT prowadzony przez Szefa Krajowej Administracji Skarbowej i udostępniany na stronie Ministerstwa Finansów. Powstała, by **uszczelnić VAT** i dać firmom jedno wiarygodne źródło informacji o kontrahencie — w tym o jego rachunkach bankowych zgłoszonych do urzędu.
 
 To właśnie **rachunek bankowy** jest sercem całego mechanizmu: cała konstrukcja sankcji sprowadza się do tego, czy zapłaciłeś na konto figurujące w wykazie.
 
-## 2. Co dokładnie znajdziesz w wykazie
+## 2. Co dokładnie znajdziesz w wykazie?
 
 Dla danego podatnika biała lista pokazuje m.in.:
 
@@ -89,7 +89,7 @@ Zapłata w **mechanizmie podzielonej płatności (split payment, MPP)** w wielu 
 - **Faktoring i cesje** — płatność trafia do faktora, nie do wystawcy faktury. To wymaga osobnej analizy, bo rachunek faktora rządzi się swoimi zasadami.
 - **Usługi ciągłe / abonamenty** — przy powtarzalnych płatnościach łatwo przekroczyć próg 15 000 zł w skali umowy; oceniaj wartość transakcji, a nie pojedynczej faktury.
 
-## 8. Kiedy NIE trzeba sprawdzać
+## 8. Kiedy NIE trzeba sprawdzać?
 
 Obowiązek nie dotyczy m.in.:
 
@@ -100,6 +100,8 @@ Obowiązek nie dotyczy m.in.:
 Mimo to weryfikacja statusu VAT kontrahenta bywa rozsądna także poniżej progu — choćby po to, by potwierdzić, że masz do czynienia z czynnym podatnikiem.
 
 ## 9. Jak sprawdzić kontrahenta — krok po kroku
+
+Kontrahenta sprawdzisz po NIP lub numerze rachunku w wyszukiwarce białej listy Ministerstwa Finansów. Zrób to w dniu zlecenia przelewu, porównaj konto z faktury z wykazem i zapisz potwierdzenie.
 
 1. Wejdź na **wyszukiwarkę białej listy** na stronie Ministerstwa Finansów.
 2. Wpisz **NIP** kontrahenta (albo numer rachunku).
@@ -122,22 +124,22 @@ Ręczne wklejanie NIP-ów do rządowej wyszukiwarki przy każdej płatności jes
 
 ## Najczęstsze pytania (FAQ)
 
-**Od jakiej kwoty obowiązuje biała lista?**
+### Od jakiej kwoty obowiązuje biała lista?
 Sankcje dotyczą transakcji B2B **powyżej 15 000 zł brutto**. Poniżej tego progu nie ma obowiązku płatności na rachunek z wykazu, choć weryfikacja i tak bywa rozsądna.
 
-**Ile mam czasu na ZAW-NR?**
+### Ile mam czasu na ZAW-NR?
 **7 dni** od dnia zlecenia przelewu na rachunek spoza białej listy.
 
-**Gdzie składam ZAW-NR?**
+### Gdzie składam ZAW-NR?
 Do naczelnika urzędu skarbowego **właściwego dla Ciebie** (podatnika dokonującego płatności).
 
-**Czy split payment zwalnia z obowiązku sprawdzania?**
+### Czy split payment zwalnia z obowiązku sprawdzania?
 Zapłata w mechanizmie podzielonej płatności w wielu przypadkach chroni przed sankcjami, ale nie zwalnia z rozsądnej weryfikacji kontrahenta.
 
-**Co z rachunkiem wirtualnym, którego nie ma na liście?**
+### Co z rachunkiem wirtualnym, którego nie ma na liście?
 Rachunki wirtualne bywają powiązane z rachunkiem rozliczeniowym z wykazu — wyszukiwarka MF potrafi je rozpoznać po numerze. Zawsze warto to potwierdzić.
 
-**Czy muszę sprawdzać każdą fakturę?**
+### Czy muszę sprawdzać każdą fakturę?
 Nie każdą — obowiązek zależy od wartości transakcji (powyżej 15 000 zł) i formy płatności (przelew). Ale przy większych płatnościach weryfikacja rachunku powinna być rutyną.
 
 ---

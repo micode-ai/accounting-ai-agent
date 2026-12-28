@@ -88,6 +88,9 @@ function getPolishHolidays(year: number): Set<string> {
     holidays.add(formatDateKey(new Date(year, month - 1, day)));
   }
 
+  // Christmas Eve: a public holiday from 2025 (ustawa of 6 Dec 2024)
+  if (year >= 2025) holidays.add(formatDateKey(new Date(year, 11, 24)));
+
   // Moveable holidays (Easter-based)
   const easter = calculateEasterSunday(year);
   const easterMs = easter.getTime();

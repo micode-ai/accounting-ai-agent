@@ -168,6 +168,12 @@
     }
   },
   "chat": {
+    "payslips": {
+      "record": "Payslip {period} (PDF)",
+      "month": "All payslips {period} (PDF)",
+      "unavailable": "This payslip is not available for your account.",
+      "failed": "Could not download the payslip. Try again."
+    },
     "sidebar": {
       "title": "Conversations",
       "noConversations": "No conversations yet",
@@ -217,6 +223,11 @@
       "voicePermissionDenied": "Microphone access denied",
       "voiceError": "Voice input error",
       "receiptPhoto": "Photo of a receipt"
+    },
+    "attach": {
+      "label": "Attach",
+      "receipt": "Receipt photo",
+      "statement": "Financial statement / RZiS (XML, XLSX)"
     },
     "receipt": {
       "addExpense": "Add as expense",
@@ -307,7 +318,8 @@
     "cancel": "Cancel",
     "success": "Profile updated successfully",
     "apiCredentials": "Manage API Credentials",
-    "integrations": "Integrations"
+    "integrations": "Integrations",
+    "deleteAccount": "Delete account"
   },
   "apiCredentials": {
     "title": "API Credentials",
@@ -481,7 +493,7 @@
         },
         "complaints": {
           "title": "11. Complaints Procedure",
-          "content": "Complaints regarding the Service may be submitted electronically to the Administrator's e-mail address. A complaint should include: name or company name, e-mail address, description of the issue. We will process complaints within 14 business days of receipt, in accordance with applicable Polish consumer protection law."
+          "content": "Complaints regarding the Service may be submitted electronically to the Administrator's e-mail address. A complaint should include: name or company name, e-mail address, description of the issue. We will process complaints within 14 business days of receipt, in accordance with applicable Polish consumer protection law. The same procedure applies to disputes over payments for the Pro plan, including payments you did not authorize (also when bought in the Android app): write to the Administrator's e-mail address with the payment date and amount; card payments processed by Stripe can also be disputed with your card issuer."
         },
         "governingLaw": {
           "title": "12. Governing Law and Jurisdiction",
@@ -491,7 +503,7 @@
     },
     "privacyPolicy": {
       "title": "Privacy Policy",
-      "lastUpdated": "Last updated: January 2025",
+      "lastUpdated": "Last updated: December 2026",
       "sections": {
         "introduction": {
           "title": "1. Introduction",
@@ -547,7 +559,7 @@
         },
         "dataRetention": {
           "title": "Data Retention Periods",
-          "content": "Account data and conversation history are retained for the duration of the contract plus 3 years after termination (civil claims). Invoice and financial documents — 5 years from the end of the tax year (accounting law requirements). System and security logs — 12 months. Consent-based data — until consent is withdrawn."
+          "content": "We keep your account data, conversation history and other data you enter or connect for as long as you have an account. When you delete your account (yourself in the app or on request, see \"How to delete your account\"), we delete it without delay and anonymize the account record. Chats and HR data shared with an organization stay with it if it has other members; if you were its last member, the organization and its data are deleted too. Subscription payment records (Stripe) are kept for 5 years from the end of the tax year (Accounting Act, art. 74). System and security logs — 12 months; after account deletion they keep only the type and time of each operation. Consent-based data — until consent is withdrawn."
         },
         "dpoInfo": {
           "title": "Data Protection Officer (DPO)",
@@ -598,8 +610,12 @@
       }
     },
     "rodoClause": {
+      "question": {
+        "title": "Who is the controller of your personal data in eKsięgowy AI?",
+        "answer": "MICODE sp. z o.o., based in Gdańsk, Poland. The full controller details, the purposes of processing and your rights are described below."
+      },
       "title": "GDPR Information Clause (Art. 13 and Art. 14)",
-      "lastUpdated": "Last updated: January 2025",
+      "lastUpdated": "Last updated: December 2026",
       "sections": {
         "controller": {
           "title": "1. Data Controller",
@@ -619,7 +635,7 @@
         },
         "retention": {
           "title": "5. Retention Periods",
-          "content": "We process data for the following periods: (a) account data and conversation history — for the duration of the contract and 3 years after termination (civil claims limitation); (b) financial data and accounting documents — 5 years from the end of the tax year in which the document was created (Accounting Act); (c) system and security logs — 12 months; (d) consent-based data — until consent is withdrawn; (e) tax-required data — for periods specified in the Tax Ordinance."
+          "content": "We process data for the following periods: (a) account data, conversation history and data entered into the service — until the account is deleted; after deletion (yourself in the app or on request) we delete it without delay and anonymize the account record; data shared with an organization stays with it if it has other members, and if you were its last member the organization and its data are deleted; (b) payment records and accounting documents — 5 years from the end of the tax year in which the document was created (Accounting Act); (c) system and security logs — 12 months, and after account deletion only the type and time of each operation; (d) consent-based data — until consent is withdrawn; (e) tax-required data — for periods specified in the Tax Ordinance."
         },
         "rights": {
           "title": "6. Your Rights",
@@ -637,6 +653,10 @@
     }
   },
   "guide": {
+    "question": {
+      "title": "How do I get started with eKsięgowy AI?",
+      "answer": "Pick a guide for what you want to connect: KSeF, wFirma, the Telegram bot or AI Budget. Each topic takes you through the setup step by step."
+    },
     "title": "Guide",
     "description": "Step-by-step guides to set up and use eKsięgowy AI.",
     "breadcrumbHome": "Guide",
@@ -646,6 +666,10 @@
         "description": "Working with Poland's National e-Invoicing System.",
         "articles": {
           "getTokens": {
+            "question": {
+              "title": "How do I get a KSeF token?",
+              "answer": "Sign in to the KSeF portal with Profil Zaufany or a qualified signature, open Tokeny → Generuj token, tick issuing and viewing invoices, and copy the generated token at once. It is shown only once."
+            },
             "title": "How to get KSeF tokens",
             "summary": "Generate an authentication token in the KSeF portal and connect it to eKsięgowy AI.",
             "intro": "To send and receive invoices through KSeF, eKsięgowy AI needs an authentication token issued by the KSeF portal. This guide walks you through generating one and pasting it into the app. You will need a Qualified Electronic Signature (KEP) or a Trusted Profile (Profil Zaufany).",
@@ -754,6 +778,10 @@
         "description": "Set up the Telegram bot for mobile AI chat and receipt scanning.",
         "articles": {
           "setup": {
+            "question": {
+              "title": "How do I link my account to the Telegram bot?",
+              "answer": "Open a chat with @eKsiegowyAIBot and send /link. The bot replies with a 6-digit code valid for 5 minutes. Enter it on the Telegram setup page in the web app and click Link."
+            },
             "title": "How to set up the Telegram bot",
             "summary": "Link your Telegram account and start using AI chat on mobile.",
             "intro": "The eKsięgowy AI Telegram bot gives you AI chat on mobile, receipt scanning via photo, and automatic tax deadline reminders — all without opening the web app.",
@@ -791,6 +819,10 @@
         "description": "Connect AI Budget Assistant, choose your company account and reconcile expenses with wFirma.",
         "articles": {
           "connect": {
+            "question": {
+              "title": "How do I connect AI Budget to eKsięgowy AI?",
+              "answer": "In Settings → Integrations, click Connect on the AI Budget card and approve access. Then check the account labels and, if you have several business accounts, choose which one is your company."
+            },
             "title": "How to connect AI Budget",
             "summary": "Link your AI Budget accounts, choose which one is your company and keep private money out of company figures.",
             "intro": "AI Budget Assistant is a personal and business budgeting app. Once connected, eKsięgowy AI can show your company expenses, answer questions about them in chat and check them against the documents in wFirma. Your private accounts are never mixed into company figures.",
@@ -808,7 +840,7 @@
                 "body": "If you have several business accounts, none is picked for you: they all show as Other business until you choose which one is your company. Only one account can be the company. Choosing another one moves the previous one to Other business."
               },
               {
-                "title": "What Private means",
+                "title": "What does Private mean?",
                 "body": "Private and Other business data is read live when you ask for it and is kept for at most five minutes, encrypted. It is never saved in eKsięgowy AI, never counted in company figures, never used for reconciliation and never sent to wFirma. Only the company account is copied and kept in sync."
               },
               {
@@ -855,6 +887,10 @@
         "description": "Connecting eKsięgowy AI to your wFirma account.",
         "articles": {
           "getApiCredentials": {
+            "question": {
+              "title": "Where do I find wFirma API keys?",
+              "answer": "In wFirma, click “Aplikacje” in the “Bezpieczeństwo” section, open the “Klucze API” tab and add a new key. Copy the Access Key and Secret Key. The Company ID is next to “Moja firma” in the header."
+            },
             "title": "How to get wFirma API credentials",
             "summary": "Generate API credentials in wFirma and paste them into eKsięgowy AI.",
             "intro": "Our wFirma integration needs three values: Access Key, Secret Key, and Company ID. This guide walks you through generating them in wFirma and connecting them to eKsięgowy AI.",
@@ -954,6 +990,7 @@
   },
   "costs": {
     "title": "AI Cost Dashboard",
+    "unavailable": "AI cost data is temporarily unavailable. Missing figures are not zero costs. Try again later.",
     "backToChat": "Back to Chat",
     "refresh": "Refresh data",
     "timeRange": {
@@ -1263,6 +1300,23 @@
       "canceling": "Canceling...",
       "yesCancel": "Yes, Cancel"
     },
+    "playApp": {
+      "purchasesUnavailableTitle": "Purchases are not available in the app",
+      "purchasesUnavailableDesc": "Subscriptions cannot be bought in this version of the app. Your current plan and limits work here as usual.",
+      "altBillingErrors": {
+        "already_subscribed": "You already have an active subscription.",
+        "invalid_price": "This plan is not available right now. Please refresh the page and try again.",
+        "unavailable": "Purchases in the app are temporarily unavailable. Please try again later.",
+        "failed": "We couldn't start the payment. Please try again in a few minutes or contact support."
+      },
+      "manageOnWeb": "Manage your subscription at eksiegowyai.pl",
+      "checkoutSuccessTitle": "Thank you for your payment!",
+      "checkoutSuccessPending": "We are activating your Pro plan. This usually takes a few seconds.",
+      "checkoutSuccessActive": "Your Pro plan is active.",
+      "checkoutSuccessDelayed": "Payment received. Your plan will update shortly; if it does not, reopen the app in a few minutes.",
+      "checkoutCancel": "Payment was cancelled. You have not been charged.",
+      "dismiss": "Dismiss"
+    },
     "upgrade": {
       "apiKeyRequired": "API Key Required",
       "apiKeyRequiredDesc": "Free plan requires your own OpenAI API key. Add your key to start chatting, or upgrade to Pro for included credits.",
@@ -1284,6 +1338,10 @@
       "approachingLimit": "You are approaching your limit. Consider upgrading or adding your own API key."
     },
     "pages": {
+      "question": {
+        "title": "Can I use eKsięgowy AI for free?",
+        "answer": "Yes, on the Free plan. It needs your own OpenAI API key, which gives you unlimited AI messages, and includes 30 wFirma requests per month."
+      },
       "pricing": "Subscription Plans",
       "subscription": "Subscription",
       "success": {
@@ -1543,13 +1601,18 @@
     }
   },
 "productsPage": {
+    "question": {
+      "title": "What products does MICODE make?",
+      "answer": "eKsięgowy AI, an AI accounting assistant for Polish businesses, and AI Budget, AI-powered household budgeting. Both are available in the browser and on Android."
+    },
   "title": "MICODE products",
   "subtitle": "We build AI tools that keep finances in order — at work and at home.",
   "visit": "Open site",
+  "playStore": "eKsięgowy AI on Google Play",
   "items": {
     "eksiegowy": {
       "name": "eKsięgowy AI",
-      "description": "An AI accounting assistant for Polish businesses: wFirma integration, KSeF e-invoices, and answers about VAT, PIT, CIT and ZUS."
+      "description": "An AI accounting assistant for Polish businesses: wFirma integration, KSeF e-invoices, and answers about VAT, PIT, CIT and ZUS. Available in the browser and on Android."
     },
     "micode": {
       "name": "MICODE",
@@ -1572,7 +1635,8 @@
       "title": "AI-Powered Accounting for Polish Businesses",
       "subtitle": "Your intelligent accounting assistant that integrates with wFirma. Ask about VAT, PIT, CIT, ZUS, invoices, and more — in Polish, English, or Russian.",
       "ctaRegister": "Start Free",
-      "ctaLogin": "Sign in"
+      "ctaLogin": "Sign in",
+      "appCaption": "The eKsięgowy AI app is also available for Android"
     },
     "features": {
       "title": "Everything You Need",
@@ -1622,10 +1686,15 @@
       "subtitle": "Start free with your own API key, or upgrade for included credits.",
       "viewAll": "View All Plans"
     },
+    "googlePlay": {
+      "badgeAlt": "Get it on Google Play",
+      "trademark": "Google Play and the Google Play logo are trademarks of Google LLC."
+    },
     "cta": {
       "title": "Ready to Simplify Your Accounting?",
       "subtitle": "Join Polish businesses using AI to manage their finances smarter.",
-      "button": "Get Started Free"
+      "button": "Get Started Free",
+      "appCaption": "or get the Android app"
     },
     "footer": {
       "description": "AI-powered accounting assistant for Polish businesses. Integrates with wFirma, supports KSeF, and answers your tax questions.",
@@ -1821,6 +1890,7 @@
       "pageTitle": "Integrations",
       "intro": "Connect external services to bring your data into this app.",
       "reconnectBanner": "The connection to AI Budget has expired. Reconnect to see current data.",
+      "upgradeBanner": "AI Budget can now share receipt lines and prices, incomes, debts, shopping lists and savings goals with the assistant. Reconnect once to allow it.",
       "syncNow": "Sync now",
       "syncStarted": "Sync started",
       "cancel": "Cancel",
@@ -1904,7 +1974,8 @@
   },
   "pwa": {
     "install": "Install app",
-    "iosHint": "Tap Share → Add to Home Screen"
+    "iosHint": "Tap Share → Add to Home Screen",
+    "getOnPlay": "Get it on Google Play"
   },
   "reminders": {
     "title": "Reminders",
@@ -1946,5 +2017,339 @@
     "errorGeneric": "Something went wrong. Please try again.",
     "showEvidence": "Show payment details for {title}",
     "showGroup": "Show {group} reminders"
+  },
+  "financialStatement": {
+    "autoMessageInterim": "I uploaded the interim RZiS as of {date}. What is my result year to date?",
+    "autoMessageInterimPeriod": "I uploaded an interim RZiS for {from} – {to}. Explain the result.",
+    "autoMessage": "I uploaded the financial statement for {year}. Explain how the year closed.",
+    "error": "Could not upload the financial statement. Please try again."
+  },
+  "hrImport": {
+    "autoMessage": "I uploaded a file from wFirma ({kind}). Show what was imported and what waits for confirmation.",
+    "kinds": {
+      "employees": "employees",
+      "contracts": "contracts",
+      "payroll": "payroll"
+    },
+    "adminOnly": "Only the organization administrator can import HR data from wFirma.",
+    "notHrFile": "This is not a wFirma HR export (employees, Umowy or Listy płac → Pozycje).",
+    "error": "Could not import the wFirma file. Please try again."
+  },
+  "hr": {
+    "title": "HR",
+    "navLink": "HR",
+    "tabs": {
+      "payroll": "Payroll",
+      "employees": "Employees",
+      "contracts": "Contracts",
+      "absences": "Absences",
+      "import": "Import",
+      "mine": "My payslips",
+      "checks": "Checks"
+    },
+    "payslip": {
+      "download": "Download PDF",
+      "downloadFor": "Download PDF: {what}",
+      "nipInvalidKsef": "The NIP in your KSeF settings is not valid, so payslips show none — fix it there.",
+      "month": "Whole month (PDF)",
+      "failed": "Could not download the PDF. Try again.",
+      "employer": "Employer: {name}",
+      "nip": "NIP",
+      "change": "Change",
+      "nipMissing": "Add the company NIP — it will appear on payslips.",
+      "nipMissingPersonal": "Your NIP from the KSeF settings appears on payslips — set it up there."
+    },
+    "checks": {
+      "hidden": "Marked as checked.",
+      "undo": "Undo",
+      "empty": "Nothing to check",
+      "dismiss": "Checked, all fine",
+      "mute": "Don't reconcile this employee",
+      "unmute": "Reconcile again",
+      "open": "Open",
+      "mutedTitle": "Not reconciled with our calculation",
+      "banner": "{n} checks for this month",
+      "urgent": "Urgent",
+      "ourRow": "our calculation",
+      "list": "list {list}",
+      "wfirmaVsOurs": "{field}: wFirma {a} / ours {b}",
+      "change": "{field}: {a} → {b}",
+      "jump": "gross without bonuses: {a} → {b}",
+      "stale": "payout status as of {date}: upload a fresh Pozycje file",
+      "staleNever": "no payroll file for this month yet: upload Pozycje",
+      "rows": "{n} unpaid rows",
+      "held": "{n} rows wait for you",
+      "types": {
+        "reconciliation": "wFirma figures differ from our calculation",
+        "missing_month": "No payroll for the month",
+        "unknown_person": "Import waits for you to confirm people",
+        "gross_jump": "Gross changed by more than 20%",
+        "unpaid": "Salary not paid by the 10th",
+        "unpaid_stale": "Payout status is out of date",
+        "reimport_changed": "Re-import changed the amounts"
+      },
+      "fields": {
+        "gross": "gross",
+        "net": "net",
+        "tax": "tax",
+        "zusEmployee": "employee ZUS",
+        "zusEmployer": "employer ZUS"
+      }
+    },
+    "askAdmin": "Your employee card is not linked to your account yet. Ask your organization administrator to link it.",
+    "loading": "Loading…",
+    "loadError": "Could not load HR data.",
+    "retry": "Try again",
+    "save": "Save",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "delete": "Delete",
+    "add": "Add",
+    "close": "Close",
+    "search": "Search",
+    "confirmDelete": "Delete this record?", "shownOf": "Showing {shown} of {total}",
+    "notInFile": "not in the file",
+    "wfirma": "wFirma",
+    "former": "former",
+    "you": "you",
+    "col": {
+      "employee": "Employee",
+      "month": "Month",
+      "gross": "Gross",
+      "net": "Net",
+      "tax": "Tax",
+      "zus": "ZUS",
+      "employerCost": "Employer cost",
+      "paid": "Paid",
+      "total": "Total",
+      "contract": "Contract",
+      "type": "Type",
+      "status": "Status",
+      "from": "From",
+      "to": "To",
+      "days": "Days"
+    },
+    "markPaid": "Mark paid",
+    "unpaid": "unpaid",
+    "year": "Year",
+    "month": "Month",
+    "vacation": {
+      "title": "Vacation",
+      "remaining": "{remaining} days left",
+      "ofDays": "of {total} days, used {used}"
+    },
+    "payroll": {
+      "emptyAdmin": "No payroll yet. Add an employee and a contract, or upload a payroll file from wFirma.",
+      "emptyMonth": "No payroll for this month.",
+      "calculateMonth": "Calculate month",
+      "uploadWfirma": "Upload from wFirma",
+      "deleteConfirm": "Delete this calculated payroll record?"
+    },
+    "calc": {
+      "title": "Calculate {period}",
+      "save": "Save {count} rows",
+      "nothing": "Nothing to calculate for this month.",
+      "skipped": "Skipped",
+      "reason_wfirma_record": "the month is already imported from wFirma",
+      "reason_already_saved": "already saved for this month",
+      "bonuses": "Bonus",
+      "deductions": "Deductions",
+      "recalculate": "Calculate again", "recalculatedOnSave": "recalculated on save",
+      "saved": "Saved {count} rows."
+    },
+    "employees": {
+      "add": "Add employee",
+      "former": "Former employees",
+      "empty": "No employees yet.",
+      "exportCsv": "Export CSV for wFirma",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "pesel": "PESEL",
+      "email": "Email",
+      "phone": "Phone",
+      "street": "Street",
+      "zip": "Postal code",
+      "city": "City",
+      "bankAccount": "Bank account",
+      "taxOffice": "Tax office",
+      "hiredAt": "Hired on",
+      "vacationEntitlement": "Vacation entitlement",
+      "days20": "20 days (under 10 years of service)",
+      "days26": "26 days (10+ years)",
+      "link": "Link to member",
+      "linkedTo": "Linked to {email}",
+      "unlink": "Unlink",
+      "linkEmail": "Member email",
+      "suggestion": "Suggested: {email}"
+    },
+    "contracts": {
+      "add": "Add contract",
+      "empty": "No contracts yet.",
+      "allEmployees": "All employees",
+      "allStatuses": "All statuses",
+      "number": "Number",
+      "baseSalary": "Gross salary",
+      "pit2": "PIT-2 filed", "costDeduction": "Tax-deductible costs", "costDefault": "standard for the contract type", "cost20": "20%", "cost50": "50% (author's rights)",
+      "notes": "Notes",
+      "terminate": "Terminate",
+      "endDate": "End date",
+      "wfirmaReadOnly": "Imported from wFirma: only PIT-2 and notes can be changed."
+    },
+    "absences": {
+      "add": "Add absence",
+      "empty": "No absences.",
+      "notes": "Notes"
+    },
+    "import": {
+      "upload": "Upload a wFirma file",
+      "hint": "Employees, Umowy or Listy płac → Pozycje (.xlsx or .csv).",
+      "history": "Recent imports",
+      "noImports": "No imports yet.",
+      "held": "Rows waiting for you",
+      "thisIs": "This is…",
+      "create": "New person",
+      "skip": "Skip",
+      "apply": "Apply",
+      "reason_unknown_person": "not found",
+      "reason_ambiguous": "several matches",
+      "result": "Added {created}, updated {updated}, unchanged {unchanged}, waiting {held}."
+    },
+    "contractTypes": {
+      "employment": "Employment (umowa o pracę)",
+      "mandate_contract": "Umowa zlecenie",
+      "work_contract": "Umowa o dzieło",
+      "board_resolution": "Board (uchwała)",
+      "dividend": "Dividend"
+    },
+    "statuses": {
+      "draft": "draft",
+      "active": "active",
+      "terminated": "terminated",
+      "expired": "expired"
+    },
+    "absenceTypes": {
+      "vacation": "Vacation",
+      "sick_leave": "Sick leave",
+      "maternity": "Maternity",
+      "unpaid": "Unpaid leave",
+      "other": "Other"
+    },
+    "importKinds": {
+      "employees": "employees",
+      "contracts": "contracts",
+      "payroll": "payroll"
+    },
+    "importStatuses": {
+      "applied": "applied",
+      "needs_confirmation": "waiting for confirmation"
+    },
+    "errors": {
+      "hr_invalid_nip": "This NIP is not valid. Check the 10 digits.",
+      "hr_payslips_empty": "There is no payroll for this month.",
+      "hr_employer_personal": "For personal records the NIP comes from the KSeF settings.",
+      "hr_payslip_not_found": "This payslip was not found.",
+      "hr_admin_only": "Only the organization administrator can change HR data.",
+      "hr_wfirma_record": "This record comes from wFirma and cannot be changed here.",
+      "hr_no_organization": "Linking needs an organization: create or join one in Settings first.",
+      "hr_link_taken": "This member is already linked to another card.",
+      "hr_link_invalid": "This person is not an active member of the organization.",
+      "hr_contract_not_found": "A contract in this list is no longer available. Calculate the month again.",
+      "already_saved": "Some rows were saved meanwhile. Calculate the month again.",
+      "not_hr_file": "This is not a wFirma HR export.",
+      "generic": "Something went wrong. Please try again."
+    }
+  },
+  "accountDeletion": {
+    "modal": {
+      "title": "Delete account",
+      "description": "This permanently deletes your account. It cannot be undone.",
+      "deletedTitle": "Deleted immediately",
+      "deleted": [
+        "Your profile: name, email address, password and Google sign-in",
+        "Your private AI chats, AI memory and usage history",
+        "Saved keys and connections: wFirma, AI provider, KSeF token and certificates, AI Budget, Telegram, push notifications",
+        "Your reminders, prompt shortcuts, uploaded financial statements and personal HR records",
+        "An active subscription is cancelled at once, with no further charges",
+        "If you are the last member of your organization: the organization too, with its shared chats, HR and payroll data and financial statements"
+      ],
+      "keptTitle": "Not affected",
+      "kept": [
+        "Chats you shared with your organization and the organization's HR records stay with the organization (if it has other members)",
+        "Invoices and documents in your wFirma account and in KSeF: they are kept there, not by us",
+        "Payment records required by tax law"
+      ],
+      "adminNote": "If you are the only admin of an organization with other members, first make another member an admin.",
+      "moreInfo": "Details: what is deleted and what is kept",
+      "emailLabel": "Type your email address to confirm",
+      "passwordLabel": "Password",
+      "confirm": "Delete my account permanently",
+      "deleting": "Deleting...",
+      "cancel": "Cancel",
+      "errors": {
+        "email_mismatch": "The email address does not match your account.",
+        "password_required": "Enter your password.",
+        "invalid_password": "Incorrect password.",
+        "org_admin_has_members": "You are the only admin of your organization and it has other members. Make another member an admin (Organization settings), then try again.",
+        "billing_cancel_failed": "We could not cancel your subscription, so the account was not deleted. Please try again in a few minutes or contact us.",
+        "generic": "The account could not be deleted. Please try again."
+      }
+    },
+    "page": {
+      "title": "Delete your account",
+      "intro": "You can delete your eKsięgowy AI account (web app and Android app from Google Play) at any time, yourself in the app or by sending us an email. The account controller is MICODE sp. z o.o., ul. Jana Heweliusza 11/811, 80-890 Gdańsk.",
+      "sections": [
+        {
+          "title": "1. Delete it in the app",
+          "items": [
+            "Sign in at eksiegowyai.pl or in the Android app.",
+            "Open your profile: the person icon in the top bar (on a phone: the ⋮ menu, then \"Edit Profile\").",
+            "Click \"Delete account\" at the bottom of the profile window.",
+            "Type your email address (and your password, if you sign in with one) and confirm."
+          ],
+          "note": "Deletion takes effect immediately and you are signed out on all devices."
+        },
+        {
+          "title": "2. Ask us by email",
+          "items": [
+            "Send an email to perevertkinma@gmail.com from the email address of your account, with the subject \"Delete account\".",
+            "We may ask you to confirm the request so that nobody else can delete your account.",
+            "We will delete the account within one month of receiving the request (Art. 12(3) GDPR) and confirm by email."
+          ]
+        },
+        {
+          "title": "3. What is deleted",
+          "items": [
+            "Profile data: first and last name, email address, password, Google sign-in link. The account record is anonymized and can no longer be used to sign in.",
+            "Your private AI chats, AI memory (saved facts and preferences) and AI tool usage history.",
+            "Saved keys and connections: wFirma API keys, your own AI provider key, KSeF token, certificates and sessions, cached wFirma data, KSeF send statuses and the local contractor list.",
+            "The AI Budget connection (access is revoked at AI Budget) and the mirrored company-account expenses.",
+            "Telegram link, push notification subscriptions, prompt shortcuts, custom reminders and reminder statuses.",
+            "Financial statements and HR records you keep without an organization.",
+            "If you are the last active member of an organization, the organization is deleted with all its data: shared chats, HR records, financial statements and settings.",
+            "An active subscription is cancelled immediately, with no further charges. Access to paid features ends at once."
+          ]
+        },
+        {
+          "title": "4. What is kept, and for how long",
+          "items": [
+            "If your organization has other members: chats you shared with the organization, its HR records and financial statements stay with the organization, which continues to manage them. Your link to an employee card is removed.",
+            "Invoices and accounting documents in wFirma and invoices in the National e-Invoice System (KSeF) are kept in your own wFirma account and in the Ministry of Finance system, not by us. Deleting your account here does not change them.",
+            "Subscription payment records (payments and invoices processed by Stripe) are kept for 5 years from the end of the tax year, as required by tax and accounting law.",
+            "An anonymized record without your name or email address (a random identifier, billing customer number, referral history) so that billing and referral records stay consistent.",
+            "Security log entries keep only the action and its time; request contents, IP addresses and browser data are removed.",
+            "Messages in your Telegram chat with our bot are stored by Telegram; you can delete that chat in Telegram."
+          ]
+        },
+        {
+          "title": "5. Questions",
+          "items": [
+            "Write to perevertkinma@gmail.com. More about how we process data: Privacy Policy and the GDPR information notice."
+          ]
+        }
+      ],
+      "privacyLink": "Privacy Policy",
+      "rodoLink": "GDPR information notice"
+    },
+    "privacyPolicyLink": "How to delete your account"
   }
 }

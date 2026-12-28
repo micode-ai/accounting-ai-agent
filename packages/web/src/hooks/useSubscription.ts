@@ -13,6 +13,7 @@ import {
   PricingPlan,
   UsageLimits,
 } from '@/lib/api/subscription';
+import { isPlayApp } from '@/lib/play-app';
 
 interface UseSubscriptionReturn {
   // Subscription data
@@ -40,6 +41,8 @@ interface UseSubscriptionReturn {
   checkout: (priceId: string) => void;
   openBillingPortal: () => void;
   cancel: () => void;
+  /** Same as cancel, but resolves/rejects with the request (for awaiting UIs). */
+  cancelAsync: () => Promise<void>;
   toggleLLMPreference: (useOwnKey: boolean) => void;
   refetch: () => void;
 }
@@ -84,7 +87,12 @@ export function useSubscription(options?: UseSubscriptionOptions): UseSubscripti
 
   // Checkout mutation
   const checkoutMutation = useMutation({
-    mutationFn: (priceId: string) => createCheckoutSession(priceId),
+    mutationFn: (priceId: string) => {
+      // Defence in depth: the Google Play app must never open Stripe checkout
+      // directly. Its purchases go through usePlayAltBilling (native bridge).
+      if (isPlayApp()) throw new Error('purchases_unavailable_in_play_app');
+      return createCheckoutSession(priceId);
+    },
     onSuccess: (data) => {
       // Redirect to Stripe Checkout
       window.location.href = data.checkoutUrl;
@@ -93,7 +101,10 @@ export function useSubscription(options?: UseSubscriptionOptions): UseSubscripti
 
   // Billing portal mutation
   const portalMutation = useMutation({
-    mutationFn: createPortalSession,
+    mutationFn: () => {
+      if (isPlayApp()) throw new Error('purchases_unavailable_in_play_app');
+      return createPortalSession();
+    },
     onSuccess: (data) => {
       // Redirect to Stripe Billing Portal
       window.location.href = data.portalUrl;
@@ -149,6 +160,7 @@ export function useSubscription(options?: UseSubscriptionOptions): UseSubscripti
     checkout: checkoutMutation.mutate,
     openBillingPortal: portalMutation.mutate,
     cancel: cancelMutation.mutate,
+    cancelAsync: cancelMutation.mutateAsync,
     toggleLLMPreference: llmPreferenceMutation.mutate,
     refetch,
   };

@@ -1,13 +1,15 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { MessageSquarePlus, X, DollarSign, Crown, AlertTriangle, FileCheck, LayoutDashboard, Brain, Building2, Gift, BookmarkCheck, Lock } from 'lucide-react';
+import { MessageSquarePlus, X, DollarSign, Crown, AlertTriangle, FileCheck, LayoutDashboard, Brain, Building2, Gift, BookmarkCheck, Lock, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AppVersion } from '@/components/ui/app-version';
 import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
 import { useChat } from '@/hooks/useChat';
 import { uploadReceipt, getApiErrorMessage } from '@/lib/api/ocr';
+import { uploadFinancialStatement } from '@/lib/api/financial-statements';
+import { uploadHrImport, hrApiErrorCode } from '@/lib/api/hr-import';
 import { downscaleImage } from '@/lib/image/downscale';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAiBudgetStatus } from '@/hooks/useAiBudget';
@@ -20,6 +22,8 @@ import { SharePrivateDataDialog } from './SharePrivateDataDialog';
 import { WfirmaWelcomeModal } from '@/components/onboarding/WfirmaWelcomeModal';
 import { markFirstLoginComplete } from '@/lib/api/auth';
 import { CurrentPlanBadge, UsageWidget } from '@/components/subscription';
+import { usePlayAltBilling } from '@/hooks/usePlayAltBilling';
+import { PlayCheckoutReturnNotice } from '@/components/subscription/PlayCheckoutReturnNotice';
 import { useSubscription } from '@/hooks/useSubscription';
 import { TTSProvider, useAutoSpeak, useTTS } from '@/contexts/TTSContext';
 import { AIMemoryPanel } from './AIMemoryPanel';
@@ -35,6 +39,9 @@ const translations = {
   pl: plTranslations,
   ru: ruTranslations,
 };
+
+/** YYYY-MM-DD -> DD.MM.YYYY */
+const displayDate = (ymd: string) => ymd.split('-').reverse().join('.');
 
 function ChatContainerInner() {
   const {
@@ -63,7 +70,7 @@ function ChatContainerInner() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [isUploadingReceipt, setIsUploadingReceipt] = useState(false);
-  const [receiptError, setReceiptError] = useState<string | null>(null);
+  const [attachError, setAttachError] = useState<string | null>(null);
   const aiBudgetAvailable = useAiBudgetStatus().data?.available === true;
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -78,6 +85,7 @@ function ChatContainerInner() {
   const t = translations[locale].chat;
   const onboardingTranslations = translations[locale].onboarding;
   const { isPro, isLoading: isLoadingSubscription } = useSubscription();
+  const { purchasesHidden } = usePlayAltBilling();
 
   // Auto-speak functionality for new AI messages
   const { triggerAutoSpeak, shouldAutoSpeak } = useAutoSpeak();
@@ -188,7 +196,7 @@ function ChatContainerInner() {
   const handleReceiptPhoto = async (file: File) => {
     if (isUploadingReceipt || isLoading) return;
     setIsUploadingReceipt(true);
-    setReceiptError(null);
+    setAttachError(null);
     try {
       const conversationId = currentConversationId ?? (await createConversation());
       const blob = await downscaleImage(file);
@@ -199,15 +207,57 @@ function ChatContainerInner() {
         queryClient.invalidateQueries({ queryKey: ['conversations'] }),
       ]);
     } catch (err) {
-      setReceiptError(getApiErrorMessage(err, t.receipt.error));
+      setAttachError(getApiErrorMessage(err, t.receipt.error));
     } finally {
       setIsUploadingReceipt(false);
     }
   };
 
-  const shownError = receiptError ?? errorMessage;
+  /** wFirma HR exports (.xlsx/.csv) are tried first; true when the file was handled (imported or failed with an HR error). */
+  const tryHrImport = async (file: File): Promise<boolean> => {
+    const name = file.name.toLowerCase();
+    if (!name.endsWith('.xlsx') && !name.endsWith('.csv')) return false;
+    const hr = translations[locale].hrImport;
+    try {
+      const result = await uploadHrImport(file, locale);
+      await sendMessage(hr.autoMessage.replace('{kind}', hr.kinds[result.kind]), undefined, ttsEnabled);
+      return true;
+    } catch (err) {
+      const code = hrApiErrorCode(err);
+      if (code === 'not_hr_file' && name.endsWith('.xlsx')) return false;
+      setAttachError(code === 'hr_admin_only' ? hr.adminOnly : code === 'not_hr_file' ? hr.notHrFile : hr.error);
+      return true;
+    }
+  };
+
+  const handleStatementFile = async (file: File) => {
+    if (isUploadingReceipt || isLoading) return;
+    setIsUploadingReceipt(true);
+    setAttachError(null);
+    try {
+      if (await tryHrImport(file)) return;
+      const statement = await uploadFinancialStatement(file, locale);
+      const fs = translations[locale].financialStatement;
+      const ytd = statement.periodFrom === `${statement.fiscalYear}-01-01`;
+      const autoMessage =
+        statement.kind !== 'interim'
+          ? fs.autoMessage.replace('{year}', String(statement.fiscalYear))
+          : ytd
+            ? fs.autoMessageInterim.replace('{date}', displayDate(statement.periodTo))
+            : fs.autoMessageInterimPeriod
+                .replace('{from}', displayDate(statement.periodFrom))
+                .replace('{to}', displayDate(statement.periodTo));
+      await sendMessage(autoMessage, undefined, ttsEnabled);
+    } catch (err) {
+      setAttachError(getApiErrorMessage(err, translations[locale].financialStatement.error));
+    } finally {
+      setIsUploadingReceipt(false);
+    }
+  };
+
+  const shownError = attachError ?? errorMessage;
   const clearShownError = () => {
-    setReceiptError(null);
+    setAttachError(null);
     clearError();
   };
 
@@ -333,6 +383,16 @@ function ChatContainerInner() {
                 <span>KSeF</span>
               </Link>
             </div>
+            {/* HR link */}
+            <div className="py-2 border-b border-gray-200 dark:border-gray-700">
+              <Link
+                href="/hr"
+                className="flex items-center gap-2 px-3 py-2 text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+              >
+                <Users className="w-4 h-4" />
+                <span>{translations[locale].hr.navLink}</span>
+              </Link>
+            </div>
             {/* Prompt Shortcuts link */}
             <div className="py-2 border-b border-gray-200 dark:border-gray-700">
               <button
@@ -433,8 +493,11 @@ function ChatContainerInner() {
           t={{ ...translations[locale].aiBudget.share }}
         />
 
+        {/* Return from a Google Play alternative billing checkout */}
+        <PlayCheckoutReturnNotice />
+
         {/* Subscription Welcome Banner */}
-        {showSubscriptionWelcome && !isPro && (
+        {showSubscriptionWelcome && !isPro && !purchasesHidden && (
           <div className="mx-4 mt-4 p-4 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-900/20 dark:to-purple-900/20 border border-blue-200 dark:border-blue-800 rounded-lg shadow-sm">
             <div className="flex items-start gap-3">
               <div className="flex-shrink-0 w-10 h-10 bg-blue-100 dark:bg-blue-900/50 rounded-full flex items-center justify-center">
@@ -532,12 +595,13 @@ function ChatContainerInner() {
               ? t.input.placeholderNew
               : t.input.placeholderDefault
           }
-          translations={t.input}
+          translations={{ ...t.input, attach: t.attach }}
           locale={locale}
           prefillValue={shortcutPrefill}
           onPrefillConsumed={() => setShortcutPrefill(undefined)}
           onShortcutsClick={() => setShowShortcutsPanel(true)}
           onReceiptPhoto={handleReceiptPhoto}
+          onStatementFile={handleStatementFile}
         />
       </div>
 

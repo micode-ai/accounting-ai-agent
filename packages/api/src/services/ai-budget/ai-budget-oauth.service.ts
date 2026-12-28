@@ -3,7 +3,7 @@ import type { RedisLike } from '../../lib/redis';
 import type { AiBudgetAccountDto, AiBudgetStatusDto } from '../../types/ai-budget-api.types';
 import { logger } from '../../utils/logger';
 import type { CryptoService } from '../crypto.service';
-import { AI_BUDGET_SCOPES, type AiBudgetConfig } from './ai-budget.config';
+import { AI_BUDGET_SCOPES, missingAiBudgetScopes, type AiBudgetConfig } from './ai-budget.config';
 import type { AccountRow, AiBudgetRepository } from './ai-budget.repository';
 import type { AiBudgetAccountsService } from './ai-budget-accounts.service';
 import { AiBudgetApiError } from './ai-budget-errors';
@@ -114,6 +114,7 @@ export class AiBudgetOAuthService {
         lastSyncedAt: company?.lastSyncedAt ? company.lastSyncedAt.toISOString() : null,
         lastSyncError: company?.lastSyncError ?? null,
         needsCompanyChoice: conn.needsCompanyChoice,
+        missingScopes: missingAiBudgetScopes(conn.scope),
         accounts: rows.map(toAccountDto),
       },
     };

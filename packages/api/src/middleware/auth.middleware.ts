@@ -103,7 +103,8 @@ export const authenticateToken = async (
     // Attach payload to request
     req.user = payload;
 
-    // Optionally fetch full user data from database
+    // Fetch full user data from database; a deleted account is rejected even with a still-valid token
+    let deleted = false;
     try {
       const user = await prisma.user.findUnique({
         where: { id: payload.userId },
@@ -113,11 +114,14 @@ export const authenticateToken = async (
           firstName: true,
           lastName: true,
           role: true,
+          deletedAt: true,
         },
       });
 
       if (user) {
-        req.authUser = user as AuthUser;
+        const { deletedAt, ...authUser } = user;
+        deleted = Boolean(deletedAt);
+        if (!deleted) req.authUser = authUser as AuthUser;
       }
     } catch (dbError) {
       // Log but don't fail if DB lookup fails
@@ -125,6 +129,16 @@ export const authenticateToken = async (
         userId: payload.userId,
         error: dbError,
       });
+    }
+
+    if (deleted) {
+      req.user = undefined;
+      res.status(401).json({
+        success: false,
+        error: 'Unauthorized',
+        message: 'Account deleted',
+      });
+      return;
     }
 
     next();
@@ -187,11 +201,18 @@ export const optionalAuth = async (
             firstName: true,
             lastName: true,
             role: true,
+            deletedAt: true,
           },
         });
 
         if (user) {
-          req.authUser = user as AuthUser;
+          const { deletedAt, ...authUser } = user;
+          if (deletedAt) {
+            // A deleted account is treated as anonymous
+            req.user = undefined;
+          } else {
+            req.authUser = authUser as AuthUser;
+          }
         }
       } catch (dbError) {
         logger.error('Failed to fetch user in optional auth', {

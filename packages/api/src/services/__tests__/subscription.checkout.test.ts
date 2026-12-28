@@ -136,3 +136,23 @@ describe('SubscriptionService.createCheckoutSession per-customer coupon', () => 
     expect(couponsRetrieve).not.toHaveBeenCalled();
   });
 });
+
+describe('sameOriginUrl', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { sameOriginUrl } = require('../subscription.service');
+  const base = 'https://eksiegowyai.pl';
+
+  it('keeps a return URL on our own origin', () => {
+    expect(sameOriginUrl('https://eksiegowyai.pl/chat?checkout=success', base)).toBe(
+      'https://eksiegowyai.pl/chat?checkout=success'
+    );
+  });
+
+  it('rejects other origins, look-alike hosts and junk', () => {
+    expect(sameOriginUrl('https://evil.example/phish', base)).toBeUndefined();
+    expect(sameOriginUrl('https://eksiegowyai.pl.evil.example/', base)).toBeUndefined();
+    expect(sameOriginUrl('javascript:alert(1)', base)).toBeUndefined();
+    expect(sameOriginUrl('not a url', base)).toBeUndefined();
+    expect(sameOriginUrl(undefined, base)).toBeUndefined();
+  });
+});

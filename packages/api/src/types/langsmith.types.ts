@@ -172,14 +172,10 @@ export interface ModelPricing {
   output: number; // per 1M tokens
 }
 
-// TTS pricing (per 1K characters)
-export const TTS_PRICING: Record<string, number> = {
-  'tts-1': 0.015,    // $0.015 per 1K characters
-  'tts-1-hd': 0.030, // $0.030 per 1K characters
-};
-
 export const MODEL_PRICING: Record<string, ModelPricing> = {
   // OpenAI models (per 1M tokens)
+  'gpt-6-luna': { input: 0.10, output: 0.50 },
+  'gpt-6-sol': { input: 2.00, output: 10.00 },
   'gpt-4o': { input: 2.50, output: 10.00 },
   'gpt-4o-mini': { input: 0.15, output: 0.60 },
   'gpt-4-turbo': { input: 10.00, output: 30.00 },

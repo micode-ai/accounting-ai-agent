@@ -69,6 +69,21 @@ describe('blogAlternatesFor', () => {
     expect(res.canonical).toBe('/en/blog/a-en');
     expect(res.languages['x-default']).toBe('/blog/a');
   });
+
+  it('handles a Polish-only article: self-referencing pl + x-default, no other locales', () => {
+    const res = blogAlternatesFor([{ locale: 'pl', slug: 'only-pl' }], 'pl');
+    expect(res.canonical).toBe('/blog/only-pl');
+    expect(res.languages).toEqual({ 'pl-PL': '/blog/only-pl', 'x-default': '/blog/only-pl' });
+  });
+
+  it('gives a single non-default-locale article an x-default pointing at itself', () => {
+    const res = blogAlternatesFor([{ locale: 'en', slug: 'only-en' }], 'en');
+    expect(res.canonical).toBe('/en/blog/only-en');
+    expect(res.languages).toEqual({
+      'en-US': '/en/blog/only-en',
+      'x-default': '/en/blog/only-en',
+    });
+  });
 });
 
 describe('blogPostingJsonLd', () => {

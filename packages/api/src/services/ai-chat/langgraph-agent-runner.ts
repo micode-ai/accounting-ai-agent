@@ -16,7 +16,7 @@ import { companyEnrichmentService } from '../company-enrichment.instance';
 import {
   LLMProvider,
   ChatMessage,
-  DEFAULT_LLM_CONFIG,
+  DEFAULT_LLM_CONFIG, gpt6Params, resolveChatModel,
   Locale,
 } from '../../types/ai-chat.types';
 import { getSystemPrompt } from './constants';
@@ -26,6 +26,8 @@ import { AIMemoryService } from '../ai-memory/ai-memory.service';
 import type { AiBudgetChatBinding, AiBudgetChatFactory } from '../ai-budget/ai-budget-chat.factory';
 import type { Client as LangSmithClient } from 'langsmith';
 import { redactingTracerCallbacks } from './trace-redaction';
+import { createGetPayslipTool, PayslipCollector } from './tools/hr-payslip.tool';
+import type { PayslipAttachment } from '../hr/payslip/lookup';
 
 export interface AgentRunResult {
   response: string;
@@ -35,6 +37,8 @@ export interface AgentRunResult {
   locale: Locale;
   /** True when an AI Budget tool put private or other-business data into this run. */
   aiBudgetNonCompanyDataUsed: boolean;
+  /** Payslips the get_payslip tool attached in this run (record ids and periods only). */
+  payslips: PayslipAttachment[];
 }
 
 export class LangGraphAgentRunner {
@@ -59,6 +63,8 @@ export class LangGraphAgentRunner {
       aiBudget?: AiBudgetChatBinding | null;
       /** The trace client of the caller's root run; the LangGraph tracer is bound to it. */
       traceClient?: LangSmithClient;
+      /** False when the answer goes to an audience other than the user (a Telegram group): no payslip lookup. */
+      audiencePrivate?: boolean;
     } = {}
   ): Promise<AgentRunResult> {
     const userCreds = await this.credentialsService.getLLMCredentials(userId);
@@ -66,7 +72,8 @@ export class LangGraphAgentRunner {
       throw new Error('No LLM API key configured. Please add your API key in Settings → API Credentials.');
     }
 
-    const { provider: selectedProvider, apiKey, model: selectedModel } = userCreds;
+    const { provider: selectedProvider, apiKey } = userCreds;
+    const selectedModel = resolveChatModel(selectedProvider, userCreds.model);
 
     logger.debug('Using user-specific LLM credentials from database', {
       userId,
@@ -98,6 +105,7 @@ export class LangGraphAgentRunner {
     // the load-time cycle runner → edoreczenia.instance → telegram-bot.instance
     // → ai-chat.instance → runner.
     const { edoreczeniaService } = await import('../edoreczenia');
+    const payslips = new PayslipCollector();
     const tools = [
       ...createAllTools(
         wfirmaService,
@@ -113,6 +121,9 @@ export class LangGraphAgentRunner {
         edoreczeniaService
       ),
       ...(aiBudget?.tools ?? []),
+      ...(hrService
+        ? [createGetPayslipTool(hrService, userId, locale, { audiencePrivate: options.audiencePrivate !== false, collector: payslips })]
+        : []),
     ];
 
     logger.info('Created tools for agent', {
@@ -121,14 +132,32 @@ export class LangGraphAgentRunner {
       locale,
     });
 
-    const modelWithTools = model.bindTools(tools);
+    const defaultModel = DEFAULT_LLM_CONFIG[selectedProvider].model;
+    let activeModel = selectedModel || defaultModel;
+    let modelWithTools = model.bindTools(tools);
     // handleToolErrors is explicit; it is already the default in langgraph 0.2.x — keep it so the intent
     // survives upgrades: a tool that rejects its arguments (zod) answers with an error message the model
     // can correct, instead of crashing the run.
     const toolNode = new ToolNode(tools, { handleToolErrors: true });
 
     const callModel = async (state: typeof MessagesAnnotation.State) => {
-      const response = await modelWithTools.invoke(state.messages);
+      let response;
+      try {
+        response = await modelWithTools.invoke(state.messages);
+      } catch (err) {
+        // A model the provider has retired (stored in the user's settings or DEFAULT_LLM_MODEL) must not
+        // break the chat: switch to the provider default for the rest of this run.
+        if (activeModel === defaultModel || !LangGraphAgentRunner.isModelUnavailableError(err)) throw err;
+        logger.warn('LLM model unavailable, falling back to the provider default', {
+          userId,
+          provider: selectedProvider,
+          model: activeModel,
+          fallback: defaultModel,
+        });
+        activeModel = defaultModel;
+        modelWithTools = LangGraphAgentRunner.createModel(selectedProvider, apiKey, defaultModel).bindTools(tools);
+        response = await modelWithTools.invoke(state.messages);
+      }
       logger.debug('Model response', {
         hasToolCalls: !!(response.tool_calls && response.tool_calls.length > 0),
         toolCallsCount: response.tool_calls?.length || 0,
@@ -195,9 +224,10 @@ export class LangGraphAgentRunner {
       response: finalResponse,
       toolsUsed: [...new Set(toolsUsed)],
       actualProvider: selectedProvider,
-      actualModel: selectedModel || DEFAULT_LLM_CONFIG[selectedProvider].model,
+      actualModel: activeModel,
       locale,
       aiBudgetNonCompanyDataUsed: aiBudget?.nonCompanyDataUsed() ?? false,
+      payslips: payslips.list(),
     };
   }
 
@@ -216,6 +246,16 @@ export class LangGraphAgentRunner {
       logger.warn('Failed to bind AI Budget tools', { userId, error: (err as Error)?.name ?? 'unknown' });
       return null;
     }
+  }
+
+  /** True when the provider rejects the model itself (retired, unknown or not available to the key). */
+  static isModelUnavailableError(err: unknown): boolean {
+    const e = err as { status?: number; code?: string; message?: string } | null;
+    if (!e) return false;
+    if (e.code === 'model_not_found') return true;
+    const message = String(e.message ?? '');
+    return /\bmodel\b/i.test(message) && (e.status === 404 || /\b404\b/.test(message))
+      && /deprecated|does not exist|not found|decommissioned|no longer/i.test(message);
   }
 
   /**
@@ -240,6 +280,15 @@ export class LangGraphAgentRunner {
     }
 
     // Newer OpenAI models only accept temperature=1 and use max_completion_tokens
+    if (modelToUse.startsWith('gpt-6')) {
+      return new ChatOpenAI({
+        modelName: modelToUse,
+        temperature: config.temperature,
+        modelKwargs: gpt6Params(config.maxTokens),
+        openAIApiKey: apiKey,
+      });
+    }
+
     const isNewerModel =
       modelToUse.startsWith('gpt-5') ||
       modelToUse.startsWith('o1') ||

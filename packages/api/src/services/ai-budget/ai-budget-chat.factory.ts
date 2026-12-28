@@ -5,6 +5,7 @@ import { createAiBudgetTools, type AiBudgetToolScope } from '../ai-chat/tools/ai
 import type { AiBudgetRepository } from './ai-budget.repository';
 import type { AiBudgetServices } from './ai-budget.instance';
 import { AiBudgetExpensesService } from './ai-budget-expenses.service';
+import { AiBudgetExtrasService } from './ai-budget-extras.service';
 
 export interface AiBudgetChatBinding {
   tools: StructuredToolInterface[];
@@ -21,11 +22,13 @@ export type AiBudgetChatFactoryDeps = Pick<AiBudgetServices, 'repo' | 'accounts'
  */
 export class AiBudgetChatFactory {
   private readonly expenses: AiBudgetExpensesService | null;
+  private readonly extras: AiBudgetExtrasService | null;
 
   constructor(private readonly deps: AiBudgetChatFactoryDeps | null) {
     this.expenses = deps
       ? new AiBudgetExpensesService({ repo: deps.repo, accounts: deps.accounts, sync: deps.sync, live: deps.live, api: deps.api, reconciliation: deps.reconciliation })
       : null;
+    this.extras = deps ? new AiBudgetExtrasService({ repo: deps.repo, live: deps.live, api: deps.api }) : null;
   }
 
   /**
@@ -49,7 +52,7 @@ export class AiBudgetChatFactory {
 
     let nonCompany = false;
     const tools = createAiBudgetTools({
-      userId, locale, scope, connectionStatus: status, expenses: this.expenses, accounts: this.deps.accounts,
+      userId, locale, scope, connectionStatus: status, expenses: this.expenses, extras: this.extras ?? undefined, accounts: this.deps.accounts,
       reconciliation: this.deps.reconciliation, repo: runRepo, onNonCompanyData: () => { nonCompany = true; },
     });
     return { tools, promptFragment: SHARED_FRAGMENTS.aiBudgetRules(scope, status), nonCompanyDataUsed: () => nonCompany };

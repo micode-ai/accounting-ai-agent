@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useSubscription } from '@/hooks/useSubscription';
+import { usePlayAltBilling } from '@/hooks/usePlayAltBilling';
 import { useLocale } from '@/contexts/LocaleContext';
 import {
   Crown,
@@ -41,8 +42,10 @@ export function SubscriptionManagement() {
     useOwnLLMKey,
     openBillingPortal,
     toggleLLMPreference,
-    cancel,
+    cancelAsync,
   } = useSubscription();
+  // Play app: upgrade CTAs only with alternative billing; never the Stripe portal.
+  const { playApp, purchasesHidden } = usePlayAltBilling();
 
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [isCanceling, setIsCanceling] = useState(false);
@@ -50,7 +53,8 @@ export function SubscriptionManagement() {
   const handleCancelSubscription = async () => {
     setIsCanceling(true);
     try {
-      await cancel();
+      // mutateAsync: keep the modal open (spinner) until the request settles.
+      await cancelAsync();
       setShowCancelModal(false);
     } catch (error) {
       console.error('Failed to cancel subscription:', error);
@@ -125,7 +129,7 @@ export function SubscriptionManagement() {
             </div>
           </div>
 
-          {isFree && (
+          {isFree && !purchasesHidden && (
             <Link
               href="/pricing"
               className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition-colors"
@@ -151,7 +155,7 @@ export function SubscriptionManagement() {
             </div>
           )}
 
-          {isPro && (
+          {isPro && !playApp && (
             <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
               <CreditCard className="w-5 h-5 text-gray-400" />
               <div>
@@ -162,6 +166,18 @@ export function SubscriptionManagement() {
                 >
                   {t.billingPortal} <ExternalLink className="w-3 h-3" />
                 </button>
+              </div>
+            </div>
+          )}
+
+          {isPro && playApp && !purchasesHidden && (
+            <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
+              <CreditCard className="w-5 h-5 text-gray-400" />
+              <div>
+                <p className="text-sm text-gray-500 dark:text-gray-400">{t.manageBilling}</p>
+                <p className="font-medium text-gray-900 dark:text-white">
+                  {translations[locale].subscription.playApp.manageOnWeb}
+                </p>
               </div>
             </div>
           )}
@@ -259,8 +275,8 @@ export function SubscriptionManagement() {
         </div>
       )}
 
-      {/* Free Plan Info */}
-      {isFree && (
+      {/* Free Plan Info (no purchase CTAs in the Play app without alternative billing) */}
+      {isFree && !purchasesHidden && (
         <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl p-6">
           <h3 className="font-semibold text-blue-900 dark:text-blue-100 mb-2">
             {t.getMoreWithPro}

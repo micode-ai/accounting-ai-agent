@@ -8,18 +8,12 @@ import { Router, Request, Response } from 'express';
 import { traceable } from 'langsmith/traceable';
 import { authenticate } from '../middleware/auth.middleware';
 import { rateLimiter } from '../middleware/rate-limiter.middleware';
-import { TTSVoice, TTSModel } from '../services/tts.service';
+import { TTSVoice, TTS_MODEL } from '../services/tts.service';
 import { ttsService } from '../services/tts.instance';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { getTraceClient } from '../services/ai-chat/trace-redaction';
 import { z } from 'zod';
-
-// TTS pricing constants
-const TTS_PRICING = {
-  'tts-1': 0.015, // $0.015 per 1K characters
-  'tts-1-hd': 0.030, // $0.030 per 1K characters
-};
 
 const router = Router();
 
@@ -47,12 +41,11 @@ const ttsRequestSchema = z.object({
     .enum(['alloy', 'echo', 'fable', 'onyx', 'nova', 'shimmer'])
     .optional()
     .default('nova'),
-  model: z.enum(['tts-1', 'tts-1-hd']).optional().default('tts-1'),
 });
 
 /**
  * POST /api/tts/speak
- * Synthesize text to speech using OpenAI TTS
+ * Synthesize text to speech using OpenAI
  */
 router.post(
   '/speak',
@@ -74,12 +67,10 @@ router.post(
         });
       }
 
-      const { text, voice, model } = parsed.data;
+      const { text, voice } = parsed.data;
 
-      // Calculate cost for LangSmith tracking
       const characterCount = text.length;
-      const costPer1K = TTS_PRICING[model as keyof typeof TTS_PRICING] || TTS_PRICING['tts-1'];
-      const estimatedCostUSD = (characterCount / 1000) * costPer1K;
+      let costUsd = 0;
 
       // Wrap synthesis in traceable for LangSmith visibility. Never the default client: the redacting one,
       // or the private one when AI Budget is connected. The audio itself never goes into the trace outputs.
@@ -87,16 +78,15 @@ router.post(
       let audioBuffer: Buffer | undefined;
       const synthesizeWithTracing = traceable(
         async () => {
-          audioBuffer = await ttsService.synthesize(userId, text, {
-            voice: voice as TTSVoice,
-            model: model as TTSModel,
-          });
+          const speech = await ttsService.synthesize(userId, text, { voice: voice as TTSVoice });
+          audioBuffer = speech.audio;
+          costUsd = speech.costUsd;
           // Return with usage info for LangSmith cost tracking
           return {
             usage: {
               characters: characterCount,
-              cost_usd: parseFloat(estimatedCostUSD.toFixed(6)),
-              model,
+              cost_usd: parseFloat(costUsd.toFixed(6)),
+              model: TTS_MODEL,
               voice,
             },
           };
@@ -108,10 +98,8 @@ router.post(
           metadata: {
             userId,
             voice,
-            model,
+            model: TTS_MODEL,
             characters: characterCount,
-            estimated_cost_usd: parseFloat(estimatedCostUSD.toFixed(6)),
-            pricing: `$${costPer1K} per 1K characters`,
             source: 'manual_button',
           },
           tags: [`user:${userId}`], // Required for LangSmith cost dashboard queries
@@ -127,10 +115,10 @@ router.post(
           where: { id: userId },
           data: {
             ttsCharactersUsed: { increment: characterCount },
-            ttsCostUsd: { increment: estimatedCostUSD },
+            ttsCostUsd: { increment: costUsd },
           },
         });
-        logger.debug('TTS cost saved to database', { userId, characters: characterCount, costUsd: estimatedCostUSD });
+        logger.debug('TTS cost saved to database', { userId, characters: characterCount, costUsd });
       } catch (dbError) {
         // Log but don't fail the TTS request if cost tracking fails
         logger.error('Failed to save TTS cost to database', {

@@ -55,6 +55,8 @@ interface RequestOptions {
   retries?: number;
   skipAuth?: boolean;
   _hasRefreshed?: boolean; // Internal flag to prevent refresh loops
+  /** 'blob' returns the raw body (files such as PDFs) instead of the JSON envelope. */
+  responseType?: 'json' | 'blob';
 }
 
 // ============================================
@@ -292,7 +294,7 @@ export class ApiClient {
           headers,
         };
 
-        if (data && (method === 'POST' || method === 'PUT' || method === 'PATCH')) {
+        if (data && (method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE')) {
           requestOptions.body = JSON.stringify(data);
         }
 
@@ -328,6 +330,8 @@ export class ApiClient {
           const error = await this.parseError(response);
           throw error;
         }
+
+        if (options.responseType === 'blob') return (await response.blob()) as unknown as T;
 
         // Parse success response
         const responseData: ApiResponse<T> = await response.json();
@@ -375,6 +379,13 @@ export class ApiClient {
   }
 
   /**
+   * GET a file (PDF, CSV) as a Blob, with the same token refresh and error codes as JSON calls
+   */
+  async getBlob(path: string, options?: RequestOptions): Promise<Blob> {
+    return this.request<Blob>('GET', path, undefined, { ...options, responseType: 'blob' });
+  }
+
+  /**
    * GET request
    */
   async get<T>(path: string, options?: RequestOptions): Promise<T> {
@@ -405,8 +416,8 @@ export class ApiClient {
   /**
    * DELETE request
    */
-  async delete<T>(path: string, options?: RequestOptions): Promise<T> {
-    return this.request<T>('DELETE', path, undefined, options);
+  async delete<T>(path: string, options?: RequestOptions, data?: unknown): Promise<T> {
+    return this.request<T>('DELETE', path, data, options);
   }
 
   /**

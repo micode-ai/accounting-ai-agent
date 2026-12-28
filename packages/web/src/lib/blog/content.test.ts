@@ -8,6 +8,7 @@ import {
   getAllPosts,
   getAnyPostBySlug,
   parseFaqFromBody,
+  findSlugInOtherLocales,
 } from './content';
 
 let base: string;
@@ -205,6 +206,14 @@ describe('parseFaqFromBody', () => {
     expect(faq).toEqual([{ q: 'Q?', a: 'A.' }]);
   });
 
+  it('reads questions written as subheadings of the FAQ heading', () => {
+    const faq = parseFaqFromBody('## FAQ\n\n### Q1?\nA1.\n\n### Q2?\nA2.\n\n## Next\n\nText.');
+    expect(faq).toEqual([
+      { q: 'Q1?', a: 'A1.' },
+      { q: 'Q2?', a: 'A2.' },
+    ]);
+  });
+
   it('returns [] when there is no FAQ section', () => {
     expect(parseFaqFromBody('# Title\n\nNo faq here.\n\n## Spis treści\n\n1. Coś')).toEqual([]);
   });
@@ -254,5 +263,27 @@ describe('getTranslations', () => {
 
   it('excludes a translation whose only variant is a draft', () => {
     expect(getTranslations('grp3', base)).toEqual([]);
+  });
+});
+
+describe('findSlugInOtherLocales (single-locale posts)', () => {
+  it('finds the Polish version of a Polish-only post opened in another locale', () => {
+    expect(findSlugInOtherLocales('older', 'en', { baseDir: base })).toEqual(['pl']);
+    expect(findSlugInOtherLocales('older', 'ru', { baseDir: base })).toEqual(['pl']);
+  });
+
+  it('excludes the requested locale itself', () => {
+    expect(findSlugInOtherLocales('older', 'pl', { baseDir: base })).toEqual([]);
+  });
+
+  it('ignores drafts unless includeDrafts is set (preview)', () => {
+    expect(findSlugInOtherLocales('secret', 'en', { baseDir: base })).toEqual([]);
+    expect(findSlugInOtherLocales('secret', 'en', { baseDir: base, includeDrafts: true })).toEqual([
+      'pl',
+    ]);
+  });
+
+  it('returns [] for an unknown slug', () => {
+    expect(findSlugInOtherLocales('nope', 'en', { baseDir: base })).toEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-export { AI_BUDGET_SCOPES, getAiBudgetConfig, type AiBudgetConfig } from './ai-budget.config';
+export { AI_BUDGET_SCOPES, AI_BUDGET_SCOPE_LIST, getAiBudgetConfig, missingAiBudgetScopes, type AiBudgetConfig, type AiBudgetScope } from './ai-budget.config';
 export * from './ai-budget.types';
 export * from './ai-budget-errors';
 export type { AccountRow, AiBudgetRepository, MirrorExpenseRow } from './ai-budget.repository';
@@ -13,3 +13,4 @@ export type { ReconciliationDto, UnmatchedItemDto, UnmatchedListResult } from '.
 export { AiBudgetDashboardService } from './ai-budget-dashboard.service';
 export { AiBudgetExpensesService, AiBudgetWriteRefused, CHAT_SYNC_BOUND_MS, type ExpenseView, type ExpenseQuery, type ExpenseQueryResult } from './ai-budget-expenses.service';
 export { AiBudgetChatFactory, type AiBudgetChatBinding } from './ai-budget-chat.factory';
+export { AiBudgetExtrasService, AiBudgetScopeMissing } from './ai-budget-extras.service';

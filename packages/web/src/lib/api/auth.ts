@@ -152,6 +152,13 @@ export const updateProfile = async (data: UpdateProfileData): Promise<UpdateProf
 };
 
 /**
+ * Delete (anonymize + purge) the current account. Not retried: a 409/502 needs the user's action.
+ */
+export const deleteAccount = async (data: { confirmEmail: string; password?: string }): Promise<void> => {
+  await apiClient.delete(API_ENDPOINTS.USERS.ME, { retries: 0 }, data);
+};
+
+/**
  * Mark first login as complete (hide welcome modal)
  */
 export const markFirstLoginComplete = async (): Promise<void> => {
