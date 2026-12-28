@@ -21,3 +21,15 @@ describe('EDoreczeniaDeadlineService.buildDeadlines', () => {
     expect(out.map((d) => d.type).sort()).toEqual(['fikcja_doreczenia', 'response_deadline']);
   });
 });
+
+describe('EDoreczeniaDeadlineService.buildFikcjaDeadline', () => {
+  const svc = new EDoreczeniaDeadlineService({} as never);
+
+  it('builds the statutory 14-day deadline alone, for letters that were not read', () => {
+    expect(svc.buildFikcjaDeadline(new Date('2026-10-01T08:00:03Z'))).toEqual({
+      type: 'fikcja_doreczenia',
+      dueDate: '2026-10-15',
+      description: 'Termin fikcji doręczenia (14 dni)',
+    });
+  });
+});

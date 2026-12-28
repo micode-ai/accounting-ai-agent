@@ -10,7 +10,7 @@ describe('edoreczenia shared types', () => {
   });
   it('UAMessageSummary uses messageId as identity', () => {
     const m: UAMessageSummary = {
-      messageId: 'ABC', senderName: 'US', subject: null, receivedAt: new Date(), hasAttachments: true,
+      messageId: 'ABC', senderName: 'US', subject: null, receivedAt: new Date(),
     };
     expect(m.messageId).toBe('ABC');
   });

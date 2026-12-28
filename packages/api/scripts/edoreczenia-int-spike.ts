@@ -26,13 +26,17 @@
  *   EDOR_INT_KEY_PATH=./edor-int.key \
  *   EDOR_INT_ADE=<your-ADE-address> \
  *   EDOR_INT_SYSTEM_NAME=<system-name-from-step-3> \
- *   EDOR_INT_NIP=<optional-nip-for-SE-lookup> \
  *   EDOR_INT_SE_BASE_URL=https://int-ow.edoreczenia.gov.pl/api/se/v4 \
- *   npx tsx scripts/edoreczenia-int-spike.ts
+ *   npx tsx scripts/edoreczenia-int-spike.ts [--read]
  *
- * NOTE: exact request paths / response field names below are PLACEHOLDERS taken from
- * the plan. Confirm them against the published UA API v3 OpenAPI spec and RECORD the
- * real ones in the findings doc — they override the placeholders in ua-api-client.ts.
+ * Without --read the script only LISTS (format=metadata, which per uaapi_3.0.8.2.yaml does not
+ * open anything) and fetches evidences. With --read it also OPENS the newest incoming letter
+ * (format=full) and then lists + fetches evidences again, so a receipt evidence or status change
+ * caused by the API read shows up in the before/after output. Run it from 46.225.23.232 (the only
+ * IP unblocked for INT).
+ *
+ * Paths and fields follow uaapi_3.0.8.2.yaml and se_api_v.4.0.5.yaml
+ * (int.edoreczenia.gov.pl/dokumentacja, Pliki_yaml), the same ones ua-api-client.ts uses.
  */
 
 import 'dotenv/config';
@@ -46,8 +50,8 @@ interface Env {
   keyPath: string;
   ade: string;
   systemName: string;
-  nip?: string;
   seBaseUrl?: string;
+  read: boolean;
 }
 
 function readEnv(): Env {
@@ -63,8 +67,8 @@ function readEnv(): Env {
     keyPath: need('EDOR_INT_KEY_PATH'),
     ade: need('EDOR_INT_ADE'),
     systemName: need('EDOR_INT_SYSTEM_NAME'),
-    nip: process.env.EDOR_INT_NIP,
     seBaseUrl: process.env.EDOR_INT_SE_BASE_URL,
+    read: process.argv.includes('--read'),
   };
   if (missing.length) {
     console.error(`\n❌ Missing required env vars: ${missing.join(', ')}`);
@@ -129,46 +133,79 @@ async function main() {
   });
   const ua = makeClient(env.baseUrl, tokens);
 
-  // (A) LIST messages (envelope metadata). Question: does listing alone legally
-  //     receive the messages (start the 14-day clock), or is it a safe read?
-  const list = await step('(A) LIST /messages', async () => {
-    const res = await ua.get('/messages');
-    dump('LIST', res);
-    return res;
+  const box = `/${encodeURIComponent(env.ade).replace(/%3A/gi, ':')}`;
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const brief = (m: any) => ({
+    messageId: m?.messageMetadata?.messageId,
+    from: m?.messageMetadata?.from?.eDeliveryAddress,
+    subject: m?.messageMetadata?.subject,
+    eventDate: m?.messageMetadata?.eventDate,
+    opened: m?.messageControlData?.opened,
+    status: m?.messageControlData?.status,
+    daysToReceive: m?.messageControlData?.daysToReceive,
+    messageType: m?.messageControlData?.messageType,
   });
 
-  // (B) READ / receive one message. Question: is THIS the action that starts the
-  //     clock? Record the exact request/response shape (messageId, sender, subject,
-  //     received date, attachments[].content encoding).
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const firstId = (list?.data as any)?.messages?.[0]?.messageId;
-  if (firstId) {
-    await step(`(B) READ /messages/${firstId}`, async () => {
-      const res = await ua.get(`/messages/${encodeURIComponent(String(firstId))}`);
-      dump('READ', res);
+  const list = async (label: string) =>
+    step(`${label} LIST ${box}/messages?format=metadata`, async () => {
+      const res = await ua.get(`${box}/messages`, { params: { format: 'metadata', limit: 20 } });
+      console.log(`HTTP ${res.status}, total=${res.data?.total}`);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      console.table((res.data?.messages ?? []).map(brief));
       return res;
     });
+  const evidences = async (label: string, id: string) =>
+    step(`${label} EVIDENCES ${box}/messages/${id}/evidences`, async () => {
+      const res = await ua.get(`${box}/messages/${encodeURIComponent(id)}/evidences`);
+      dump('EVIDENCES', res);
+      return res;
+    });
+
+  // (A) LIST — envelope metadata only; must NOT open anything.
+  const before = await list('(A)');
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const incoming = ((before?.data?.messages ?? []) as any[]).find(
+    (m) => m?.messageControlData?.messageType === 'Message' && m?.messageMetadata?.from?.eDeliveryAddress !== env.ade
+  );
+  const id: string | undefined = incoming?.messageMetadata?.messageId;
+
+  if (!id) {
+    console.log('\n(B–D) skipped — no incoming letter in the box. Send a test letter to the ADE first.');
   } else {
-    console.log('\n(B) skipped — no messages in the mailbox to read. Send a test letter to the ADE first.');
+    await evidences('(B) before read:', id);
+    if (!env.read) {
+      console.log(`\n(C) READ skipped — rerun with --read to open ${id} and compare before/after.`);
+    } else {
+      // (C) READ — format=full: per the spec this opens the letter.
+      await step(`(C) READ ${box}/messages/${id}?format=full`, async () => {
+        const res = await ua.get(`${box}/messages/${encodeURIComponent(id)}`, { params: { format: 'full' } });
+        dump('READ', res);
+        return res;
+      });
+      // (D) AFTER — did the read flip opened/status or create a receipt evidence?
+      await list('(D) after read:');
+      await evidences('(D) after read:', id);
+    }
   }
 
-  // (C) SE API — address lookup by NIP (optional).
-  if (env.nip && env.seBaseUrl) {
+  // (E) SE API — the gov sample call (bae_search) to confirm the same token works there.
+  if (env.seBaseUrl) {
     const se = makeClient(env.seBaseUrl, tokens);
-    await step(`(C) SE address lookup for NIP ${env.nip}`, async () => {
-      const res = await se.get(`/addresses`, { params: { nip: env.nip } });
+    await step('(E) SE POST /search/bae_search', async () => {
+      const res = await se.post('/search/bae_search', { senderEda: env.ade, recipientEdas: [env.ade] });
       dump('SE', res);
       return res;
     });
   } else {
-    console.log('\n(C) skipped — set EDOR_INT_NIP and EDOR_INT_SE_BASE_URL to test SE address lookup.');
+    console.log('\n(E) skipped — set EDOR_INT_SE_BASE_URL to test SE API.');
   }
 
   console.log(`\n════════ ANSWER THESE IN THE FINDINGS DOC ════════`);
   console.log(`  1. Does the signed-JWT token exchange work end-to-end with the issued certificate?  (onboarding feasibility)`);
-  console.log(`  2. Does LISTING receive messages (start the clock), or only an explicit READ?`);
-  console.log(`     → decides the autoReceive default: 'off' if either listing or reading starts the clock.`);
-  console.log(`  3. Exact list/read/download request+response field names (override ua-api-client.ts placeholders).`);
+  console.log(`  2. Did the --read run flip opened/status or add a receipt evidence (compare B with D)?`);
+  console.log(`     → decides the autoReceive default: stays 'off' unless reading is proven not to receive.`);
+  console.log(`  3. Do the real responses match uaapi_3.0.8.2.yaml as mapped in ua-api-client.ts?`);
   console.log(`  4. Rate limits / fair-use caps that constrain a 15-min poll?`);
   console.log(`\n  Verify Q2 by observing the mailbox state / UPD timestamps in the gov panel BEFORE and`);
   console.log(`  AFTER each call above — the API body alone will not tell you the legal status.`);

@@ -10,14 +10,17 @@ export interface UAMessageSummary {
   senderName: string | null;
   subject: string | null;
   receivedAt: Date;
-  hasAttachments: boolean;
+  /** Already opened (read in full) by someone, per the box; undefined when unknown. */
+  opened?: boolean;
+  /** Days left until fikcja doręczenia, as reported by the box; null when not applicable. */
+  daysToReceive?: number | null;
 }
 
+/** Attachment metadata from a full read (file contents are not downloaded). */
 export interface UAAttachment {
   filename: string;
   mimeType: string;
   sizeBytes: number;
-  content: Buffer;
 }
 
 /** Full message after a receiving read. */

@@ -46,6 +46,7 @@ export const mailboxPoller = new MailboxPollerService({
     if (!cfg.adeAddress) throw new Error('e-Doręczenia config has no ADE address');
     return new UAApiClient({
       baseUrl: UA_BASE_URL,
+      adeAddress: cfg.adeAddress,
       tokenProvider: new EDoreczeniaTokenProvider({
         iamBaseUrl: IAM_BASE_URL,
         adeAddress: cfg.adeAddress,

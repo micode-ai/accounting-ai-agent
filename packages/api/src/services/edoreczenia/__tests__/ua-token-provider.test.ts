@@ -32,12 +32,12 @@ describe('EDoreczeniaTokenProvider', () => {
     expect(decoded.jti).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it('posts the jwt-bearer client_credentials form to the token endpoint with login_hint', async () => {
+  it('posts the jwt-bearer client_credentials form with login_hint=ADE.<address> (Załącznik 1a §4.3)', async () => {
     const post = jest.fn().mockResolvedValue({ access_token: 'T1', expires_in: 300 });
     const p = make(post, () => 1_700_000_000_000);
     await expect(p.getToken()).resolves.toBe('T1');
     const [url, form] = post.mock.calls[0] as [string, URLSearchParams];
-    expect(url).toBe(`${IAM}/protocol/openid-connect/token?login_hint=${encodeURIComponent(ADE)}`);
+    expect(url).toBe(`${IAM}/protocol/openid-connect/token?login_hint=${encodeURIComponent(`ADE.${ADE}`)}`);
     expect(form.get('grant_type')).toBe('client_credentials');
     expect(form.get('client_assertion_type')).toBe('urn:ietf:params:oauth:client-assertion-type:jwt-bearer');
     expect(form.get('client_assertion')).toBeTruthy();

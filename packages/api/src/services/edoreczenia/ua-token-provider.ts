@@ -80,7 +80,9 @@ export class EDoreczeniaTokenProvider {
       client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
       client_assertion: this.buildAssertion(),
     });
-    const url = `${this.tokenUrl}?login_hint=${encodeURIComponent(this.opts.adeAddress)}`;
+    // The hint carries the `ADE.` prefix (Załącznik 1a §4.3: login_hint=ADE.AE:PL-…), while
+    // iss/sub use the bare address.
+    const url = `${this.tokenUrl}?login_hint=${encodeURIComponent(`ADE.${this.opts.adeAddress}`)}`;
     const post =
       this.opts.postForm ??
       (async (u: string, f: URLSearchParams) => {

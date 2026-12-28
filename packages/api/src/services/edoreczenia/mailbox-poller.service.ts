@@ -99,11 +99,16 @@ export class MailboxPollerService {
             analysisStatus: 'pending',
           },
         });
+        // The letter stays unread, so the 14-day fikcja clock is the one deadline we know.
+        await this.deps.deadlineService.persistDeadlines(letter.id, cfg.userId, [
+          this.deps.deadlineService.buildFikcjaDeadline(s.receivedAt),
+        ]);
         if (this.deps.onNewLetter) await this.deps.onNewLetter(cfg.userId, letter.id);
         continue;
       }
 
       const content = await client.receiveMessage(s.messageId);
+      if (!content) continue; // the box is still preparing it (202): retry on the next poll
 
       const letter = await this.deps.prisma.eDoreczeniaLetter.create({
         data: {
