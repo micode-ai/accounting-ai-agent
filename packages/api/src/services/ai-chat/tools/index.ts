@@ -85,6 +85,7 @@ import {
   createGetTaxRegistersTool,
 } from './taxregister.tools';
 import { createGetTaxDeadlinesTool } from './tax-calendar.tools';
+import { createGetTaxMicroAccountTool } from './tax-micro-account.tool';
 import { createReminderTools } from './reminder.tools';
 import { remindersService } from '../../reminders/reminders.instance';
 import { createFinancialStatementTools } from './financial-statement.tools';
@@ -212,6 +213,7 @@ export {
   createGetTaxRegistersTool,
 } from './taxregister.tools';
 export { createGetTaxDeadlinesTool } from './tax-calendar.tools';
+export { createGetTaxMicroAccountTool } from './tax-micro-account.tool';
 export { createReminderTools } from './reminder.tools';
 export { createFinancialStatementTools, FINANCIAL_STATEMENT_TOOL_NAMES } from './financial-statement.tools';
 export {
@@ -353,6 +355,9 @@ export function createAllTools(
 
     // Tax Calendar tool (no wFirma dependency — always available)
     createGetTaxDeadlinesTool(taxCalendarService, locale),
+
+    // Tax micro-account computed from NIP / PESEL (no wFirma dependency — always available)
+    createGetTaxMicroAccountTool(locale),
 
     // Reminders tools (no wFirma dependency — always available)
     ...createReminderTools(remindersService, userId, locale),

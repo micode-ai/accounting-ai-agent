@@ -317,6 +317,14 @@ No wFirma dependency — always available to all users.
 |------|-------------|------|
 | `get_tax_deadlines` | Get Polish statutory tax payment deadlines (VAT-7, CIT, PIT-4R, ZUS, VAT-UE, PCC, dividends) for a given period. Shifts to next business day on weekends/holidays. | `tax-calendar.tools.ts` |
 
+### Tax micro-account (1 tool)
+
+No wFirma dependency — always available. Computed in `services/tax-micro-account.ts`; an invalid checksum returns no number.
+
+| Tool | Description | File |
+|------|-------------|------|
+| `get_tax_micro_account` | Mikrorachunek podatkowy (PIT, CIT, VAT payments) from a NIP or PESEL | `tax-micro-account.tool.ts` |
+
 ### Year result & salary costs (2 tools)
 
 No wFirma dependency required — always available. Each picks the best source itself and labels it (source, confidence, caveats). Code in `services/year-result/`.

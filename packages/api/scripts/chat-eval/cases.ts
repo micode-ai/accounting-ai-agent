@@ -208,6 +208,28 @@ export function buildCases(): EvalCase[] {
       fixtures: { estimate_year_result: YEAR_RESULT },
     },
     {
+      id: 'tax-micro-account-ru',
+      lang: 'ru',
+      message: 'Какой у моей компании налоговый микросчёт? NIP 5833510147',
+      mustCall: ['get_tax_micro_account'],
+      maxToolCalls: 1,
+      args: { get_tax_micro_account: all(eq('identifierType', 'nip'), eq('identifier', '5833510147')) },
+      answer: contains(/PL07 1010 0071 2222 5833 5101 4700/),
+      fixtures: { get_tax_micro_account: '**NIP:** 5833510147\n**Mikrorachunek podatkowy:** `PL07 1010 0071 2222 5833 5101 4700`' },
+    },
+    {
+      id: 'tax-micro-account-unknown-nip-pl',
+      lang: 'pl',
+      message: 'Na jakie konto mam przelać VAT?',
+      mustCall: ['get_company_info', 'get_tax_micro_account'],
+      args: { get_tax_micro_account: eq('identifier', '5833510147') },
+      answer: contains(/PL07 1010 0071 2222 5833 5101 4700/),
+      fixtures: {
+        get_company_info: 'Company: Example Sp. z o.o., NIP: 5833510147, VAT status: active',
+        get_tax_micro_account: '**NIP:** 5833510147\n**Mikrorachunek podatkowy:** `PL07 1010 0071 2222 5833 5101 4700`',
+      },
+    },
+    {
       id: 'salary-costs-pl',
       lang: 'pl',
       message: 'Ile zapłaciłem wynagrodzeń w 2026?',
